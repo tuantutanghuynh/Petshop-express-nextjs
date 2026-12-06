@@ -13,7 +13,12 @@ describe('needsSignIn', () => {
   });
 
   it('leaves every other page public, including look-alike paths and the cart', () => {
-    for (const p of ['/', '/gio-hang', '/tai-khoan-x', '/dat-hang-ngay', '/dang-nhap']) expect(needsSignIn(p)).toBe(false);
+    for (const p of ['/', '/gio-hang', '/tai-khoan-x', '/dat-hang-ngay', '/dang-nhap', '/administrator']) expect(needsSignIn(p)).toBe(false);
+  });
+
+  it('covers the admin area but not its login page', () => {
+    for (const p of ['/admin', '/admin/', '/admin/san-pham', '/admin/san-pham/abc']) expect(needsSignIn(p)).toBe(true);
+    for (const p of ['/admin/login', '/admin/login/']) expect(needsSignIn(p)).toBe(false);
   });
 });
 
@@ -21,6 +26,10 @@ describe('loginRedirectPath', () => {
   it('sends the visitor back to the same page and query after signing in', () => {
     expect(loginRedirectPath('/tai-khoan')).toBe('/dang-nhap?next=%2Ftai-khoan');
     expect(loginRedirectPath('/tai-khoan/don-hang/NP-1', '?a=1')).toBe('/dang-nhap?next=%2Ftai-khoan%2Fdon-hang%2FNP-1%3Fa%3D1');
+  });
+
+  it('sends the admin area to the admin login page', () => {
+    expect(loginRedirectPath('/admin/san-pham', '?page=2')).toBe('/admin/login');
   });
 });
 

@@ -1,102 +1,124 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authFetch, clearTokens, getRefreshToken, getToken, setTokens } from '../lib/adminAuth';
+import { adminLogout, authFetch, clearLegacyTokens } from '../lib/adminAuth';
 
-type Call = { url: string; headers: Record<string, string> };
+// The admin pages call the Next relay (/api/admin/*) with the httpOnly session cookie (ADR-029):
+// no token is ever read or stored in the browser, and an expired access cookie is refreshed through
+// the one shared queue in lib/bffClient.ts.
 
-// Fake backend: any request carrying the old access token gets 401; refresh hands out a new pair.
-function installBackend(options: { refreshOk?: boolean } = {}) {
+type Call = { url: string; init: RequestInit };
+
+const envelope = (data: unknown, error: { code: string } | null = null, meta: unknown = null) => ({ data, meta, error });
+const jsonResponse = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+// Fake Next server: the access cookie is "expired" until /api/auth/refresh has run once.
+function installServer(options: { refreshOk?: boolean; noSession?: boolean } = {}) {
   const calls: Call[] = [];
+  let fresh = false;
   const fetchMock = vi.fn(async (url: string, init: RequestInit = {}) => {
-    const headers = (init.headers ?? {}) as Record<string, string>;
-    calls.push({ url, headers });
-    if (url.endsWith('/auth/refresh')) {
+    calls.push({ url, init });
+    if (url === '/api/auth/refresh') {
       await new Promise((r) => setTimeout(r, 10));
-      if (options.refreshOk === false) return { ok: false, status: 401, json: async () => ({}) };
-      return { ok: true, status: 200, json: async () => ({ data: { accessToken: 'new-access', refreshToken: 'new-refresh' } }) };
+      if (options.refreshOk === false) return jsonResponse(401, envelope(null, { code: 'UNAUTHENTICATED' }));
+      fresh = true;
+      return jsonResponse(200, envelope({ refreshed: true }));
     }
-    const authorized = headers.Authorization === 'Bearer new-access';
-    return { ok: authorized, status: authorized ? 200 : 401, json: async () => ({ data: 'secret', meta: null, error: null }) };
+    if (url === '/api/auth/logout') return jsonResponse(200, envelope({ loggedOut: true }));
+    if (options.noSession) return jsonResponse(401, envelope(null, { code: 'UNAUTHENTICATED' }));
+    if (!fresh) return jsonResponse(401, envelope(null, { code: 'ACCESS_EXPIRED' }));
+    return jsonResponse(200, envelope('secret', null, { page: 1, total: 3 }));
   });
   vi.stubGlobal('fetch', fetchMock);
   return { calls, fetchMock };
 }
 
-beforeEach(() => {
-  localStorage.clear();
-  setTokens('old-access', 'old-refresh');
-});
+const headersOf = (call: Call) => new Headers(call.init.headers);
+
+beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
-describe('token storage', () => {
-  it('stores, reads and clears both tokens', () => {
-    expect(getToken()).toBe('old-access');
-    expect(getRefreshToken()).toBe('old-refresh');
-    clearTokens();
-    expect(getToken()).toBeNull();
-    expect(getRefreshToken()).toBeNull();
-  });
-});
-
 describe('authFetch', () => {
-  it('sends the bearer token and a JSON content type', async () => {
-    const { calls, fetchMock } = installBackend();
+  it('calls the Next relay with the session cookie, a JSON body type and no bearer token', async () => {
+    const { calls, fetchMock } = installServer();
     fetchMock.mockImplementationOnce(async (url: string, init: RequestInit = {}) => {
-      calls.push({ url, headers: init.headers as Record<string, string> });
-      return { ok: true, status: 200, json: async () => ({ data: 1 }) } as Response;
+      calls.push({ url, init });
+      return jsonResponse(200, envelope(1));
     });
-    await authFetch('/blog/admin/list');
-    expect(calls[0].headers).toMatchObject({ Authorization: 'Bearer old-access', 'Content-Type': 'application/json' });
+    await authFetch('/blog/admin/list', { method: 'POST', body: JSON.stringify({ a: 1 }), headers: { Authorization: 'Bearer stale' } });
+
+    expect(calls[0].url).toBe('/api/admin/blog/admin/list');
+    expect(calls[0].init.credentials).toBe('same-origin');
+    expect(headersOf(calls[0]).get('Content-Type')).toBe('application/json');
+    expect(headersOf(calls[0]).get('Authorization')).toBeNull();
   });
 
   it('does not force a JSON content type on FormData uploads', async () => {
-    const { calls } = installBackend();
+    const { calls } = installServer();
     const form = new FormData();
     form.append('image', new Blob(['x']), 'a.png');
     await authFetch('/uploads/image', { method: 'POST', body: form });
-    expect(calls[0].headers['Content-Type']).toBeUndefined();
+    expect(headersOf(calls[0]).get('Content-Type')).toBeNull();
   });
 
-  it('refreshes once and retries with the new token after a 401', async () => {
-    const { calls } = installBackend();
+  it('returns the whole envelope, meta included, and backend errors as they are', async () => {
+    const { fetchMock } = installServer();
+    fetchMock.mockImplementationOnce(async () => jsonResponse(200, envelope(['a'], null, { page: 2, total: 9 })));
+    expect(await authFetch('/products/admin')).toEqual({ data: ['a'], meta: { page: 2, total: 9 }, error: null });
+
+    fetchMock.mockImplementationOnce(async () => jsonResponse(422, envelope(null, { code: 'VALIDATION_ERROR' })));
+    expect((await authFetch('/products/admin', { method: 'POST', body: '{}' })).error).toEqual({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('refreshes once and retries when the access cookie has expired', async () => {
+    const { calls } = installServer();
     const json = await authFetch('/blog/admin/list');
 
     expect(json.data).toBe('secret');
-    expect(getToken()).toBe('new-access');
-    expect(getRefreshToken()).toBe('new-refresh');
-    expect(calls.map((c) => c.url.replace('http://api.test/api/v1', ''))).toEqual([
-      '/blog/admin/list', '/auth/refresh', '/blog/admin/list',
-    ]);
+    expect(calls.map((c) => c.url)).toEqual(['/api/admin/blog/admin/list', '/api/auth/refresh', '/api/admin/blog/admin/list']);
   });
 
-  it('shares ONE refresh request between concurrent 401s (level 6)', async () => {
-    const { calls } = installBackend();
-
+  it('shares ONE refresh between concurrent expired calls', async () => {
+    const { calls } = installServer();
     const results = await Promise.all(Array.from({ length: 5 }, () => authFetch('/blog/admin/list')));
 
     expect(results.every((r) => r.data === 'secret')).toBe(true);
-    expect(calls.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(1);
+    expect(calls.filter((c) => c.url === '/api/auth/refresh')).toHaveLength(1);
   });
 
-  it('clears tokens and sends the user to login when the refresh fails', async () => {
-    installBackend({ refreshOk: false });
+  it('sends the admin to the login page when the refresh fails', async () => {
+    installServer({ refreshOk: false });
     const location = { href: '/admin/posts' };
     vi.stubGlobal('location', location);
 
     await expect(authFetch('/blog/admin/list')).rejects.toThrow('Session expired');
-
-    expect(getToken()).toBeNull();
-    expect(getRefreshToken()).toBeNull();
     expect(location.href).toBe('/admin/login');
   });
 
-  it('can refresh again on a later 401 after a failed refresh released the lock', async () => {
-    installBackend({ refreshOk: false });
-    vi.stubGlobal('location', { href: '/' });
-    await expect(authFetch('/a')).rejects.toThrow();
+  it('does not try to refresh when there is no session at all', async () => {
+    const { calls } = installServer({ noSession: true });
+    vi.stubGlobal('location', { href: '/admin' });
 
-    setTokens('old-access', 'old-refresh');
-    const { calls } = installBackend();
-    await authFetch('/a');
-    expect(calls.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(1);
+    await expect(authFetch('/orders/admin')).rejects.toThrow('Session expired');
+    expect(calls.some((c) => c.url === '/api/auth/refresh')).toBe(false);
+  });
+});
+
+describe('legacy tokens', () => {
+  it('removes the tokens the old localStorage login left behind', () => {
+    localStorage.setItem('miniecom_access_token', 'a');
+    localStorage.setItem('miniecom_refresh_token', 'r');
+    localStorage.setItem('unrelated', 'keep');
+    clearLegacyTokens();
+    expect(localStorage.getItem('miniecom_access_token')).toBeNull();
+    expect(localStorage.getItem('miniecom_refresh_token')).toBeNull();
+    expect(localStorage.getItem('unrelated')).toBe('keep');
+  });
+
+  it('adminLogout ends the BFF session and clears leftovers', async () => {
+    const { calls } = installServer();
+    localStorage.setItem('miniecom_access_token', 'a');
+    await adminLogout();
+    expect(calls.map((c) => [c.url, c.init.method])).toEqual([['/api/auth/logout', 'POST']]);
+    expect(localStorage.getItem('miniecom_access_token')).toBeNull();
   });
 });

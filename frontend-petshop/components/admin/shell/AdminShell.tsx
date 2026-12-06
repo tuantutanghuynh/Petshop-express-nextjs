@@ -2,8 +2,8 @@
 
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { authFetch, clearTokens, getRefreshToken, getToken } from '../../../lib/adminAuth';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ADMIN_LOGIN_PATH, adminLogout, authFetch } from '../../../lib/adminAuth';
 import { ADMIN_BADGES_CHANGED, activeNavItem } from '../../../lib/adminNav';
 import { BRAND_LOGO, LOGO_HORIZONTAL_WHITE_SIZE } from '../../../lib/brand';
 import { SITE_NAME, SITE_TAGLINE } from '../../../lib/site';
@@ -11,31 +11,42 @@ import { AdminNavList } from './AdminNavList';
 
 // Shared admin chrome (wireframe layout.js / wf.css .admin*): a dark 240px sidebar from 1024px, a ☰
 // drawer below it, a sticky top bar with the page title, the signed-in email and "Đăng xuất". It is
-// also the one auth gate: without a token every admin page goes to /admin/login, which itself is
-// rendered bare. localStorage is read through useSyncExternalStore (no setState in an effect).
-const noop = () => () => {};
+// also the auth gate for the pages: nothing inside renders until /auth/me confirms an admin
+// session. The session lives in httpOnly cookies (ADR-029), so the page cannot look at it — it
+// asks. A visitor with no session cookie at all never gets here: proxy.ts redirects them first.
+// /admin/login itself is rendered bare.
+type Session = 'checking' | 'admin' | 'unavailable';
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const hasToken = useSyncExternalStore(noop, () => Boolean(getToken()), () => false);
-  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  const [session, setSession] = useState<Session>('checking');
   const [email, setEmail] = useState<string | null>(null);
   const drawer = useRef<HTMLDialogElement>(null);
-  const isLogin = pathname === '/admin/login';
+  const isLogin = pathname === ADMIN_LOGIN_PATH;
 
   useEffect(() => {
-    if (isLogin || !hydrated) return;
-    if (!hasToken) {
-      router.replace('/admin/login');
-      return;
-    }
+    if (isLogin) return;
     let active = true;
-    authFetch<{ email: string }>('/auth/me').then((res) => active && setEmail(res.data?.email ?? null));
+    authFetch<{ email: string; role: string }>('/auth/me')
+      .then(async (res) => {
+        if (!active) return;
+        if (res.data?.role === 'admin') {
+          setEmail(res.data.email);
+          setSession('admin');
+        } else if (res.data) {
+          // Signed in, but as a customer: end that session here and show the admin login.
+          await adminLogout();
+          router.replace(ADMIN_LOGIN_PATH);
+        } else {
+          setSession('unavailable'); // backend down or asleep; signing out would not help
+        }
+      })
+      .catch(() => undefined); // no session left: authFetch has already sent the page to the login
     return () => {
       active = false;
     };
-  }, [isLogin, hydrated, hasToken, router]);
+  }, [isLogin, router]);
 
   useEffect(() => {
     drawer.current?.close();
@@ -45,7 +56,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   // so it drops right after the admin works through the queue. A failure just shows no badge.
   const [badges, setBadges] = useState<Record<string, number>>({});
   useEffect(() => {
-    if (isLogin || !hydrated || !hasToken) return;
+    if (isLogin || session !== 'admin') return;
     let active = true;
     const read = () => {
       authFetch<{ pending: number }>('/reviews/admin/pending-count').then((res) => {
@@ -58,19 +69,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
       active = false;
       window.removeEventListener(ADMIN_BADGES_CHANGED, read);
     };
-  }, [isLogin, hydrated, hasToken, pathname]);
+  }, [isLogin, session, pathname]);
 
   if (isLogin) return <>{children}</>;
 
   async function logout() {
-    const refreshToken = getRefreshToken();
-    try {
-      if (refreshToken) await authFetch('/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) });
-    } catch {
-      // A network error must not keep the admin signed in on this device: the tokens go anyway.
-    }
-    clearTokens();
-    router.replace('/admin/login');
+    await adminLogout(); // the cookies go even when the backend cannot be reached
+    router.replace(ADMIN_LOGIN_PATH);
   }
 
   const title = activeNavItem(pathname)?.label ?? 'Quản trị';
@@ -97,7 +102,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <span className="ml-auto hidden max-w-[16rem] truncate text-sm text-muted sm:inline">{email ?? ''}</span>
           <button type="button" onClick={logout} className="ml-auto min-h-11 shrink-0 rounded-full sm:ml-0 border border-line px-4 text-sm font-bold text-ink hover:bg-mint">Đăng xuất</button>
         </header>
-        <main id="main" className="p-4 md:p-6">{hasToken ? children : null}</main>
+        <main id="main" className="p-4 md:p-6">
+          {session === 'admin' && children}
+          {session === 'checking' && <p className="text-muted" role="status">Đang kiểm tra đăng nhập…</p>}
+          {session === 'unavailable' && (
+            <p className="text-pink-ink" role="alert">Chưa kết nối được máy chủ. Vui lòng tải lại trang sau ít phút.</p>
+          )}
+        </main>
       </div>
       <dialog ref={drawer} aria-label="Menu quản trị" onClick={(e) => { if (e.target === e.currentTarget) drawer.current?.close(); }}
         className="m-0 h-dvh max-h-none w-[min(85vw,280px)] max-w-none bg-ink p-0 backdrop:bg-ink/60 lg:hidden">

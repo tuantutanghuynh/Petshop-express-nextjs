@@ -24,5 +24,10 @@ export const config = {
       source: '/dat-hang',
       missing: [{ type: 'header', key: 'next-router-prefetch' }, { type: 'header', key: 'purpose', value: 'prefetch' }],
     },
+    // The admin area (ADR-029). /admin/login matches too; needsSignIn lets it through.
+    {
+      source: '/admin/:path*',
+      missing: [{ type: 'header', key: 'next-router-prefetch' }, { type: 'header', key: 'purpose', value: 'prefetch' }],
+    },
   ],
 };
