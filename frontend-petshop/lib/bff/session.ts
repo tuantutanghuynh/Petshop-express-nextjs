@@ -36,9 +36,12 @@ const fail = (status: number, code: string, message: string): BffResult => ({
 const ACCESS_EXPIRED = () => fail(401, 'ACCESS_EXPIRED', 'Phiên đăng nhập cần làm mới');
 const UNAUTHENTICATED = () => fail(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập');
 
+// PUT only comes from the admin relay (PUT /products/:id/related).
+export type BackendMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
 type BackendCall = {
   path: string;
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: BackendMethod;
   body?: unknown;
   accessToken?: string;
   idempotencyKey?: string;

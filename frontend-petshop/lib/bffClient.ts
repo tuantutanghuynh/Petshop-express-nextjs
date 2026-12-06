@@ -51,7 +51,9 @@ async function refreshOnce(): Promise<boolean> {
   return locks ? locks.request('bff-refresh', run) : run();
 }
 
-function sharedRefresh(): Promise<boolean> {
+// Exported for the admin pages (lib/adminAuth.ts): they share this session and must refresh it
+// through the same single queue, or an admin tab and a storefront tab could spend one token twice.
+export function sharedRefresh(): Promise<boolean> {
   refreshing ??= refreshOnce().finally(() => {
     refreshing = null;
   });

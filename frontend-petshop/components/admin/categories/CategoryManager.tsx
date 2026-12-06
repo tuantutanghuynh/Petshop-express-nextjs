@@ -1,9 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { buildAdminTree, deleteBlockReason, moveInSiblings, type AdminNode } from '../../../lib/adminCategories';
-import { getToken } from '../../../lib/adminAuth';
 import { BRAND_SLUG } from '../../../lib/site';
 import type { AdminCategory } from '../../../lib/types';
 import { FormAlert } from '../../ui/FormAlert';
@@ -21,7 +19,6 @@ async function fetchRows(): Promise<Load> {
 // /admin/danh-muc: the shop's category tree with add / edit / move / reorder / delete. Every write
 // reloads the list from the server (the source of truth) and refreshes the storefront cache.
 export function CategoryManager() {
-  const router = useRouter();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -29,17 +26,14 @@ export function CategoryManager() {
 
   const reload = useCallback(async () => setLoad(await fetchRows()), []);
 
+  // AdminShell renders this only after it has confirmed an admin session (ADR-029).
   useEffect(() => {
-    if (!getToken()) {
-      router.replace('/admin/login');
-      return;
-    }
     let active = true;
     fetchRows().then((next) => active && setLoad(next));
     return () => {
       active = false;
     };
-  }, [router]);
+  }, []);
 
   const afterWrite = async (text: string) => {
     setNotice({ ok: true, text });

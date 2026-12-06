@@ -2,9 +2,8 @@
 
 import Image from 'next/image';
 import { useState, type ChangeEvent } from 'react';
-import { authFetch } from '../../lib/adminAuth';
+import { uploadAdminImage } from '../../lib/adminUpload';
 import { imageSrc } from '../../lib/storefront';
-import type { UploadResult } from '../../lib/types';
 
 type Props = { name: string; label: string; value: string; error?: string; hint?: string; onChange: (url: string) => void; onUploading?: (busy: boolean) => void };
 
@@ -25,10 +24,8 @@ export function ImageUploadField({ name, label, value, error, hint, onChange, on
     setUploadError(null);
     setUploading(true);
     onUploading?.(true);
-    const body = new FormData();
-    body.append('image', file);
     try {
-      const res = await authFetch<UploadResult>('/uploads/image', { method: 'POST', body });
+      const res = await uploadAdminImage(file);
       if (res.error || !res.data) setUploadError(res.error?.message || 'Chưa tải được ảnh lên.');
       else onChange(res.data.url);
     } catch {

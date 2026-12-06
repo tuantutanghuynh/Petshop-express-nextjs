@@ -1,9 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { revalidateStorefront } from '../../../lib/adminRevalidate';
-import { authFetch, getToken } from '../../../lib/adminAuth';
+import { authFetch } from '../../../lib/adminAuth';
 import { ADMIN_SETTING_KEYS, EMPTY_HERO_SLIDE, formToSettings, settingsToForm, type SettingsForm } from '../../../lib/adminSettings';
 import { moveInSiblings } from '../../../lib/adminCategories';
 import { MAX_HERO_SLIDES } from '../../../lib/heroSlides';
@@ -32,13 +31,9 @@ export function SettingsEditor() {
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const router = useRouter();
 
+  // AdminShell renders this only after it has confirmed an admin session (ADR-029).
   useEffect(() => {
-    if (!getToken()) {
-      router.replace('/admin/login');
-      return;
-    }
     let active = true;
     Promise.all([
       apiFetch<SiteSettings>(`/settings?keys=${ADMIN_SETTING_KEYS.join(',')}`, { cache: 'no-store' }),
@@ -52,7 +47,7 @@ export function SettingsEditor() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, []);
 
   if (load.state === 'loading') return <div aria-busy="true" aria-label="Đang tải cấu hình" className="h-60 animate-pulse rounded-panel bg-surface-alt" />;
   if (load.state === 'error') return <FormAlert message="Chưa tải được cấu hình. Tải lại trang để thử lại." />;

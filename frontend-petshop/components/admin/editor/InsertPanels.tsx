@@ -2,9 +2,8 @@
 
 import type { Editor } from '@tiptap/react';
 import { useId, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { authFetch } from '../../../lib/adminAuth';
+import { uploadAdminImage } from '../../../lib/adminUpload';
 import { markdownImage, safeLinkHref } from '../../../lib/richText';
-import type { UploadResult } from '../../../lib/types';
 
 // Inline panels under the toolbar. They are divs, not <form>s: the editor already sits inside the
 // post / product form and forms cannot nest. Enter in a field runs the main action.
@@ -74,10 +73,8 @@ export function ImagePanel({ editor, onClose, onUploading }: { editor: Editor; o
     setError(null);
     setBusy(true);
     onUploading?.(true);
-    const body = new FormData();
-    body.append('image', file);
     try {
-      const res = await authFetch<UploadResult>('/uploads/image', { method: 'POST', body });
+      const res = await uploadAdminImage(file);
       const attrs = res.data ? markdownImage(alt, res.data.url) : null;
       if (!attrs) return setError(res.error?.message || 'Chưa tải được ảnh lên.');
       editor.chain().focus().setImage(attrs).run();

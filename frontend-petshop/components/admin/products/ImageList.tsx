@@ -2,9 +2,8 @@
 
 import Image from 'next/image';
 import { useState, type ChangeEvent } from 'react';
-import { authFetch } from '../../../lib/adminAuth';
+import { uploadAdminImage } from '../../../lib/adminUpload';
 import { imageSrc } from '../../../lib/storefront';
-import type { UploadResult } from '../../../lib/types';
 
 export type ImageItem = { id: string | null; url: string; altText: string };
 
@@ -41,10 +40,8 @@ export function ImageList({ images, onChange, ops }: Props) {
     const file = e.target.files?.[0];
     e.target.value = ''; // the same file can be picked again
     if (!file) return;
-    const body = new FormData();
-    body.append('image', file);
     await run(async () => {
-      const res = await authFetch<UploadResult>('/uploads/image', { method: 'POST', body });
+      const res = await uploadAdminImage(file);
       if (res.error || !res.data?.url) return res.error?.message ?? 'Tải ảnh lên không thành công';
       const saved = ops ? await ops.add(res.data.url) : { id: null, url: res.data.url, altText: '' };
       if (typeof saved === 'string') return saved;
