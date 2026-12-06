@@ -2,7 +2,8 @@
 
 > **Dự án:** Petshop E-Commerce (Next.js 14 App Router + Express 5 + PostgreSQL 15+ / Prisma 7)  
 > **Phạm vi tài liệu:** Toàn bộ các luồng chức năng, nghiệp vụ và tiến trình ngầm trong hệ thống, ngoại trừ phân hệ Xác thực (Authentication).  
-> **Tổng số luồng:** **47 Flows** được chia thành **10 nhóm nghiệp vụ**.
+> **Tổng số luồng:** **47 Flows** được chia thành **10 nhóm nghiệp vụ**.  
+> **📖 Serie Mổ Xẻ Chi Tiết Dành Cho Người Mới:** Toàn bộ 47 flows đã được giải thích tường tận từ bối cảnh đời thực, sơ đồ sequence đến mã giả (pseudocode) tại thư mục [**`docs/system-flows/`**](../system-flows/README.md).
 
 ---
 
