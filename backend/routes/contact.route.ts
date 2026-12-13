@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { ipBucket } from '../middlewares/rateLimitKeys';
+import ApiError from '../utils/ApiError';
 import * as contactController from '../controllers/contact.controller';
 import authenticate from '../middlewares/authenticate';
 import validate from '../middlewares/validate';
@@ -16,11 +17,8 @@ const contactLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   keyGenerator: ipBucket,
   max: 5,
-  message: {
-    status: 'error',
-    code: 'RATE_LIMIT_EXCEEDED',
-    message: 'Bạn đã gửi quá nhiều tin nhắn. Vui lòng thử lại sau 15 phút.'
-  },
+  // Through ApiError: the form shows error.message, which a plain limiter answer does not have.
+  handler: (_req, _res, next) => next(new ApiError(429, 'RATE_LIMIT_EXCEEDED', 'Bạn đã gửi quá nhiều tin nhắn. Vui lòng thử lại sau 15 phút.')),
 });
 
 // Khách truy cập gửi form (Public)

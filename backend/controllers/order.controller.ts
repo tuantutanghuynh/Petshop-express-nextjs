@@ -277,9 +277,9 @@ export const adminList = asyncHandler(async (req: Request, res: Response) => {
 // logic instead of an admin pressing a button — which is why the bank-transfer flow was built first
 // rather than starting with COD.
 export const confirmPayment = asyncHandler(async (req: Request, res: Response) => {
-  const id = req.params.id as string;
-  const order = await prisma.order.findUnique({
-    where: { id },
+  if (!req.brand) throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  const order = await prisma.order.findFirst({
+    where: { id: req.params.id as string, brandSlug: req.brand.slug },
     include: { items: true },
   });
   if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng');
@@ -331,9 +331,9 @@ const PAYMENT_AFTER_CANCEL: Record<string, string> = {
 };
 
 export const cancelOrder = asyncHandler(async (req: Request, res: Response) => {
-  const id = req.params.id as string;
-  const order = await prisma.order.findUnique({
-    where: { id },
+  if (!req.brand) throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  const order = await prisma.order.findFirst({
+    where: { id: req.params.id as string, brandSlug: req.brand.slug },
     include: { items: true },
   });
   if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng');

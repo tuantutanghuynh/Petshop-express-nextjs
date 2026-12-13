@@ -10,7 +10,7 @@ const isHuman: CustomValidator = (_value, { req }) => !req.body?.website_url;
 export const textField = (field: string, max: number, label: string) =>
   body(field)
     .if(isHuman)
-    .optional({ values: 'falsy' })
+    .optional({ values: 'null' })
     .isString().withMessage(`${label} không hợp lệ`).bail()
     .trim()
     .isLength({ max }).withMessage(`${label} tối đa ${max.toLocaleString('vi-VN')} ký tự`);

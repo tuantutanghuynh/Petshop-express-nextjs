@@ -13,15 +13,19 @@ describe('rate limiting (429)', () => {
     }
     const blocked = await spam();
     expect(blocked.status).toBe(429);
+    expect(blocked.body.error.message).toMatch(/15 phút/); // what the form shows
   });
 
   it('limits the whole API to 100 requests per window per IP', async () => {
     // Unknown routes cost nothing: they hit the 404 handler after the limiter has counted them.
     const statuses: number[] = [];
+    let last: request.Response | undefined;
     for (let i = 0; i < 101; i += 1) {
-      statuses.push((await request(app).get('/api/v1/unknown').set('X-Forwarded-For', '203.0.113.9')).status);
+      last = await request(app).get('/api/v1/unknown').set('X-Forwarded-For', '203.0.113.9');
+      statuses.push(last.status);
     }
     expect(statuses.slice(0, 99).every((s) => s === 404)).toBe(true);
     expect(statuses[100]).toBe(429);
+    expect(last?.body.error.code).toBe('RATE_LIMIT_EXCEEDED');
   });
 });

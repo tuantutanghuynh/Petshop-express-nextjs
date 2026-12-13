@@ -127,7 +127,9 @@ export const resetPassword = asyncHandler(async (req: Request, res: Response) =>
   // link all found the token, all changed the password, and all but one then crashed with a 500 on
   // `delete` because the row was already gone. A token is single-use, so losing the race is the
   // same as presenting an already-used token.
+  // The user is locked first, like in requestPasswordReset: taking the token first deadlocked with it.
   await prisma.$transaction(async (tx) => {
+    await lockUser(tx, user.id);
     const { count } = await tx.passwordResetToken.deleteMany({ where: { id: resetToken.id } });
     if (count !== 1) throw new ApiError(400, 'INVALID_TOKEN', 'Token reset không hợp lệ');
     await tx.user.update({ where: { id: user.id }, data: { passwordHash } });

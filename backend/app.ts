@@ -14,6 +14,7 @@ import { apiRateLimitFor, apiRateLimitKey, isServerRenderRequest } from './middl
 import requestLogger from './middlewares/requestLogger';
 import { API_RATE_LIMIT_WINDOW_MS } from './constants/rateLimit';
 import prisma from './services/prisma';
+import ApiError from './utils/ApiError';
 import asyncHandler from './utils/asyncHandler';
 import { isShuttingDown } from './utils/lifecycle';
 
@@ -92,7 +93,7 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: apiRateLimitKey,
   skip: isServerRenderRequest,
-  message: 'Too many requests, please try again after 15 minutes',
+  handler: (_req, _res, next) => next(new ApiError(429, 'RATE_LIMIT_EXCEEDED', 'Bạn thao tác quá nhanh. Vui lòng thử lại sau 15 phút.')),
 });
 
 app.use('/api/', apiLimiter);
@@ -111,6 +112,12 @@ app.use('/api', (_req: Request, res: Response, next) => {
 app.use(['/api/v1/blog', '/api/v1/newsletter/campaigns'], express.json({ limit: '10mb' }));
 app.use(express.json({ limit: '256kb' }));
 app.use(express.urlencoded({ extended: false, limit: '256kb' }));
+// Express 5 leaves req.body undefined when there is no body or its type is not one of the above, and
+// `const { x } = req.body` then crashed with a 500. An empty object lets each route answer normally.
+app.use((req: Request, _res: Response, next) => {
+  req.body ??= {};
+  next();
+});
 app.use(cookieParser());
 
 // Liveness probe for the hosting platform. It answers before any authentication so an

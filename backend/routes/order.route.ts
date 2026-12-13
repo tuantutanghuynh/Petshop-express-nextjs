@@ -42,7 +42,8 @@ router.post(
   '/',
   orderLimiter,
   [
-    body('paymentMethod').isIn([PAYMENT_METHOD.BANK_TRANSFER, PAYMENT_METHOD.COD]),
+    // isString first: isIn accepts a list whose every item is allowed.
+    body('paymentMethod').isString().bail().isIn([PAYMENT_METHOD.BANK_TRANSFER, PAYMENT_METHOD.COD]),
     addressRule('fullName', 'Thiếu họ tên người nhận', 100),
     addressRule('phone', 'Thiếu số điện thoại', 30),
     addressRule('addressLine', 'Thiếu địa chỉ', 300),

@@ -3,6 +3,7 @@ import prisma from './prisma';
 import ApiError from '../utils/ApiError';
 import { PRODUCT_STATUS } from '../constants/product';
 import { sameMembers } from '../utils/categoryTree';
+import { inLockOrder } from '../utils/orderItems';
 import { toSearchText } from '../utils/searchText';
 import { lockProduct, refreshMinPrice } from './catalog.service';
 import { recordOpening } from './inventory.service';
@@ -19,8 +20,8 @@ export function assertCategoryInShop(s: Scope, categoryId: string): void {
   if (!s.shopIds.includes(categoryId)) throw new ApiError(404, 'CATEGORY_NOT_FOUND', 'Không tìm thấy danh mục');
 }
 
-export async function productInShop(s: Scope, id: string) {
-  const product = await prisma.product.findUnique({ where: { id } });
+export async function productInShop(s: Scope, id: string, db: Prisma.TransactionClient = prisma) {
+  const product = await db.product.findUnique({ where: { id } });
   if (!product || !s.shopIds.includes(product.categoryId)) throw productNotFound();
   return product;
 }
@@ -40,10 +41,10 @@ export async function imageInShop(s: Scope, imageId: string) {
 
 // A slug is free when no other product uses it now and it is not another product's former slug
 // (that URL still redirects there).
-export async function assertProductSlugFree(slug: string, ownId?: string): Promise<void> {
+export async function assertProductSlugFree(slug: string, ownId?: string, db: Prisma.TransactionClient = prisma): Promise<void> {
   const [used, redirect] = await Promise.all([
-    prisma.product.findUnique({ where: { slug }, select: { id: true } }),
-    prisma.productSlugRedirect.findUnique({ where: { oldSlug: slug }, select: { productId: true } }),
+    db.product.findUnique({ where: { slug }, select: { id: true } }),
+    db.productSlugRedirect.findUnique({ where: { oldSlug: slug }, select: { productId: true } }),
   ]);
   if ((used && used.id !== ownId) || (redirect && redirect.productId !== ownId)) {
     throw new ApiError(409, 'SLUG_TAKEN', 'Slug này đang được dùng (hoặc là URL cũ của sản phẩm khác)');
@@ -69,8 +70,11 @@ export type NewVariant = VariantPatch & { sku: string; stockQuantity?: number };
 export type VariantRow = VariantPatch & { id?: string; sku?: string; stockQuantity?: number };
 
 // Only the fields sent are written: an undefined one would otherwise blank what is stored. Choosing a
-// new slug keeps the old one for the 308 (ADR-018). Call assertProductFields first.
-async function writeProductFields(tx: Tx, existing: { id: string; slug: string }, f: ProductFields): Promise<void> {
+// new slug keeps the old one for the 308 (ADR-018). The product must be locked: the slug is read here,
+// under the lock, because one read earlier may have been replaced by another save in between.
+async function writeProductFields(tx: Tx, s: Scope, id: string, f: ProductFields): Promise<void> {
+  const existing = await productInShop(s, id, tx);
+  await assertProductFields(tx, s, existing, f);
   const data: Prisma.ProductUpdateInput = {};
   if (f.categoryId) data.category = { connect: { id: f.categoryId } };
   if (f.name !== undefined) {
@@ -90,8 +94,8 @@ async function writeProductFields(tx: Tx, existing: { id: string; slug: string }
 
 // The slug check is skipped when the slug is the product's own, or saving it untouched would collide
 // with itself.
-async function assertProductFields(s: Scope, existing: { id: string; slug: string; categoryId: string }, f: ProductFields): Promise<void> {
-  if (f.slug !== undefined && f.slug !== existing.slug) await assertProductSlugFree(f.slug, existing.id);
+async function assertProductFields(tx: Tx, s: Scope, existing: { id: string; slug: string; categoryId: string }, f: ProductFields): Promise<void> {
+  if (f.slug !== undefined && f.slug !== existing.slug) await assertProductSlugFree(f.slug, existing.id, tx);
   if (f.categoryId && f.categoryId !== existing.categoryId) assertCategoryInShop(s, f.categoryId);
 }
 
@@ -102,10 +106,9 @@ const SAVED_PRODUCT = {
 } satisfies Prisma.ProductInclude;
 
 export async function updateProduct(s: Scope, id: string, f: ProductFields) {
-  const existing = await productInShop(s, id);
-  await assertProductFields(s, existing, f);
   return prisma.$transaction(async (tx) => {
-    await writeProductFields(tx, existing, f);
+    await lockProduct(tx, id);
+    await writeProductFields(tx, s, id, f);
     return tx.product.findUniqueOrThrow({ where: { id }, include: SAVED_PRODUCT });
   });
 }
@@ -145,20 +148,21 @@ export async function insertVariant(tx: Tx, productId: string, v: NewVariant, us
 // requests left a half-saved product behind when the third of five failed, and pressing "Lưu" again
 // then tripped over the variants the first attempt had already created.
 export async function saveProductForm(s: Scope, id: string, f: ProductFields, rows: VariantRow[], userId: string | null) {
-  const existing = await productInShop(s, id);
-  await assertProductFields(s, existing, f);
-  const newSkus = rows.filter((r) => !r.id).map((r) => r.sku);
-  if (new Set(newSkus).size !== newSkus.length) throw new ApiError(422, 'DUPLICATE_SKU', 'Các biến thể không được trùng SKU');
+  const newRows = rows.filter((r) => !r.id);
+  if (new Set(newRows.map((r) => r.sku)).size !== newRows.length) throw new ApiError(422, 'DUPLICATE_SKU', 'Các biến thể không được trùng SKU');
+  // Saved variants in the order checkout takes them (utils/orderItems.ts): in the order of the form, a
+  // save and an order for the same two variants could each hold what the other waits for.
+  const savedRows = inLockOrder(rows.flatMap((r) => (r.id ? [{ ...r, variantId: r.id }] : [])));
 
   return prisma.$transaction(async (tx) => {
     await lockProduct(tx, id);
-    await writeProductFields(tx, existing, f);
+    await writeProductFields(tx, s, id, f);
     const own = new Set((await tx.productVariant.findMany({ where: { productId: id }, select: { id: true } })).map((v) => v.id));
-    for (const row of rows) {
-      if (!row.id) await insertVariant(tx, id, { ...row, sku: row.sku ?? '' }, userId);
-      else if (own.has(row.id)) await patchVariant(tx, row.id, row);
-      else throw new ApiError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy biến thể, có thể vừa bị xoá. Hãy tải lại trang.');
+    for (const row of savedRows) {
+      if (!own.has(row.variantId)) throw new ApiError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy biến thể, có thể vừa bị xoá. Hãy tải lại trang.');
+      await patchVariant(tx, row.variantId, row);
     }
+    for (const row of newRows) await insertVariant(tx, id, { ...row, sku: row.sku ?? '' }, userId);
     await refreshMinPrice(tx, id);
     return tx.product.findUniqueOrThrow({ where: { id }, include: SAVED_PRODUCT });
   }, { timeout: 15_000 });

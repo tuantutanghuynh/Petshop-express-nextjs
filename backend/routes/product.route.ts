@@ -117,7 +117,7 @@ router.post(
   '/:id/variants',
   ...admin,
   [
-    body('sku').notEmpty().withMessage('SKU không được để trống'),
+    body('sku').isString().trim().isLength({ min: 1, max: 64 }).withMessage('SKU từ 1 đến 64 ký tự'),
     body('price').isInt({ min: 0, max: MAX_DB_INT }).withMessage('Giá không hợp lệ'),
     body('compareAtPrice').optional({ nullable: true }).isInt({ min: 0, max: MAX_DB_INT }),
     body('stockQuantity').optional().isInt({ min: 0, max: MAX_DB_INT }),
@@ -151,6 +151,7 @@ router.patch(
     body('variants.*').isObject().withMessage('Biến thể không hợp lệ'),
     body('variants.*.id').optional().isString().isLength({ min: 1, max: 64 }).withMessage('Mã biến thể không hợp lệ'),
     body('variants.*.sku').custom((v, meta) => !isNewRow(v, meta) || (typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 64)).withMessage('SKU từ 1 đến 64 ký tự'),
+    body('variants.*.sku').optional().trim(), // its own chain: optional() would switch the rule above off
     body('variants.*.price').custom((v, meta) => !isNewRow(v, meta) || v !== undefined).withMessage('Giá không hợp lệ').bail()
       .optional().isInt({ min: 0, max: MAX_DB_INT }).withMessage('Giá không hợp lệ'),
     body('variants.*.compareAtPrice').optional({ nullable: true }).isInt({ min: 0, max: MAX_DB_INT }).withMessage('Giá gạch không hợp lệ'),
