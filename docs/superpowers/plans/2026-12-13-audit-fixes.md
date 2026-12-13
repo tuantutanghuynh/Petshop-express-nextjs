@@ -80,7 +80,7 @@ Mỗi đợt: viết test tái hiện lỗi trước, sửa, chạy typecheck / 
 7. **S-16**: giới hạn riêng số lần đặt hàng theo tài khoản.
 8. **S-14, S-17**: bỏ `'*': ['style']`; production từ chối secret ngắn; JWT chỉ nhận HS256.
 
-### Đợt 3 — Đơn hàng, kho, transaction (backend, không migration, có race test)
+### Đợt 3 — Đơn hàng, kho, transaction (backend, không migration, có race test) — đã sửa 2026-12-13
 1. **T-2**: từng đơn có try/catch, giới hạn và thứ tự mỗi lượt, đếm sau khi commit.
 2. **T-1**: thu hồi và cấp token mới trong một transaction.
 3. **T-3**: `addItem` giữ khoá giỏ trong một transaction; tối đa 50 món khác nhau.

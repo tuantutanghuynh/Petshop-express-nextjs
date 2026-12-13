@@ -1,5 +1,12 @@
 # Progress Log
 
+## 2026-12-13 — Audit đợt 3: đơn hàng, kho, transaction (ADR-031)
+**Đã làm:** T-1, T-2, T-3, T-4, T-5, S-8, T-8 và T-9 (mục 1 đến 5, phần thuộc đợt này) trong `docs/superpowers/plans/2026-12-13-audit-fixes.md`. Thêm trạng thái "chờ hoàn tiền" / "đã hoàn tiền" và nút cho admin.
+**File thay đổi:** backend `controllers/{auth,cart,order,product,review}`, `services/{token,productAdmin,categoryAdmin,reviewModeration}`, `workers/releaseExpiredOrders`, `middlewares/errorHandler`, `routes/{order,product,review}`, `utils/{orderCode,orderItems}` (mới), `utils/categoryTree`; frontend `ProductEditor`, `productSave`, `OrderDetail`, `ReviewsManager`, `lib/{orders,adminOrders}`.
+**Kiểm chứng:** backend DB-free 428/428, DB 598/598, typecheck sạch; 5 file race test chạy lặp 5 vòng không lỗi; frontend 472/472, lint 0 lỗi, build OK. Chrome trên production build ở máy: 13/13 mục (lưu sản phẩm, xếp ảnh, chặn xoá, huỷ đơn đã trả tiền, hoàn tiền, duyệt đánh giá vừa bị sửa, 360px).
+**Còn dang dở / Bug đã biết:** đợt 4 và 5. Đơn chưa trả tiền do shop huỷ sớm vẫn hiện "quá hạn thanh toán".
+**Bước tiếp theo:** đợt 4 (migration và bản tin), bắt buộc trước khi bật Brevo.
+
 ## 2026-12-13 — Audit đợt 2: dữ liệu đầu vào và bảo mật backend (ADR-030)
 **Đã làm:** S-6, S-9, S-7, S-1 (phần báo giá), S-5, S-2, S-16, S-14, S-17 trong `docs/superpowers/plans/2026-12-13-audit-fixes.md`. Form liên hệ hiện lỗi của server đúng ô.
 **File thay đổi:** backend `routes/{auth,contact,order,quoteRequest,setting}`, `controllers/{auth,category,contact,quoteRequest,review,setting,upload}`, `middlewares/validate`, `services/{jwt,newsletterEmail}`, `config/env`, `app`, `utils/publicForm` (mới), `scripts/seedAdmin`; frontend `ContactForm`.

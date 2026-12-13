@@ -303,3 +303,16 @@ Rollback: mỗi file migration có khối ROLLBACK ở đầu file.
 **Lý do:** Không lộ dữ liệu người dùng; lỗi của client phải là 4xx; khoá HS256 ngắn có thể bị dò ngoại tuyến từ một token.
 **Phương án đã loại:** Giấu luôn "email đã đăng ký" ở form đăng ký (khách cần biết để đăng nhập); giới hạn số đơn chờ chuyển khoản đang mở (đổi nghiệp vụ, để xét sau).
 **Hệ quả:** Phải kiểm tra độ dài hai secret trên Render trước khi deploy; đổi `INTERNAL_API_SECRET` phải đổi cả trên Vercel; đổi `JWT_ACCESS_SECRET` làm access token cũ hết hiệu lực (trình duyệt cần làm mới phiên). Ảnh đánh giá tải lên trước bản này vẫn còn EXIF. Giới hạn đơn lưu trong bộ nhớ từng instance.
+
+## ADR-031: Huỷ đơn đã trả tiền, lưu sản phẩm một lần, khoá khi ghi đồng thời — 2026-12-13
+**Bối cảnh:** Đối chiếu báo cáo kiểm toán (T-1 đến T-5, T-8, T-9, S-8): một đơn lỗi chặn việc hoàn kho của các đơn khác; xoá được sản phẩm đang giữ cho đơn chờ chuyển khoản; đơn huỷ vẫn ghi "chờ thanh toán"; lưu sản phẩm gồm nhiều request nên có thể lưu dở; hai thao tác cùng lúc làm mất hàng trong giỏ, tạo vòng danh mục hoặc để sót phiên đăng nhập.
+**Quyết định:**
+- Huỷ đơn chuyển khoản: chưa trả tiền → `EXPIRED`; đã trả → trạng thái mới `REFUND_PENDING`, admin bấm "Đã hoàn tiền" → `REFUNDED` (`PATCH /orders/admin/:id/refunded`). Đơn COD giữ `UNPAID`. Cột là String nên không cần migration.
+- Xoá sản phẩm / biến thể đang có hàng giữ cho đơn: 409 `VARIANT_HAS_PENDING_ORDERS`.
+- `PATCH /products/:id/with-variants` và `PUT /products/:id/images/order` lưu tất cả hoặc không lưu gì. Các endpoint cũ giữ nguyên.
+- Duyệt / ẩn đánh giá nhận `updatedAt` (không bắt buộc, để web cũ vẫn chạy lúc deploy); khác bản hiện tại thì 409 `REVIEW_CHANGED`.
+- Giỏ hàng tối đa 50 sản phẩm khác nhau. Xung đột hoặc quá tải database trả 503 `TRY_AGAIN` thay cho 500.
+- Thứ tự khoá cố định: `Product` trước `ProductVariant`; biến thể theo `variantId`; mọi thay đổi cây danh mục khoá danh mục gốc; mọi thay đổi refresh token của một tài khoản khoá dòng `User`.
+**Lý do:** Tiền và kho phải đúng cả khi một bước lỗi hoặc hai thao tác chạy cùng lúc.
+**Phương án đã loại:** Cột `version` cho đánh giá (cần migration, `updatedAt` đã đủ); tự thử lại khi deadlock (chưa gặp deadlock thật); `lock_timeout` riêng (`statement_timeout` 10 giây đã giới hạn cả thời gian chờ khoá).
+**Hệ quả:** Việc chuyển tiền hoàn vẫn làm tay trong app ngân hàng. Đơn đã trả tiền và huỷ trước bản này không tự chuyển sang "chờ hoàn tiền". Web mới cần backend mới: trong vài phút deploy lệch nhau, "Lưu thay đổi" sản phẩm có thể báo lỗi.
