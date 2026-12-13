@@ -46,7 +46,9 @@ export function ReviewsManager() {
 
   async function onMove(r: AdminReview, action: 'approve' | 'hide') {
     setBusy(true);
-    const res = await authFetch<AdminReview>(`/reviews/admin/${r.id}/${action}`, { method: 'POST', body: '{}' });
+    // updatedAt names the version on this screen: if the customer edited it since, the backend
+    // answers 409 and the list reloads, so text nobody read is never published.
+    const res = await authFetch<AdminReview>(`/reviews/admin/${r.id}/${action}`, { method: 'POST', body: JSON.stringify({ updatedAt: r.updatedAt }) });
     setBusy(false);
     if (res.error) {
       setNotice({ ok: false, text: res.error.message || 'Chưa thực hiện được.' });

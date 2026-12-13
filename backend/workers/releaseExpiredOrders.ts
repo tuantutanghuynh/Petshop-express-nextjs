@@ -1,8 +1,10 @@
 import prisma from '../services/prisma';
 import { logger } from '../utils/logger';
+import { inLockOrder } from '../utils/orderItems';
 import {
   ORDER_STATUS,
   PAYMENT_STATUS,
+  SWEEP_BATCH_SIZE,
   SWEEP_INTERVAL_MINUTES,
 } from '../constants/order';
 
@@ -20,46 +22,62 @@ import {
 // affected and moves on, instead of releasing the same reservation a second time and inflating
 // available stock beyond what physically exists.
 //
-// Orders are processed one transaction each rather than all in one. A single failing row then
-// cancels only itself; batching them would mean one bad order blocks every other order's stock from
-// coming back.
+// Orders are processed one transaction each rather than all in one, and a failure is logged and
+// skipped: one bad order must not block every other order's stock from coming back. It stays
+// expired, so the next run tries it again. `released` is counted only after the commit.
 export async function releaseExpiredOrders(): Promise<number> {
-  const expired = await prisma.order.findMany({
-    where: {
-      orderStatus: ORDER_STATUS.PENDING_PAYMENT,
-      expiresAt: { lt: new Date() },
-    },
-    include: { items: true },
-  });
-
+  const failed: string[] = [];
   let released = 0;
 
-  for (const order of expired) {
-    await prisma.$transaction(async (tx) => {
-      const claimed = await tx.$executeRaw`
-        UPDATE "Order"
-        SET "orderStatus" = ${ORDER_STATUS.CANCELLED},
-            "paymentStatus" = ${PAYMENT_STATUS.EXPIRED},
-            "expiresAt" = NULL,
-            "updatedAt" = NOW()
-        WHERE "id" = ${order.id}
-          AND "orderStatus" = ${ORDER_STATUS.PENDING_PAYMENT}`;
-
-      if (claimed !== 1) return; // another instance, or an admin, got here first
-
-      for (const item of order.items) {
-        if (!item.variantId) continue; // variant deleted; the order's snapshot still stands
-        await tx.$executeRaw`
-          UPDATE "ProductVariant"
-          SET "reservedQuantity" = "reservedQuantity" - ${item.quantity}
-          WHERE "id" = ${item.variantId}`;
-      }
-
-      released += 1;
+  for (;;) {
+    // Handled orders no longer match, so each round reads the next batch; failed ones are left out
+    // or the loop would never end.
+    const expired = await prisma.order.findMany({
+      where: {
+        orderStatus: ORDER_STATUS.PENDING_PAYMENT,
+        expiresAt: { lt: new Date() },
+        id: { notIn: failed },
+      },
+      include: { items: true },
+      orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
+      take: SWEEP_BATCH_SIZE,
     });
-  }
+    if (expired.length === 0) return released;
 
-  return released;
+    for (const order of expired) {
+      try {
+        if (await releaseOrder(order)) released += 1;
+      } catch (err) {
+        failed.push(order.id);
+        logger.error({ err, orderId: order.id }, '[sweeper] Không huỷ được một đơn quá hạn, sẽ thử lại ở lượt sau');
+      }
+    }
+  }
+}
+
+// True when this call is the one that cancelled the order.
+async function releaseOrder(order: { id: string; items: { variantId: string | null; quantity: number }[] }): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.$executeRaw`
+      UPDATE "Order"
+      SET "orderStatus" = ${ORDER_STATUS.CANCELLED},
+          "paymentStatus" = ${PAYMENT_STATUS.EXPIRED},
+          "expiresAt" = NULL,
+          "updatedAt" = NOW()
+      WHERE "id" = ${order.id}
+        AND "orderStatus" = ${ORDER_STATUS.PENDING_PAYMENT}`;
+
+    if (claimed !== 1) return false; // another instance, or an admin, got here first
+
+    for (const item of inLockOrder(order.items)) {
+      if (!item.variantId) continue; // variant deleted; the order's snapshot still stands
+      await tx.$executeRaw`
+        UPDATE "ProductVariant"
+        SET "reservedQuantity" = "reservedQuantity" - ${item.quantity}
+        WHERE "id" = ${item.variantId}`;
+    }
+    return true;
+  });
 }
 
 // Starts the periodic sweep and returns the timer so callers can stop it. `unref()` keeps this timer

@@ -13,13 +13,19 @@ import { lockProduct, refreshMinPrice } from '../services/catalog.service';
 import { escapeLike, productOrderBy, toSearchText, type ProductSort } from '../utils/searchText';
 import {
   assertCategoryInShop,
+  assertNothingHeld,
   assertProductSlugFree,
-  changeProductSlug,
   getShopProduct,
   imageInShop,
+  insertVariant,
+  patchVariant,
   productInShop,
+  reorderImages,
   resolveProductSlug,
+  saveProductForm,
+  updateProduct,
   variantInShop,
+  type VariantRow,
 } from '../services/productAdmin.service';
 import { adminRelated, publicRelated, setRelated } from '../services/productRelated.service';
 
@@ -239,45 +245,19 @@ export const create = asyncHandler(async (req: Request, res: Response) => {
 // changed. Fields left `undefined` are stripped before the write, because handing them to Prisma
 // would overwrite good data with null. A changed slug is checked against other rows first — note
 // the `slug !== existing.slug` guard, without which saving a product untouched would collide with
-// itself and always fail. Variants and images are deliberately not editable here: they carry stock
-// and price, and mixing them into a general-purpose update is how a careless request silently
-// wipes inventory. They get their own endpoints later.
+// itself and always fail. Variants and images are deliberately not accepted here: a request that
+// changes them says so by its URL (updateWithVariants, and the variant / image endpoints).
 export const update = asyncHandler(async (req: Request, res: Response) => {
-  const id = req.params.id as string;
-  const existing = await productInShop(scope(req), id);
-
   const { categoryId, name, slug, description, brand, status, attributes } = req.body;
+  sendSuccess(res, await updateProduct(scope(req), req.params.id as string, { categoryId, name, slug, description, brand, status, attributes }));
+});
 
-  const slugChanged = slug !== undefined && slug !== existing.slug;
-  if (slugChanged) await assertProductSlugFree(slug, id);
-  if (categoryId && categoryId !== existing.categoryId) assertCategoryInShop(scope(req), categoryId);
-
-  const data: Prisma.ProductUpdateInput = {};
-  if (categoryId) data.category = { connect: { id: categoryId } };
-  if (name !== undefined) {
-    data.name = name;
-    data.searchName = toSearchText(name);
-  }
-  if (slugChanged) data.slug = slug;
-  if (description !== undefined) data.description = description;
-  if (brand !== undefined) data.brand = brand;
-  if (status !== undefined) data.status = status;
-  if (attributes !== undefined) data.attributes = attributes;
-
-  const include = {
-    category: true,
-    images: { orderBy: { position: 'asc' } },
-    variants: { orderBy: { price: 'asc' } },
-  } satisfies Prisma.ProductInclude;
-  // A new slug and the old one kept for the 308 (ADR-018) are written together.
-  const product = slugChanged
-    ? await prisma.$transaction(async (tx) => {
-        await changeProductSlug(tx, existing, slug);
-        return tx.product.update({ where: { id }, data, include });
-      })
-    : await prisma.product.update({ where: { id }, data, include });
-
-  sendSuccess(res, product);
+// The admin form's "Lưu thay đổi": product fields, changed variants and new variants in one
+// transaction. Stock of an existing variant is refused by the route, as everywhere else (ADR-007).
+export const updateWithVariants = asyncHandler(async (req: Request, res: Response) => {
+  const { categoryId, name, slug, description, brand, status, attributes, variants } = req.body;
+  const fields = { categoryId, name, slug, description, brand, status, attributes };
+  sendSuccess(res, await saveProductForm(scope(req), req.params.id as string, fields, variants as VariantRow[], req.user?.id ?? null));
 });
 
 // Updates one variant's price and stock. This lives apart from `update` on purpose: those fields
@@ -292,18 +272,10 @@ export const updateVariant = asyncHandler(async (req: Request, res: Response) =>
   // Stock is NOT editable here any more (the route rejects stockQuantity): an absolute overwrite
   // erased every sale made between the admin reading the number and saving it. Stock changes go
   // through POST /products/variants/:id/stock-movements, by delta or by physical count (ADR-007).
-  const data: Prisma.ProductVariantUpdateInput = {};
-  if (price !== undefined) data.price = price;
-  if (compareAtPrice !== undefined) data.compareAtPrice = compareAtPrice;
-  if (label !== undefined) {
-    const existingAttrs = (variant.variantAttributes as Record<string, unknown>) || {};
-    data.variantAttributes = { ...existingAttrs, label };
-  }
-
   // A price change moves the product's minPrice (sort key): same transaction, product row locked.
   const updated = await prisma.$transaction(async (tx) => {
     await lockProduct(tx, variant.productId);
-    const row = await tx.productVariant.update({ where: { id: variant.id }, data });
+    const row = await patchVariant(tx, variant.id, { price, compareAtPrice, label });
     if (price !== undefined) await refreshMinPrice(tx, variant.productId);
     return row;
   });
@@ -394,6 +366,12 @@ export const updateImage = asyncHandler(async (req: Request, res: Response) => {
   sendSuccess(res, updated);
 });
 
+// Saves the order of all photos of a product (cover first).
+export const updateImageOrder = asyncHandler(async (req: Request, res: Response) => {
+  await reorderImages(scope(req), req.params.id as string, req.body.ids as string[]);
+  sendSuccess(res, { message: 'Đã lưu thứ tự ảnh' });
+});
+
 // Detaches an image from a product.
 export const removeImage = asyncHandler(async (req: Request, res: Response) => {
   const imageId = req.params.imageId as string;
@@ -403,16 +381,20 @@ export const removeImage = asyncHandler(async (req: Request, res: Response) => {
   sendSuccess(res, { message: 'Đã xoá ảnh' });
 });
 
-// Permanently deletes a product along with its variants and images.
+// Permanently deletes a product along with its variants and images, unless units are held for an
+// order awaiting payment. The product row is locked first, then the variants: the order every other
+// catalogue write uses, so two of them can never wait for each other.
 export const remove = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string;
   await productInShop(scope(req), id);
 
-  await prisma.$transaction([
-    prisma.productImage.deleteMany({ where: { productId: id } }),
-    prisma.productVariant.deleteMany({ where: { productId: id } }),
-    prisma.product.delete({ where: { id } }),
-  ]);
+  await prisma.$transaction(async (tx) => {
+    await lockProduct(tx, id);
+    await assertNothingHeld(tx, { productId: id });
+    await tx.productImage.deleteMany({ where: { productId: id } });
+    await tx.productVariant.deleteMany({ where: { productId: id } });
+    await tx.product.delete({ where: { id } });
+  });
 
   sendSuccess(res, { message: 'Đã xoá sản phẩm' });
 });
@@ -424,25 +406,9 @@ export const addVariant = asyncHandler(async (req: Request, res: Response) => {
 
   const product = await productInShop(scope(req), id);
 
-  const existingSku = await prisma.productVariant.findUnique({ where: { sku } });
-  if (existingSku) throw new ApiError(409, 'SKU_TAKEN', `SKU đã tồn tại: ${sku}`);
-
-  const variantAttributes = label ? { label } : {};
-
   const variant = await prisma.$transaction(async (tx) => {
     await lockProduct(tx, product.id);
-    const created = await tx.productVariant.create({
-      data: {
-        productId: product.id,
-        sku,
-        price: price || 0,
-        compareAtPrice: compareAtPrice || null,
-        stockQuantity: stockQuantity || 0,
-        variantAttributes,
-        variantKey: sku, // Use SKU as variantKey to satisfy constraints
-      },
-    });
-    await recordOpening(tx, created.id, req.user?.id ?? null);
+    const created = await insertVariant(tx, product.id, { sku, price, compareAtPrice, stockQuantity, label }, req.user?.id ?? null);
     await refreshMinPrice(tx, product.id);
     return created;
   });
@@ -450,7 +416,7 @@ export const addVariant = asyncHandler(async (req: Request, res: Response) => {
   sendSuccess(res, variant, null, 201);
 });
 
-// Removes a variant. Ensures that at least one variant remains.
+// Removes a variant. Ensures that at least one variant remains and that nobody is paying for it.
 export const removeVariant = asyncHandler(async (req: Request, res: Response) => {
   const variantId = req.params.variantId as string;
 
@@ -464,6 +430,7 @@ export const removeVariant = asyncHandler(async (req: Request, res: Response) =>
     if (variantCount <= 1) {
       throw new ApiError(400, 'LAST_VARIANT', 'Không thể xóa biến thể duy nhất của sản phẩm. Một sản phẩm phải có ít nhất một biến thể.');
     }
+    await assertNothingHeld(tx, { productId: existing.productId, variantId });
     await tx.productVariant.delete({ where: { id: variantId } });
     await refreshMinPrice(tx, existing.productId);
   });
@@ -482,9 +449,11 @@ export default {
   resolve,
   create,
   update,
+  updateWithVariants,
   updateVariant,
   addImage,
   updateImage,
+  updateImageOrder,
   removeImage,
   remove,
 };

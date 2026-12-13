@@ -19,13 +19,15 @@ const ADMIN_ROW = {
   user: { select: { id: true, fullName: true, email: true } },
 } as const;
 
-async function move(id: string, allowedFrom: ReviewStatus[], to: ReviewStatus, now: Date) {
-  const current = await prisma.productReview.findUnique({ where: { id }, select: { status: true, rating: true, productId: true } });
+// `seen` is the updatedAt of the review the admin was looking at. Every edit by the customer moves
+// it, so text changed after the page loaded answers 409 instead of being published unread.
+async function move(id: string, allowedFrom: ReviewStatus[], to: ReviewStatus, now: Date, seen?: Date) {
+  const current = await prisma.productReview.findUnique({ where: { id }, select: { status: true, rating: true, productId: true, updatedAt: true } });
   if (!current) throw notFound();
   if (!allowedFrom.includes(current.status)) throw reviewChanged();
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.productReview.updateMany({
-      where: { id, status: current.status, rating: current.rating },
+      where: { id, status: current.status, rating: current.rating, updatedAt: seen ?? current.updatedAt },
       data: { status: to, ...(to === 'APPROVED' && { approvedAt: now }) },
     });
     if (count !== 1) throw reviewChanged();
@@ -37,8 +39,8 @@ async function move(id: string, allowedFrom: ReviewStatus[], to: ReviewStatus, n
   });
 }
 
-export const approveReview = (id: string, now = new Date()) => move(id, ['PENDING', 'HIDDEN'], 'APPROVED', now);
-export const hideReview = (id: string, now = new Date()) => move(id, ['PENDING', 'APPROVED'], 'HIDDEN', now);
+export const approveReview = (id: string, seen?: Date, now = new Date()) => move(id, ['PENDING', 'HIDDEN'], 'APPROVED', now, seen);
+export const hideReview = (id: string, seen?: Date, now = new Date()) => move(id, ['PENDING', 'APPROVED'], 'HIDDEN', now, seen);
 
 // Public under the review once it is approved. null clears it.
 export async function replyToReview(id: string, reply: string | null, now = new Date()) {

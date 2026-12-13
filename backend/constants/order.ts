@@ -28,7 +28,9 @@ export const PAYMENT_STATUS = {
   PAID: 'PAID',
   UNPAID: 'UNPAID', // COD — money is collected on delivery
   FAILED: 'FAILED', // a payment was attempted and rejected
-  EXPIRED: 'EXPIRED', // nobody ever paid and the hold ran out
+  EXPIRED: 'EXPIRED', // never paid: the hold ran out, or the shop cancelled the order first
+  REFUND_PENDING: 'REFUND_PENDING', // paid, then cancelled: the shop owes the customer this money
+  REFUNDED: 'REFUNDED', // the shop has sent it back
 } as const;
 
 export type PaymentStatus = (typeof PAYMENT_STATUS)[keyof typeof PAYMENT_STATUS];
@@ -51,6 +53,9 @@ export const ORDER_TRANSITIONS: Record<string, readonly string[]> = {
 // changed their mind.
 export const PAYMENT_WINDOW_HOURS = 24;
 
+// Expired orders read into memory at a time, oldest first; a run repeats until none are left.
+export const SWEEP_BATCH_SIZE = 100;
+
 // How often the cleanup job looks for expired orders. It does not need to be precise — an order
 // held fifteen minutes past its deadline harms nobody — and running it rarely keeps the query off
 // the database most of the time.
@@ -69,5 +74,6 @@ export default {
   ORDER_TRANSITIONS,
   PAYMENT_WINDOW_HOURS,
   SWEEP_INTERVAL_MINUTES,
+  SWEEP_BATCH_SIZE,
   SHIPPING_FEE_NOT_CALCULATED,
 };

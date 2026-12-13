@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import type { Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import prisma from '../services/prisma';
@@ -8,6 +7,8 @@ import { sendSuccess } from '../utils/ApiResponse';
 import { claimForSale, recordSale, restockCancelled, sellReserved } from '../services/inventory.service';
 import { parsePagination } from '../utils/pagination';
 import { escapeLike } from '../utils/searchText';
+import { generateOrderCode, withFreshCode } from '../utils/orderCode';
+import { inLockOrder } from '../utils/orderItems';
 import { PRODUCT_STATUS, MAX_DB_INT } from '../constants/product';
 import {
   ORDER_STATUS,
@@ -21,22 +22,6 @@ import {
 // Checkout and order management. This file owns the two things that must never go wrong in a shop:
 // money is always recalculated from the database rather than trusted from the client, and stock is
 // changed with a conditional UPDATE so two customers buying the last item cannot both succeed.
-
-// Builds a human-readable order code such as NP-260918-K3F9A2. The date makes support lookups easy;
-// the random tail exists so a customer cannot guess someone else's code by adding one to their own,
-// which a sequential counter would allow — and which would also leak how many orders the shop
-// takes per day. Six base-36 characters give about two billion combinations per day, and the unique
-// index on the column is the real guarantee if two ever collide.
-function generateOrderCode(): string {
-  const d = new Date();
-  const date = [
-    String(d.getFullYear()).slice(2),
-    String(d.getMonth() + 1).padStart(2, '0'),
-    String(d.getDate()).padStart(2, '0'),
-  ].join('');
-  const tail = crypto.randomBytes(4).readUInt32BE(0).toString(36).toUpperCase().padStart(6, '0').slice(0, 6);
-  return `NP-${date}-${tail}`;
-}
 
 // Moves an order to a new status, refusing any transition the state machine does not allow. Every
 // status change goes through here rather than assigning `orderStatus` directly, because a stray
@@ -79,7 +64,7 @@ export const createOrder = asyncHandler(async (req: Request, res: Response) => {
   const isCod = paymentMethod === PAYMENT_METHOD.COD;
   const idempotencyKey = req.get('Idempotency-Key') || null;
 
-  const { order, replayed } = await prisma.$transaction(
+  const { order, replayed } = await withFreshCode(() => prisma.$transaction(
     async (tx) => {
       // Lock the caller's cart row before reading its lines. A double click (or a client retrying
       // after a timeout) sends two checkouts for the same cart; reading the cart outside the
@@ -118,11 +103,8 @@ export const createOrder = asyncHandler(async (req: Request, res: Response) => {
         throw new ApiError(409, 'PRODUCT_UNAVAILABLE', `Sản phẩm "${unavailable.variant.product.name}" hiện không bán`);
       }
 
-      // Claim stock in a fixed order (by variant id) so two orders containing the same products
-      // always lock rows in the same sequence. Without this, order A holding variant 1 while order B
-      // holds variant 2 — each waiting for the other — is a deadlock the database can only resolve by
-      // killing one of them.
-      const items = [...cartItems].sort((a, b) => (a.variantId < b.variantId ? -1 : 1));
+      // Claim stock in the order every other flow uses (see inLockOrder).
+      const items = inLockOrder(cartItems);
 
       // Checked before any stock is claimed. Each price fits the INTEGER column and each line is
       // capped at 99 units, but their product does not have to fit: 30.000.000₫ × 99 overflows
@@ -201,7 +183,7 @@ export const createOrder = asyncHandler(async (req: Request, res: Response) => {
       return { order: created, replayed: false };
     },
     { timeout: 15000 }
-  );
+  ));
 
   // 201 when this request created the order, 200 when it replayed an earlier attempt — the body
   // is the same order either way, so a client can treat both as success.
@@ -324,7 +306,7 @@ export const confirmPayment = asyncHandler(async (req: Request, res: Response) =
     });
     if (claimed.count !== 1) throw orderChangedConcurrently();
 
-    for (const item of order.items) {
+    for (const item of inLockOrder(order.items)) {
       if (!item.variantId) continue; // variant đã bị xoá; snapshot vẫn giữ nguyên thông tin đơn
       await sellReserved(tx, item.variantId, item.quantity, order.id, req.user?.id ?? null);
     }
@@ -339,6 +321,15 @@ export const confirmPayment = asyncHandler(async (req: Request, res: Response) =
 // to: an unpaid order was only holding units, so the reservation is released; a confirmed order had
 // already been deducted, so the units return to `stockQuantity`. Getting this backwards is how a
 // shop ends up with phantom inventory it cannot sell, or with stock it does not physically have.
+//
+// The payment status follows: money already received must go back, so the order waits as
+// REFUND_PENDING until markRefunded; an unpaid transfer is closed as EXPIRED, the same end the
+// sweeper gives it. A COD order stays UNPAID, as nothing was ever due.
+const PAYMENT_AFTER_CANCEL: Record<string, string> = {
+  [PAYMENT_STATUS.PAID]: PAYMENT_STATUS.REFUND_PENDING,
+  [PAYMENT_STATUS.PENDING]: PAYMENT_STATUS.EXPIRED,
+};
+
 export const cancelOrder = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string;
   const order = await prisma.order.findUnique({
@@ -357,12 +348,16 @@ export const cancelOrder = asyncHandler(async (req: Request, res: Response) => {
     // that slipped in between, or the sweeper expiring the order all make this update match no row,
     // and then nothing is given back — otherwise the same units would be released twice.
     const claimed = await tx.order.updateMany({
-      where: { id: order.id, orderStatus: order.orderStatus },
-      data: { orderStatus: ORDER_STATUS.CANCELLED, expiresAt: null },
+      where: { id: order.id, orderStatus: order.orderStatus, paymentStatus: order.paymentStatus },
+      data: {
+        orderStatus: ORDER_STATUS.CANCELLED,
+        paymentStatus: PAYMENT_AFTER_CANCEL[order.paymentStatus] ?? order.paymentStatus,
+        expiresAt: null,
+      },
     });
     if (claimed.count !== 1) throw orderChangedConcurrently();
 
-    for (const item of order.items) {
+    for (const item of inLockOrder(order.items)) {
       if (!item.variantId) continue;
       if (wasHoldingReservation) {
         // releasing a hold is not a stock movement
@@ -379,6 +374,22 @@ export const cancelOrder = asyncHandler(async (req: Request, res: Response) => {
   });
 
   sendSuccess(res, updated);
+});
+
+// Records that the shop has sent the money of a cancelled order back. The transfer itself happens in
+// the owner's banking app; this only closes the reminder. One conditional UPDATE, so of two clicks
+// one succeeds and the other is told there is nothing left to refund.
+export const markRefunded = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.brand) throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  const where = { id: req.params.id as string, brandSlug: req.brand.slug };
+  const { count } = await prisma.order.updateMany({
+    where: { ...where, orderStatus: ORDER_STATUS.CANCELLED, paymentStatus: PAYMENT_STATUS.REFUND_PENDING },
+    data: { paymentStatus: PAYMENT_STATUS.REFUNDED },
+  });
+  const order = await prisma.order.findFirst({ where, include: { items: true } });
+  if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng');
+  if (count !== 1) throw new ApiError(409, 'NOT_AWAITING_REFUND', 'Đơn này không ở trạng thái chờ hoàn tiền');
+  sendSuccess(res, order);
 });
 
 // Moves a confirmed order along fulfilment: CONFIRMED → PROCESSING (packed / handed to the courier)
@@ -417,4 +428,4 @@ export const updateFulfilmentStatus = asyncHandler(async (req: Request, res: Res
   sendSuccess(res, updated);
 });
 
-export default { createOrder, listMyOrders, getMyOrder, adminList, confirmPayment, cancelOrder, updateFulfilmentStatus };
+export default { createOrder, listMyOrders, getMyOrder, adminList, confirmPayment, cancelOrder, markRefunded, updateFulfilmentStatus };

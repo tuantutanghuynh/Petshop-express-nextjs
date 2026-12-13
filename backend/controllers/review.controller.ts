@@ -72,12 +72,18 @@ export const pendingCount = asyncHandler(async (_req: Request, res: Response) =>
   sendSuccess(res, { pending: await moderation.pendingReviewCount() });
 });
 
+// When the review on the admin's screen was last changed (validated ISO date), if the page sent it.
+const seenAt = (req: Request) => {
+  const { updatedAt } = (req.body ?? {}) as { updatedAt?: string };
+  return updatedAt ? new Date(updatedAt) : undefined;
+};
+
 export const approve = asyncHandler(async (req: Request, res: Response) => {
-  sendSuccess(res, await moderation.approveReview(id(req)));
+  sendSuccess(res, await moderation.approveReview(id(req), seenAt(req)));
 });
 
 export const hide = asyncHandler(async (req: Request, res: Response) => {
-  sendSuccess(res, await moderation.hideReview(id(req)));
+  sendSuccess(res, await moderation.hideReview(id(req), seenAt(req)));
 });
 
 export const reply = asyncHandler(async (req: Request, res: Response) => {

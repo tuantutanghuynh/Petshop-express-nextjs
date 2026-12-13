@@ -8,7 +8,7 @@ import type { AdminOrder } from '../../../lib/types';
 import { STATUS_TONE_CLASSES } from '../../orders/OrderStatusBadge';
 
 // 409 codes meaning the order moved on meanwhile (another admin, or the expiry job).
-const CHANGED_ELSEWHERE = new Set(['ORDER_STATE_CHANGED', 'INVALID_STATE_TRANSITION', 'ALREADY_PAID']);
+const CHANGED_ELSEWHERE = new Set(['ORDER_STATE_CHANGED', 'INVALID_STATE_TRANSITION', 'ALREADY_PAID', 'NOT_AWAITING_REFUND']);
 
 type Props = { order: AdminOrder; now: Date; onClose: () => void; onDone: (text: string, changed: boolean) => void };
 

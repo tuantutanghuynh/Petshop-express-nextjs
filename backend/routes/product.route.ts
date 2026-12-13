@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { body, query, type ValidationChain } from 'express-validator';
+import { body, query, type Meta, type ValidationChain } from 'express-validator';
 import { PRODUCT_SORTS, toSearchText } from '../utils/searchText';
 import validate from '../middlewares/validate';
 import authenticate from '../middlewares/authenticate';
@@ -31,6 +31,18 @@ const productFieldRules = () => [
     .custom((v) => typeof v === 'object' && v !== null && !Array.isArray(v))
     .withMessage('Thông số không hợp lệ'),
 ];
+
+const productPatchRules = () => [
+  nameRule(body('name').optional()),
+  slugRule(body('slug').optional()),
+  body('categoryId').optional().isString().notEmpty(),
+  ...productFieldRules(),
+];
+// The variants[] row a rule is looking at: meta.path is like "variants[2].sku".
+function rowOf({ req, path }: Meta): { id?: unknown } | undefined {
+  const index = /^variants\[(\d+)\]/.exec(path)?.[1];
+  return index === undefined ? undefined : req.body?.variants?.[Number(index)];
+}
 
 // Routes for the product catalogue. Public endpoints serve the storefront and need no token;
 // everything that writes sits behind `authenticate` + `requireRole('admin')`.
@@ -121,15 +133,34 @@ router.delete('/variants/:variantId', ...admin, resolveBrand, ctrl.removeVariant
 router.patch(
   '/:id',
   ...admin,
+  [...productPatchRules(), validate],
+  resolveBrand,
+  ctrl.update
+);
+
+// The whole admin form in one request. `variants` lists every row of the form in order, so an error
+// path ("variants[2].sku") is the row it belongs to: a row with `id` changes a saved variant (fields
+// left out stay as they are), a row without one is a new variant.
+const isNewRow = (value: unknown, meta: Meta) => !rowOf(meta)?.id;
+router.patch(
+  '/:id/with-variants',
+  ...admin,
   [
-    nameRule(body('name').optional()),
-    slugRule(body('slug').optional()),
-    body('categoryId').optional().isString().notEmpty(),
-    ...productFieldRules(),
+    ...productPatchRules(),
+    body('variants').isArray({ max: 200 }).withMessage('Danh sách biến thể không hợp lệ'),
+    body('variants.*').isObject().withMessage('Biến thể không hợp lệ'),
+    body('variants.*.id').optional().isString().isLength({ min: 1, max: 64 }).withMessage('Mã biến thể không hợp lệ'),
+    body('variants.*.sku').custom((v, meta) => !isNewRow(v, meta) || (typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 64)).withMessage('SKU từ 1 đến 64 ký tự'),
+    body('variants.*.price').custom((v, meta) => !isNewRow(v, meta) || v !== undefined).withMessage('Giá không hợp lệ').bail()
+      .optional().isInt({ min: 0, max: MAX_DB_INT }).withMessage('Giá không hợp lệ'),
+    body('variants.*.compareAtPrice').optional({ nullable: true }).isInt({ min: 0, max: MAX_DB_INT }).withMessage('Giá gạch không hợp lệ'),
+    body('variants.*.label').optional().isString().isLength({ max: 100 }).withMessage('Nhãn biến thể tối đa 100 ký tự'),
+    body('variants.*.stockQuantity').custom((v, meta) => v === undefined || isNewRow(v, meta)).withMessage('Không sửa tồn kho của biến thể đã lưu ở đây').bail()
+      .optional().isInt({ min: 0, max: MAX_DB_INT }).withMessage('Tồn đầu không hợp lệ'),
     validate,
   ],
   resolveBrand,
-  ctrl.update
+  ctrl.updateWithVariants
 );
 
 // Price and label of one variant. Stock is NOT accepted here: overwriting it with an absolute value
@@ -204,6 +235,14 @@ router.patch(
   ],
   resolveBrand,
   ctrl.updateImage
+);
+
+router.put(
+  '/:id/images/order',
+  ...admin,
+  [body('ids').isArray({ min: 1, max: 200 }).withMessage('Danh sách ảnh không hợp lệ'), body('ids.*').isString().withMessage('Mã ảnh không hợp lệ'), validate],
+  resolveBrand,
+  ctrl.updateImageOrder
 );
 
 router.delete('/images/:imageId', ...admin, resolveBrand, ctrl.removeImage);

@@ -51,6 +51,13 @@ export function bankInfo(settings: Record<string, string | undefined>): BankInfo
 
 export type StatusTone = 'wait' | 'ok' | 'done' | 'off';
 
+// A cancelled order says what happened to the money, when there was any.
+const CANCELLED: Record<string, { label: string; tone: StatusTone }> = {
+  EXPIRED: { label: 'Đã huỷ · quá hạn thanh toán', tone: 'off' },
+  REFUND_PENDING: { label: 'Đã huỷ · chờ hoàn tiền', tone: 'wait' },
+  REFUNDED: { label: 'Đã huỷ · đã hoàn tiền', tone: 'off' },
+};
+
 export function orderStatusLabel(o: { orderStatus: string; paymentStatus: string }): { label: string; tone: StatusTone } {
   switch (o.orderStatus) {
     case 'PENDING_PAYMENT':
@@ -62,7 +69,7 @@ export function orderStatusLabel(o: { orderStatus: string; paymentStatus: string
     case 'COMPLETED':
       return { label: 'Hoàn tất', tone: 'done' };
     case 'CANCELLED':
-      return { label: o.paymentStatus === 'EXPIRED' ? 'Đã huỷ · quá hạn thanh toán' : 'Đã huỷ', tone: 'off' };
+      return CANCELLED[o.paymentStatus] ?? { label: 'Đã huỷ', tone: 'off' };
     default:
       return { label: o.orderStatus, tone: 'ok' };
   }

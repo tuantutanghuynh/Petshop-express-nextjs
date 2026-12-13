@@ -2,6 +2,10 @@ import type { Prisma } from '@prisma/client';
 import prisma from './prisma';
 import ApiError from '../utils/ApiError';
 import { PRODUCT_STATUS } from '../constants/product';
+import { sameMembers } from '../utils/categoryTree';
+import { toSearchText } from '../utils/searchText';
+import { lockProduct, refreshMinPrice } from './catalog.service';
+import { recordOpening } from './inventory.service';
 
 // Shop-scoped access to products for the admin (spec 2026-11-04 admin products). The scope is the
 // id list resolveBrand puts on req.brand: the brand root and every category under it. A product
@@ -51,6 +55,139 @@ export async function assertProductSlugFree(slug: string, ownId?: string): Promi
 export async function changeProductSlug(tx: Prisma.TransactionClient, product: { id: string; slug: string }, newSlug: string): Promise<void> {
   await tx.productSlugRedirect.deleteMany({ where: { oldSlug: newSlug, productId: product.id } });
   await tx.productSlugRedirect.create({ data: { oldSlug: product.slug, productId: product.id } });
+}
+
+// ---- Writes shared by the single endpoints and the whole-form save -------------------------------
+
+type Tx = Prisma.TransactionClient;
+export type ProductFields = {
+  categoryId?: string; name?: string; slug?: string; description?: string | null; brand?: string | null; status?: string; attributes?: Prisma.InputJsonValue;
+};
+export type VariantPatch = { price?: number; compareAtPrice?: number | null; label?: string };
+export type NewVariant = VariantPatch & { sku: string; stockQuantity?: number };
+// One row of the admin form: with an id it changes that variant, without one it is a new variant.
+export type VariantRow = VariantPatch & { id?: string; sku?: string; stockQuantity?: number };
+
+// Only the fields sent are written: an undefined one would otherwise blank what is stored. Choosing a
+// new slug keeps the old one for the 308 (ADR-018). Call assertProductFields first.
+async function writeProductFields(tx: Tx, existing: { id: string; slug: string }, f: ProductFields): Promise<void> {
+  const data: Prisma.ProductUpdateInput = {};
+  if (f.categoryId) data.category = { connect: { id: f.categoryId } };
+  if (f.name !== undefined) {
+    data.name = f.name;
+    data.searchName = toSearchText(f.name);
+  }
+  if (f.slug !== undefined && f.slug !== existing.slug) {
+    await changeProductSlug(tx, existing, f.slug);
+    data.slug = f.slug;
+  }
+  if (f.description !== undefined) data.description = f.description;
+  if (f.brand !== undefined) data.brand = f.brand;
+  if (f.status !== undefined) data.status = f.status;
+  if (f.attributes !== undefined) data.attributes = f.attributes;
+  await tx.product.update({ where: { id: existing.id }, data });
+}
+
+// The slug check is skipped when the slug is the product's own, or saving it untouched would collide
+// with itself.
+async function assertProductFields(s: Scope, existing: { id: string; slug: string; categoryId: string }, f: ProductFields): Promise<void> {
+  if (f.slug !== undefined && f.slug !== existing.slug) await assertProductSlugFree(f.slug, existing.id);
+  if (f.categoryId && f.categoryId !== existing.categoryId) assertCategoryInShop(s, f.categoryId);
+}
+
+const SAVED_PRODUCT = {
+  category: true,
+  images: { orderBy: { position: 'asc' } },
+  variants: { orderBy: { price: 'asc' } },
+} satisfies Prisma.ProductInclude;
+
+export async function updateProduct(s: Scope, id: string, f: ProductFields) {
+  const existing = await productInShop(s, id);
+  await assertProductFields(s, existing, f);
+  return prisma.$transaction(async (tx) => {
+    await writeProductFields(tx, existing, f);
+    return tx.product.findUniqueOrThrow({ where: { id }, include: SAVED_PRODUCT });
+  });
+}
+
+// Price and label of one variant. The product must be locked; the caller refreshes minPrice.
+export async function patchVariant(tx: Tx, variantId: string, f: VariantPatch) {
+  const data: Prisma.ProductVariantUpdateInput = {};
+  if (f.price !== undefined) data.price = f.price;
+  if (f.compareAtPrice !== undefined) data.compareAtPrice = f.compareAtPrice;
+  if (f.label !== undefined) {
+    const { variantAttributes } = await tx.productVariant.findUniqueOrThrow({ where: { id: variantId }, select: { variantAttributes: true } });
+    data.variantAttributes = { ...(variantAttributes as Prisma.JsonObject | null), label: f.label };
+  }
+  return tx.productVariant.update({ where: { id: variantId }, data });
+}
+
+// A new variant with its opening stock. Same conditions as patchVariant.
+export async function insertVariant(tx: Tx, productId: string, v: NewVariant, userId: string | null) {
+  const taken = await tx.productVariant.findUnique({ where: { sku: v.sku }, select: { id: true } });
+  if (taken) throw new ApiError(409, 'SKU_TAKEN', `SKU đã tồn tại: ${v.sku}`);
+  const created = await tx.productVariant.create({
+    data: {
+      productId,
+      sku: v.sku,
+      price: v.price || 0,
+      compareAtPrice: v.compareAtPrice || null,
+      stockQuantity: v.stockQuantity || 0,
+      variantAttributes: v.label ? { label: v.label } : {},
+      variantKey: v.sku, // the SKU satisfies the unique index on (productId, variantKey)
+    },
+  });
+  await recordOpening(tx, created.id, userId);
+  return created;
+}
+
+// Saves the whole admin form: fields, changed variants, new variants. All or nothing — separate
+// requests left a half-saved product behind when the third of five failed, and pressing "Lưu" again
+// then tripped over the variants the first attempt had already created.
+export async function saveProductForm(s: Scope, id: string, f: ProductFields, rows: VariantRow[], userId: string | null) {
+  const existing = await productInShop(s, id);
+  await assertProductFields(s, existing, f);
+  const newSkus = rows.filter((r) => !r.id).map((r) => r.sku);
+  if (new Set(newSkus).size !== newSkus.length) throw new ApiError(422, 'DUPLICATE_SKU', 'Các biến thể không được trùng SKU');
+
+  return prisma.$transaction(async (tx) => {
+    await lockProduct(tx, id);
+    await writeProductFields(tx, existing, f);
+    const own = new Set((await tx.productVariant.findMany({ where: { productId: id }, select: { id: true } })).map((v) => v.id));
+    for (const row of rows) {
+      if (!row.id) await insertVariant(tx, id, { ...row, sku: row.sku ?? '' }, userId);
+      else if (own.has(row.id)) await patchVariant(tx, row.id, row);
+      else throw new ApiError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy biến thể, có thể vừa bị xoá. Hãy tải lại trang.');
+    }
+    await refreshMinPrice(tx, id);
+    return tx.product.findUniqueOrThrow({ where: { id }, include: SAVED_PRODUCT });
+  }, { timeout: 15_000 });
+}
+
+// The order of all photos at once, cover first. A list that is not exactly this product's photos
+// (someone added or removed one meanwhile) is refused rather than half applied.
+export async function reorderImages(s: Scope, id: string, ids: string[]): Promise<void> {
+  await productInShop(s, id);
+  await prisma.$transaction(async (tx) => {
+    await lockProduct(tx, id);
+    const images = await tx.productImage.findMany({ where: { productId: id }, select: { id: true } });
+    if (!sameMembers(ids, images.map((i) => i.id))) {
+      throw new ApiError(422, 'REORDER_MISMATCH', 'Danh sách ảnh vừa thay đổi — tải lại trang rồi thử lại');
+    }
+    for (const [position, imageId] of ids.entries()) await tx.productImage.update({ where: { id: imageId }, data: { position } });
+  });
+}
+
+// Inside the caller's transaction, after lockProduct: refuses while any of these variants holds units
+// for an order awaiting its transfer. Deleting one would empty that order line, and the payment could
+// still be confirmed for goods that no longer exist. The rows stay locked, so no new hold can appear
+// before the delete.
+export async function assertNothingHeld(tx: Tx, where: { productId: string; variantId?: string }): Promise<void> {
+  const rows = await tx.$queryRaw<{ id: string; reservedQuantity: number }[]>`
+    SELECT "id", "reservedQuantity" FROM "ProductVariant" WHERE "productId" = ${where.productId} ORDER BY "id" FOR UPDATE`;
+  if (rows.some((r) => r.reservedQuantity > 0 && (!where.variantId || r.id === where.variantId))) {
+    throw new ApiError(409, 'VARIANT_HAS_PENDING_ORDERS', 'Đang có đơn chờ chuyển khoản giữ hàng này. Hãy xác nhận hoặc huỷ đơn trước, hoặc chuyển sản phẩm sang Lưu trữ.');
+  }
 }
 
 export async function getShopProduct(s: Scope, id: string) {

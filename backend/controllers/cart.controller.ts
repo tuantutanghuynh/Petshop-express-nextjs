@@ -10,6 +10,10 @@ import { PRODUCT_STATUS } from '../constants/product';
 // Upper bound for one cart line, matching the `max: 99` rule in routes/cart.route.ts.
 const MAX_LINE_QUANTITY = 99;
 
+// Different products in one cart. Checkout locks and updates every one of them inside a single
+// transaction, so the list must have an end; no real basket in this shop comes close.
+const MAX_CART_LINES = 50;
+
 // The shopping cart, one per user per brand. A cart row stores only which variant and how many —
 // never a price. Prices are read back from the database on every display and again when the order
 // is placed, so a cart left open for a week can never lock in yesterday's price.
@@ -110,24 +114,38 @@ export const addItem = asyncHandler(async (req: Request, res: Response) => {
     throw new ApiError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy biến thể sản phẩm');
   }
 
+  const userId = req.user.id;
+  const brandSlug = req.brand.slug;
   // Both writes are single `INSERT … ON CONFLICT` statements rather than Prisma's upsert. Prisma's
   // upsert is a SELECT followed by an INSERT, so a customer tapping "add" several times on a slow
   // connection sent concurrent first-adds that all saw "no cart yet", all inserted, and all but one
   // died on the unique index. ON CONFLICT lets PostgreSQL resolve that race inside one statement.
-  const [cart] = await prisma.$queryRaw<{ id: string }[]>`
-    INSERT INTO "Cart" ("id", "userId", "brandSlug", "updatedAt")
-    VALUES (${crypto.randomUUID()}, ${req.user.id}, ${req.brand.slug}, now())
-    ON CONFLICT ("userId", "brandSlug") DO UPDATE SET "updatedAt" = now()
-    RETURNING "id"`;
+  //
+  // One transaction, because writing the cart row also locks it: a checkout of this cart then runs
+  // wholly before or wholly after the add. Between two separate statements it could read the old
+  // quantity, let the add raise it, and then empty the cart — the added units were gone.
+  const item = await prisma.$transaction(async (tx) => {
+    const [cart] = await tx.$queryRaw<{ id: string }[]>`
+      INSERT INTO "Cart" ("id", "userId", "brandSlug", "updatedAt")
+      VALUES (${crypto.randomUUID()}, ${userId}, ${brandSlug}, now())
+      ON CONFLICT ("userId", "brandSlug") DO UPDATE SET "updatedAt" = now()
+      RETURNING "id"`;
 
-  // LEAST keeps the 99-per-line cap on the accumulated quantity too. The route only caps a single
-  // request, so "add 99" twice used to produce a line of 198.
-  const [item] = await prisma.$queryRaw<{ id: string; quantity: number }[]>`
-    INSERT INTO "CartItem" ("id", "cartId", "variantId", "quantity")
-    VALUES (${crypto.randomUUID()}, ${cart.id}, ${variantId}, ${quantity})
-    ON CONFLICT ("cartId", "variantId")
-      DO UPDATE SET "quantity" = LEAST("CartItem"."quantity" + EXCLUDED."quantity", ${MAX_LINE_QUANTITY})
-    RETURNING "id", "quantity"`;
+    const otherLines = await tx.cartItem.count({ where: { cartId: cart.id, variantId: { not: variantId } } });
+    if (otherLines >= MAX_CART_LINES) {
+      throw new ApiError(409, 'CART_FULL', `Giỏ hàng chỉ chứa tối đa ${MAX_CART_LINES} sản phẩm khác nhau`);
+    }
+
+    // LEAST keeps the 99-per-line cap on the accumulated quantity too. The route only caps a single
+    // request, so "add 99" twice used to produce a line of 198.
+    const [line] = await tx.$queryRaw<{ id: string; quantity: number }[]>`
+      INSERT INTO "CartItem" ("id", "cartId", "variantId", "quantity")
+      VALUES (${crypto.randomUUID()}, ${cart.id}, ${variantId}, ${quantity})
+      ON CONFLICT ("cartId", "variantId")
+        DO UPDATE SET "quantity" = LEAST("CartItem"."quantity" + EXCLUDED."quantity", ${MAX_LINE_QUANTITY})
+      RETURNING "id", "quantity"`;
+    return line;
+  });
 
   const available = variant.stockQuantity - variant.reservedQuantity;
   const warning = item.quantity > available ? 'INSUFFICIENT_STOCK' : null;

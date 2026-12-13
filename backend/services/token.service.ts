@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import type { Prisma } from '@prisma/client';
 import prisma from './prisma';
 
 // Lifecycle of refresh tokens: issuing, rotating and revoking them. Unlike access tokens,
@@ -21,10 +22,10 @@ function hashToken(rawToken: string): string {
 // the client and can never be recovered from the database afterwards. The value comes from
 // `crypto.randomBytes` rather than a JWT because this token carries no claims; it is just
 // an opaque lookup key, which keeps it short and makes revocation a simple row update.
-export async function issueRefreshToken(userId: string): Promise<string> {
+export async function issueRefreshToken(userId: string, db: Prisma.TransactionClient = prisma): Promise<string> {
     const rawToken = crypto.randomBytes(40).toString('hex');
 
-    await prisma.refreshToken.create({
+    await db.refreshToken.create({
         data: {
             userId,
             tokenHash: hashToken(rawToken),
@@ -42,6 +43,11 @@ export async function issueRefreshToken(userId: string): Promise<string> {
 // that user is revoked immediately and the caller is forced to log in again. A valid token
 // is revoked before a replacement is issued, so each refresh token is usable exactly once
 // and a stolen one stops working as soon as the real user refreshes.
+//
+// Everything happens in one transaction behind a lock on the user's row, so all rotations of one
+// account run one after another. Revoking and issuing used to be two separate statements: a replay
+// landing between them revoked every session and then the new token was written, alive. The lock
+// also covers the other order, a replay of an older token while the current one is being renewed.
 export async function rotateRefreshToken(rawToken: string): Promise<{ userId: string; rawToken: string } | null> {
     const tokenHash = hashToken(rawToken);
 
@@ -53,39 +59,38 @@ export async function rotateRefreshToken(rawToken: string): Promise<{ userId: st
         return null;
     }
 
-    if (record.revokedAt !== null) {
-        await prisma.refreshToken.updateMany({
-            where: { userId: record.userId, revokedAt: null },
-            data: { revokedAt: new Date() }
+    const { id, userId } = record;
+    return prisma.$transaction(async (tx) => {
+        await lockUser(tx, userId);
+
+        // Spend the token with a conditional update and check that THIS call is the one that did it.
+        // The read above is only a snapshot; matching no row means the token is already spent or
+        // has expired.
+        const { count } = await tx.refreshToken.updateMany({
+            where: { id, revokedAt: null, expiresAt: { gt: new Date() } },
+            data: { revokedAt: new Date() },
         });
-        return null;
-    }
 
-    if (new Date() > record.expiresAt) {
-        return null;
-    }
+        if (count !== 1) {
+            const spent = await tx.refreshToken.count({ where: { id, revokedAt: { not: null } } });
+            if (spent > 0) {
+                await tx.refreshToken.updateMany({
+                    where: { userId, revokedAt: null },
+                    data: { revokedAt: new Date() }
+                });
+            }
+            return null;
+        }
 
-    // Revoke with a conditional update and check that THIS call is the one that did it. The read
-    // above is only a snapshot: ten concurrent refreshes with the same token all saw
-    // `revokedAt = null`, and with an unconditional update every one of them went on to issue a
-    // fresh token — one stolen token became ten live sessions and reuse detection never fired.
-    // Losing this race means somebody else already spent the token, which is exactly the replay
-    // signal handled above, so it is treated the same way.
-    const { count } = await prisma.refreshToken.updateMany({
-        where: { id: record.id, revokedAt: null },
-        data: { revokedAt: new Date() },
+        return { userId, rawToken: await issueRefreshToken(userId, tx) };
     });
+}
 
-    if (count !== 1) {
-        await prisma.refreshToken.updateMany({
-            where: { userId: record.userId, revokedAt: null },
-            data: { revokedAt: new Date() }
-        });
-        return null;
-    }
-
-    const newRawToken = await issueRefreshToken(record.userId);
-    return { userId: record.userId, rawToken: newRawToken };
+// Makes everything that changes one account's tokens run one after another, until the transaction
+// ends. NO KEY UPDATE rather than UPDATE, so placing an order (which only references the user) does
+// not have to wait.
+export async function lockUser(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
 }
 
 // Marks a single refresh token as revoked, which is what logging out does. It uses

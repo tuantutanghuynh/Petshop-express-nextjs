@@ -57,3 +57,10 @@ describe('sameMembers', () => {
     expect(sameMembers(['a', 'a'], ['a', 'b'])).toBe(false);
   });
 });
+
+describe('a loop in stored data', () => {
+  it('subtreeHeight stops instead of overflowing the stack', () => {
+    const loop = [{ id: 'a', parentId: 'b' }, { id: 'b', parentId: 'a' }];
+    expect(subtreeHeight(loop, 'a')).toBe(1);
+  });
+});

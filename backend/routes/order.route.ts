@@ -77,6 +77,7 @@ router.get(
 );
 router.patch('/admin/:id/confirm-payment', requireRole('admin'), ctrl.confirmPayment);
 router.patch('/admin/:id/cancel', requireRole('admin'), ctrl.cancelOrder);
+router.patch('/admin/:id/refunded', requireRole('admin'), ctrl.markRefunded);
 
 // Fulfilment steps only. Confirming and cancelling have their own endpoints because they move
 // stock; this one never does, so it accepts nothing but the two shipping states.

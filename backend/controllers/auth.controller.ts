@@ -5,7 +5,7 @@ import { siteUrl } from '../config/env';
 import { sendPasswordReset } from '../services/email.service';
 import prisma from '../services/prisma';
 import { signAccessToken } from '../services/jwt.service';
-import { issueRefreshToken, rotateRefreshToken, revokeRefreshToken } from '../services/token.service';
+import { issueRefreshToken, lockUser, rotateRefreshToken, revokeRefreshToken } from '../services/token.service';
 import asyncHandler from '../utils/asyncHandler';
 import ApiError from '../utils/ApiError';
 import { sendSuccess } from '../utils/ApiResponse';
@@ -82,15 +82,20 @@ export const requestPasswordReset = asyncHandler(async (req: Request, res: Respo
   if (!user) {
     return sendSuccess(res, { message: RESET_REQUESTED_MESSAGE });
   }
-  await prisma.passwordResetToken.deleteMany({ where: { userId: user.id } });
   const token = crypto.randomBytes(32).toString('hex');
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  await prisma.passwordResetToken.create({
-    data: {
-      userId: user.id,
-      tokenHash,
-      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
-    },
+  // Replaced as one step: an account has one working link, the newest, also when the button was
+  // pressed several times at once.
+  await prisma.$transaction(async (tx) => {
+    await lockUser(tx, user.id);
+    await tx.passwordResetToken.deleteMany({ where: { userId: user.id } });
+    await tx.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    });
   });
   // Sent without waiting: if the answer waited for SMTP, a known address would answer measurably
   // slower than an unknown one, and timing alone would reveal who has an account. A failure is

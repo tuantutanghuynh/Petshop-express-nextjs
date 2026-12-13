@@ -1,4 +1,4 @@
-import { attributeValues, normalizeErrorKeys, parseMoney, type ProductFormValues, type VariantForm } from '../../../lib/adminProducts';
+import { attributeValues, normalizeErrorKeys, parseMoney, variantChanges, type ProductFormValues, type VariantForm } from '../../../lib/adminProducts';
 import { fieldErrors } from '../../../lib/forms';
 import type { ApiError } from '../../../lib/types';
 import type { SaveResult } from './ProductForm';
@@ -13,6 +13,13 @@ export function variantBody(r: VariantForm) {
     compareAtPrice: r.compareAtPrice.trim() ? parseMoney(r.compareAtPrice) : null,
     stockQuantity: Number(r.stock.trim() || 0),
   };
+}
+
+// Every row of the edit form in order, so an error path ("variants[2].price") names its row. A saved
+// variant carries only what was changed here: an untouched price must not overwrite a newer one.
+export function variantRows(before: VariantForm[], after: VariantForm[]) {
+  const changes = new Map(variantChanges(before, after).map((c) => [c.id, c.body]));
+  return after.map((r) => (r.id === null ? variantBody(r) : { id: r.id, ...changes.get(r.id) }));
 }
 
 export function productFields(v: ProductFormValues, defs: { attributeKey: string; attributeType: string }[]) {

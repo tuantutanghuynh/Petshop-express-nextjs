@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { variantChanges, type ProductFormValues } from '../../../lib/adminProducts';
+import type { ProductFormValues } from '../../../lib/adminProducts';
 import { productPath } from '../../../lib/seo/structuredData';
 import type { AdminProduct, ProductImage } from '../../../lib/types';
 import type { ImageItem, ImageOps } from './ImageList';
 import { ProductForm } from './ProductForm';
 import { RelatedPicker } from './RelatedPicker';
 import { jsonBody, productApi, refreshProducts } from './productApi';
-import { errorResult, productFields, variantBody } from './productSave';
+import { errorResult, productFields, variantRows } from './productSave';
 
 type Load = { state: 'loading' } | { state: 'missing' } | { state: 'error' } | { state: 'ready'; product: AdminProduct; version: number };
 
@@ -34,7 +34,8 @@ function toForm(p: AdminProduct): ProductFormValues {
 const toImage = (i: ProductImage): ImageItem => ({ id: i.id, url: i.url, altText: i.altText ?? '' });
 const failure = (res: { error: { message: string } | null }, fallback: string) => (res.error ? res.error.message || fallback : null);
 
-// /admin/san-pham/[id]: product fields, changed and new variants are saved by "Lưu thay đổi";
+// /admin/san-pham/[id]: product fields, changed and new variants are saved by "Lưu thay đổi", in one
+// request that saves all of it or none of it;
 // deleting a variant and every photo change are saved at once.
 export function ProductEditor({ id }: { id: string }) {
   const router = useRouter();
@@ -76,12 +77,9 @@ export function ProductEditor({ id }: { id: string }) {
     },
     setAlt: async (imageId, altText) => failure(await productApi(`/images/${imageId}`, jsonBody('PATCH', { altText: altText || null })), 'Chưa lưu được mô tả ảnh'),
     reorder: async (next) => {
-      for (const [position, img] of next.entries()) {
-        const failed = failure(await productApi(`/images/${img.id}`, jsonBody('PATCH', { position })), 'Chưa đổi được thứ tự ảnh');
-        if (failed) return failed;
-      }
-      await touched();
-      return null;
+      const failed = failure(await productApi(`/${product.id}/images/order`, jsonBody('PUT', { ids: next.map((i) => i.id) })), 'Chưa đổi được thứ tự ảnh');
+      if (!failed) await touched();
+      return failed;
     },
     remove: async (imageId) => {
       const failed = failure(await productApi(`/images/${imageId}`, { method: 'DELETE' }), 'Chưa xoá được ảnh');
@@ -120,16 +118,9 @@ export function ProductEditor({ id }: { id: string }) {
         }}
         onSave={async (v, _images, defs) => {
           setNotice(null);
-          const res = await productApi<AdminProduct>(`/${product.id}`, jsonBody('PATCH', { ...productFields(v, defs), ...(v.slug !== initial.slug && { slug: v.slug }) }));
+          const body = { ...productFields(v, defs), ...(v.slug !== initial.slug && { slug: v.slug }), variants: variantRows(initial.variants, v.variants) };
+          const res = await productApi<AdminProduct>(`/${product.id}/with-variants`, jsonBody('PATCH', body));
           if (res.error) return errorResult(res.error, 'Chưa lưu được sản phẩm.');
-          for (const change of variantChanges(initial.variants, v.variants)) {
-            const r = await productApi(`/variants/${change.id}`, jsonBody('PATCH', change.body));
-            if (r.error) return errorResult(r.error, 'Chưa lưu được biến thể.');
-          }
-          for (const row of v.variants.filter((x) => x.id === null)) {
-            const r = await productApi(`/${product.id}/variants`, jsonBody('POST', variantBody(row)));
-            if (r.error) return errorResult(r.error, `Chưa thêm được biến thể ${row.sku}.`);
-          }
           await refreshProducts();
           const next = await fetchProduct(product.id, version + 1);
           setLoad(next);

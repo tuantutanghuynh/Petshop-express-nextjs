@@ -65,7 +65,7 @@ export function orderBadge(o: StatusFields, now: Date): { label: string; tone: S
 }
 
 const METHOD: Record<string, string> = { COD: 'COD', BANK_TRANSFER: 'Chuyển khoản', VNPAY: 'VNPay' };
-const PAYMENT: Record<string, string> = { PAID: 'Đã thanh toán', PENDING: 'Chờ thanh toán', UNPAID: 'Thu khi giao', EXPIRED: 'Quá hạn', FAILED: 'Thất bại' };
+const PAYMENT: Record<string, string> = { PAID: 'Đã thanh toán', PENDING: 'Chờ thanh toán', UNPAID: 'Thu khi giao', EXPIRED: 'Quá hạn', FAILED: 'Thất bại', REFUND_PENDING: 'Chờ hoàn tiền', REFUNDED: 'Đã hoàn tiền' };
 
 export function paymentLabel(method: string, status: string): string {
   return `${METHOD[method] ?? method} · ${PAYMENT[status] ?? status}`;
@@ -78,10 +78,11 @@ export function holdUntilText(expiresAt: string): string {
   return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}`;
 }
 
-export type OrderActionKind = 'confirm-payment' | 'processing' | 'completed' | 'cancel';
+export type OrderActionKind = 'confirm-payment' | 'processing' | 'completed' | 'cancel' | 'refunded';
 export type OrderAction = { kind: OrderActionKind; label: string; danger: boolean; ask: boolean; note?: string };
 
 const CANCEL: OrderAction = { kind: 'cancel', label: 'Huỷ đơn & hoàn kho', danger: true, ask: true };
+const CANCEL_PAID: OrderAction = { ...CANCEL, note: 'Khách đã trả tiền: sau khi huỷ, đơn chuyển sang «chờ hoàn tiền».' };
 
 // Mirrors backend ORDER_TRANSITIONS; money and stock moves ask for confirmation first.
 export function orderActions(o: { orderStatus: string; paymentMethod: string; paymentStatus: string }): OrderAction[] {
@@ -89,9 +90,13 @@ export function orderActions(o: { orderStatus: string; paymentMethod: string; pa
     case 'PENDING_PAYMENT':
       return o.paymentMethod === 'BANK_TRANSFER' ? [{ kind: 'confirm-payment', label: '✓ Xác nhận đã nhận tiền', danger: false, ask: true }, CANCEL] : [CANCEL];
     case 'CONFIRMED':
-      return [{ kind: 'processing', label: 'Đang giao', danger: false, ask: false }, CANCEL];
+      return [{ kind: 'processing', label: 'Đang giao', danger: false, ask: false }, o.paymentStatus === 'PAID' ? CANCEL_PAID : CANCEL];
     case 'PROCESSING':
       return [{ kind: 'completed', label: 'Hoàn tất', danger: false, ask: false, ...(o.paymentStatus === 'UNPAID' && { note: 'Đơn COD: hoàn tất nghĩa là đã thu tiền mặt.' }) }];
+    case 'CANCELLED':
+      return o.paymentStatus === 'REFUND_PENDING'
+        ? [{ kind: 'refunded', label: '✓ Đã hoàn tiền cho khách', danger: false, ask: true, note: 'Bấm sau khi bạn đã chuyển tiền lại cho khách.' }]
+        : [];
     default:
       return [];
   }
@@ -101,5 +106,6 @@ export function actionRequest(kind: OrderActionKind, id: string): { path: string
   const base = `/orders/admin/${encodeURIComponent(id)}`;
   if (kind === 'confirm-payment') return { path: `${base}/confirm-payment` };
   if (kind === 'cancel') return { path: `${base}/cancel` };
+  if (kind === 'refunded') return { path: `${base}/refunded` };
   return { path: `${base}/status`, body: JSON.stringify({ status: kind === 'processing' ? 'PROCESSING' : 'COMPLETED' }) };
 }

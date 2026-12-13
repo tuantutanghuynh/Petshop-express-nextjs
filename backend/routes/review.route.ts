@@ -64,8 +64,10 @@ router.get(
   ctrl.adminList,
 );
 router.get('/admin/pending-count', ctrl.pendingCount);
-router.post('/admin/:id/approve', ctrl.approve);
-router.post('/admin/:id/hide', ctrl.hide);
+// updatedAt = the version of the review the admin read; a newer one answers 409 REVIEW_CHANGED.
+const seenRule = () => [body('updatedAt').optional().isISO8601({ strict: true }).withMessage('Thời điểm không hợp lệ'), validate];
+router.post('/admin/:id/approve', seenRule(), ctrl.approve);
+router.post('/admin/:id/hide', seenRule(), ctrl.hide);
 router.patch(
   '/admin/:id/reply',
   [body('reply').optional({ values: 'null' }).isString().withMessage('Câu trả lời không hợp lệ').bail().isLength({ max: REVIEW_LIMITS.reply }).withMessage(`Tối đa ${REVIEW_LIMITS.reply} ký tự`), validate],

@@ -67,3 +67,27 @@ describe('orderActions', () => {
     expect(actionRequest('completed', 'o1')).toEqual({ path: '/orders/admin/o1/status', body: '{"status":"COMPLETED"}' });
   });
 });
+
+describe('a paid order that was cancelled', () => {
+  const waiting = { orderStatus: 'CANCELLED', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'REFUND_PENDING' };
+
+  it('offers one action, marking the refund done, and asks first', () => {
+    const actions = orderActions(waiting);
+    expect(actions.map((a) => [a.kind, a.label, a.ask])).toEqual([['refunded', '✓ Đã hoàn tiền cho khách', true]]);
+    expect(actionRequest('refunded', 'o1')).toEqual({ path: '/orders/admin/o1/refunded' });
+    expect(orderActions({ ...waiting, paymentStatus: 'REFUNDED' })).toEqual([]);
+  });
+
+  it('names the refund in the badge and the payment line', () => {
+    expect(orderBadge({ ...waiting, expiresAt: null }, new Date())).toEqual({ label: 'Đã huỷ · chờ hoàn tiền', tone: 'wait' });
+    expect(orderBadge({ ...waiting, paymentStatus: 'REFUNDED', expiresAt: null }, new Date())).toEqual({ label: 'Đã huỷ · đã hoàn tiền', tone: 'off' });
+    expect(paymentLabel('BANK_TRANSFER', 'REFUND_PENDING')).toBe('Chuyển khoản · Chờ hoàn tiền');
+    expect(paymentLabel('BANK_TRANSFER', 'REFUNDED')).toBe('Chuyển khoản · Đã hoàn tiền');
+  });
+
+  it('warns before cancelling an order that was already paid', () => {
+    const cancel = orderActions({ orderStatus: 'CONFIRMED', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID' })[1];
+    expect(cancel).toMatchObject({ kind: 'cancel', ask: true });
+    expect(cancel.note).toMatch(/hoàn tiền/);
+  });
+});

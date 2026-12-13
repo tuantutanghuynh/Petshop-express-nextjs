@@ -89,3 +89,25 @@ describe('admin list', () => {
     expect((await call('get', '/api/v1/reviews/admin?status=NOPE', { token: admin.token, brand: null })).status).toBe(422);
   });
 });
+
+describe('approving exactly what was read', () => {
+  it('refuses when the customer changed the text after the admin loaded it, stars unchanged', async () => {
+    const admin = await createAdmin();
+    const product = await productForReview();
+    const user = await createUser();
+    await orderWith(user.id, product.variants[0].id);
+    const created = await call('post', '/api/v1/reviews', { token: user.token, brand: null }).send({ productId: product.id, rating: 5, content: 'Hàng tốt, đóng gói kỹ.' });
+    const { id, updatedAt: seen } = created.body.data as { id: string; updatedAt: string };
+    await call('patch', `/api/v1/reviews/${id}`, { token: user.token, brand: null }).send({ content: 'Mua ở shop khác rẻ hơn nhiều nhé.' });
+    const act = (action: string, body: object) => call('post', `/api/v1/reviews/admin/${id}/${action}`, { token: admin.token, brand: null }).send(body);
+
+    for (const action of ['approve', 'hide']) {
+      const stale = await act(action, { updatedAt: seen });
+      expect([stale.status, stale.body.error.code]).toEqual([409, 'REVIEW_CHANGED']);
+    }
+    const row = await prisma.productReview.findUniqueOrThrow({ where: { id } });
+    expect(row.status).toBe('PENDING');
+    expect((await act('approve', { updatedAt: 'hôm qua' })).status).toBe(422);
+    expect((await act('approve', { updatedAt: row.updatedAt.toISOString() })).body.data.status).toBe('APPROVED');
+  });
+});

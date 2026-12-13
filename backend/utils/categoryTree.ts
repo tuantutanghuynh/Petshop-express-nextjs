@@ -38,11 +38,12 @@ export function categoryDepth(all: Link[], id: string, rootId: string): number {
   return -1;
 }
 
-// Levels hanging below `id` (a leaf is 0). Only called on rows already checked with categoryDepth,
-// so it never meets a loop.
-export function subtreeHeight(all: Link[], id: string): number {
-  const children = all.filter((c) => c.parentId === id);
-  return children.length === 0 ? 0 : 1 + Math.max(...children.map((c) => subtreeHeight(all, c.id)));
+// Levels hanging below `id` (a leaf is 0). `seen` holds the path walked so far, so a parentId loop
+// left in the data ends the walk instead of overflowing the stack.
+export function subtreeHeight(all: Link[], id: string, seen: ReadonlySet<string> = new Set()): number {
+  const path = new Set(seen).add(id);
+  const children = all.filter((c) => c.parentId === id && !path.has(c.id));
+  return children.length === 0 ? 0 : 1 + Math.max(...children.map((c) => subtreeHeight(all, c.id, path)));
 }
 
 // True when `ids` lists exactly the members of `expected`, each once (order ignored).

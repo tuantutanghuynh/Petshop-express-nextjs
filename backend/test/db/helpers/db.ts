@@ -78,3 +78,18 @@ export async function appQueryCount(): Promise<number> {
       AND query !~* 'pg_catalog|information_schema'`);
   return Number(rows[0].n);
 }
+
+// ---- Forcing an order of events -------------------------------------------------------------
+// A temporary trigger on one table, run `fn`, then drop the trigger whatever happened. `body` is
+// PL/pgSQL executed before each matching row: `PERFORM pg_sleep(0.3)` holds a write open so another
+// request can step in exactly there, `RAISE EXCEPTION` makes one row fail.
+export async function withTrigger<T>(table: string, event: 'INSERT' | 'UPDATE' | 'INSERT OR UPDATE', body: string, fn: () => Promise<T>): Promise<T> {
+  await pool.query(`CREATE OR REPLACE FUNCTION test_trigger_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ${body}; RETURN NEW; END $$`);
+  await pool.query(`CREATE TRIGGER test_trigger BEFORE ${event} ON "${table}" FOR EACH ROW EXECUTE FUNCTION test_trigger_fn()`);
+  try {
+    return await fn();
+  } finally {
+    await pool.query(`DROP TRIGGER test_trigger ON "${table}"`);
+    await pool.query('DROP FUNCTION test_trigger_fn()');
+  }
+}
