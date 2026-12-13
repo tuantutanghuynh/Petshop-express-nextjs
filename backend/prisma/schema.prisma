@@ -20,11 +20,15 @@ model User {
   quoteRequests       QuoteRequest[]
   inventoryMovements  InventoryMovement[]
   reviews             ProductReview[]
+  refreshTokens       RefreshToken[]
 }
 
 model Category {
   id            String                 @id @default(uuid())
   parentId      String?
+  // A parent with children cannot be deleted (Restrict).
+  parent        Category?              @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children      Category[]             @relation("CategoryTree")
   name          String
   slug          String                 @unique
   description   String?
@@ -159,12 +163,12 @@ model ProductImage {
 model RefreshToken {
   id        String    @id @default(uuid())
   userId    String
-  tokenHash String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
   expiresAt DateTime
   revokedAt DateTime?
   createdAt DateTime  @default(now())
 
-  @@index([tokenHash])
   @@index([userId])
 }
 
@@ -275,6 +279,8 @@ model Order {
   @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
   @@index([brandSlug, orderStatus])
+  // Admin list: WHERE brandSlug = ? ORDER BY createdAt DESC, id DESC.
+  @@index([brandSlug, createdAt, id])
 }
 
 model OrderItem {

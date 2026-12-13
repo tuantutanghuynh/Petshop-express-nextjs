@@ -5,6 +5,7 @@ import prisma from '../services/prisma';
 import { isShuttingDown, markShuttingDown, waitForJobs } from '../utils/lifecycle';
 import { logger } from '../utils/logger';
 import { startExpiredOrderSweeper } from '../workers/releaseExpiredOrders';
+import { startRefreshTokenPruning } from '../workers/pruneRefreshTokens';
 import { startPendingSubscriberPurge } from '../workers/purgePendingSubscribers';
 import { startNewsletterSender } from '../workers/sendNewsletters';
 import { startReviewImageCleanup } from '../workers/cleanupReviewImages';
@@ -25,6 +26,7 @@ const server = app.listen(port, () => {
 const sweeper = startExpiredOrderSweeper();
 const newsletterPurge = startPendingSubscriberPurge();
 const newsletterSender = startNewsletterSender();
+const tokenPruning = startRefreshTokenPruning();
 const reviewImageCleanup = startReviewImageCleanup(); // production only (see the worker)
 
 // SIGTERM (platform stopping the instance on deploy) or SIGINT (Ctrl+C): /health/ready turns 503,
@@ -38,6 +40,7 @@ function shutdown(signal: string): void {
   clearInterval(sweeper);
   clearInterval(newsletterPurge);
   clearInterval(newsletterSender);
+  clearInterval(tokenPruning);
   if (reviewImageCleanup) clearInterval(reviewImageCleanup);
   server.close((err) => {
     if (err) logger.error({ err }, 'Closing the HTTP server failed');
