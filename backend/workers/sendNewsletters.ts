@@ -1,5 +1,6 @@
 import { SEND_TICK_SECONDS } from '../constants/newsletter';
 import { runNewsletterTick } from '../services/newsletterSend.service';
+import { trackJob } from '../utils/lifecycle';
 import { logger } from '../utils/logger';
 
 // Sends scheduled newsletter campaigns (spec 2026-11-10, ADR-025), once a minute. On Render Free the
@@ -14,7 +15,7 @@ export function startNewsletterSender(): NodeJS.Timeout {
   const run = () => {
     if (running) return;
     running = true;
-    runNewsletterTick()
+    trackJob(runNewsletterTick())
       .then((r) => {
         if (r.claimed || r.sent || r.failed || r.finished) logger.info(r, `[newsletter] Bản tin: bắt đầu ${r.claimed}, đã gửi ${r.sent}, lỗi ${r.failed}, xong ${r.finished}`);
       })

@@ -2,7 +2,7 @@
 import app from '../app';
 import { assertProductionConfig, port } from '../config/env';
 import prisma from '../services/prisma';
-import { isShuttingDown, markShuttingDown } from '../utils/lifecycle';
+import { isShuttingDown, markShuttingDown, waitForJobs } from '../utils/lifecycle';
 import { logger } from '../utils/logger';
 import { startExpiredOrderSweeper } from '../workers/releaseExpiredOrders';
 import { startPendingSubscriberPurge } from '../workers/purgePendingSubscribers';
@@ -29,8 +29,8 @@ const reviewImageCleanup = startReviewImageCleanup(); // production only (see th
 
 // SIGTERM (platform stopping the instance on deploy) or SIGINT (Ctrl+C): /health/ready turns 503,
 // the sweeper stops, no new connections are accepted and the requests already running finish
-// (server.close also closes idle keep-alive sockets, Node ≥ 19), then the database pool is
-// released. A transaction cut by the grace timeout is rolled back by Postgres, never half-written.
+// (server.close also closes idle keep-alive sockets, Node ≥ 19), as does a background job in the
+// middle of its work, then the database pool is released. A transaction cut by the grace timeout is rolled back by Postgres, never half-written.
 function shutdown(signal: string): void {
   if (isShuttingDown()) return;
   markShuttingDown();
@@ -41,10 +41,12 @@ function shutdown(signal: string): void {
   if (reviewImageCleanup) clearInterval(reviewImageCleanup);
   server.close((err) => {
     if (err) logger.error({ err }, 'Closing the HTTP server failed');
-    prisma.$disconnect().finally(() => process.exit(err ? 1 : 0));
+    waitForJobs()
+      .then(() => prisma.$disconnect())
+      .finally(() => process.exit(err ? 1 : 0));
   });
   setTimeout(() => {
-    logger.error(`Requests still running after ${SHUTDOWN_GRACE_MS / 1000} s — exiting`);
+    logger.error(`Requests or jobs still running after ${SHUTDOWN_GRACE_MS / 1000} s — exiting`);
     process.exit(1);
   }, SHUTDOWN_GRACE_MS).unref();
 }

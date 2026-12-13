@@ -8,7 +8,6 @@
     "dev": "nodemon --watch . --ext ts --exec tsx ./bin/www.ts",
     "typecheck": "tsc --noEmit",
     "test": "NODE_ENV=test vitest run",
-    "db:push": "DATABASE_URL=$(grep '^DIRECT_URL' .env | cut -d '\"' -f2) prisma db push",
     "db:diff": "DATABASE_URL=$(grep '^DIRECT_URL' .env | cut -d '\"' -f2) prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script",
     "test:coverage": "NODE_ENV=test vitest run --coverage",
     "test:db": "NODE_ENV=test vitest run --config vitest.db.config.ts",

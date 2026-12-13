@@ -1,5 +1,6 @@
 import { isProduction } from '../config/env';
 import { cleanupReviewImages, isCloudinaryConfigured } from '../services/reviewImageCleanup.service';
+import { trackJob } from '../utils/lifecycle';
 import { logger } from '../utils/logger';
 
 // Deletes review photos nobody uses, once a day (ADR-028).
@@ -13,7 +14,7 @@ const CLEANUP_INTERVAL_HOURS = 24;
 export function startReviewImageCleanup(): NodeJS.Timeout | null {
   if (!isProduction || !isCloudinaryConfigured()) return null;
   const run = () => {
-    cleanupReviewImages()
+    trackJob(cleanupReviewImages())
       .then((r) => logger.info(r, `[reviews] Dọn ảnh đánh giá: quét ${r.scanned}, xoá ${r.deleted}`))
       .catch((err: Error) => logger.error({ errorName: err.name, message: err.message }, '[reviews] Lỗi khi dọn ảnh đánh giá'));
   };

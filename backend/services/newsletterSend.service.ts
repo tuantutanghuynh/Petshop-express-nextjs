@@ -7,6 +7,7 @@ import {
   DELIVERY_STUCK_MINUTES,
 } from '../constants/newsletter';
 import { PRODUCT_STATUS } from '../constants/product';
+import { isShuttingDown } from '../utils/lifecycle';
 import { logger } from '../utils/logger';
 import { sendNewsletterMessage } from './email.service';
 import { renderCampaignEmail, type CampaignCard, type ShopContact } from './newsletterEmail.service';
@@ -163,6 +164,7 @@ async function sendBatch(now: Date, limits: SendLimits): Promise<{ sent: number;
   let sent = 0;
   let failed = 0;
   for (const d of batch) {
+    if (isShuttingDown()) break; // nothing new once a deploy stops the server; the rest goes out after it
     const token = newToken();
     // Claimed only while the campaign is still SENDING (a stop takes effect here).
     const [claim] = await prisma.$queryRaw<{ attempts: number }[]>`

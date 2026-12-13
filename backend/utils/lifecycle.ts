@@ -10,3 +10,18 @@ export function markShuttingDown(): void {
 export function isShuttingDown(): boolean {
   return shuttingDown;
 }
+
+// Background jobs (workers/) running right now. A deploy may arrive in the middle of one; bin/www.ts
+// waits for them before it disconnects the database.
+const running = new Set<Promise<unknown>>();
+
+export function trackJob<T>(job: Promise<T>): Promise<T> {
+  running.add(job);
+  const forget = () => running.delete(job);
+  job.then(forget, forget);
+  return job;
+}
+
+export async function waitForJobs(): Promise<void> {
+  await Promise.allSettled(running);
+}

@@ -1,0 +1,85 @@
+# Runs on every push and pull request. No secret is needed: databases are throwaway containers.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - run: npx prisma generate
+        env: { DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci", DIRECT_URL: "postgresql://ci:ci@localhost:5432/ci" }
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:db # starts its own PostgreSQL with Testcontainers
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: frontend-petshop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend-petshop/package-lock.json }
+      - run: npm ci
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  # The public pages read the API while they are built, so this needs a real backend and database.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15
+        env: { POSTGRES_USER: ci, POSTGRES_PASSWORD: ci, POSTGRES_DB: ci }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+      JWT_ACCESS_SECRET: ci-only-not-a-secret
+      INTERNAL_API_SECRET: ci-only-not-a-secret
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NEXT_PUBLIC_BACKEND_ORIGIN: http://localhost:4000
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_BRAND_SLUG: petshop
+      APP_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend-petshop/package-lock.json
+      - name: Start the backend on an empty database with the category tree
+        working-directory: backend
+        run: |
+          npm ci
+          npx prisma generate
+          npx prisma migrate deploy
+          npm run seed:category-tree -- --apply
+          npm start > backend.log 2>&1 &
+          timeout 60 bash -c 'until curl -sf http://localhost:4000/health/ready; do sleep 1; done' || { cat backend.log; exit 1; }
+      - name: Build the storefront
+        working-directory: frontend-petshop
+        run: |
+          npm ci
+          npm run build

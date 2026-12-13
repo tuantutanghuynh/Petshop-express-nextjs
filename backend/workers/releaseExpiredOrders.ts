@@ -1,4 +1,5 @@
 import prisma from '../services/prisma';
+import { isShuttingDown, trackJob } from '../utils/lifecycle';
 import { logger } from '../utils/logger';
 import { inLockOrder } from '../utils/orderItems';
 import {
@@ -45,6 +46,7 @@ export async function releaseExpiredOrders(): Promise<number> {
     if (expired.length === 0) return released;
 
     for (const order of expired) {
+      if (isShuttingDown()) return released; // the rest waits for the next start
       try {
         if (await releaseOrder(order)) released += 1;
       } catch (err) {
@@ -89,7 +91,7 @@ async function releaseOrder(order: { id: string; items: { variantId: string | nu
 // a dead server.
 export function startExpiredOrderSweeper(): NodeJS.Timeout {
   const run = () => {
-    releaseExpiredOrders()
+    trackJob(releaseExpiredOrders())
       .then((n) => {
         if (n > 0) logger.info({ released: n }, `[sweeper] Đã huỷ ${n} đơn quá hạn và hoàn kho`);
       })
