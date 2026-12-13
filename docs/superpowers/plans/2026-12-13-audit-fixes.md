@@ -90,7 +90,7 @@ Mỗi đợt: viết test tái hiện lỗi trước, sửa, chạy typecheck / 
 7. **T-9**: sort khi xác nhận / huỷ; trạng thái thanh toán khi huỷ; map lỗi Prisma thành 404 / 409 / 503; mã đơn bằng `randomInt` và thử lại khi trùng; transaction cho quên mật khẩu.
 8. **T-8**: endpoint lưu sản phẩm và biến thể trong một transaction; sắp xếp ảnh một lần gọi.
 
-### Đợt 4 — Migration và bản tin (bắt buộc xong trước khi bật Brevo)
+### Đợt 4 — Migration và bản tin (bắt buộc xong trước khi bật Brevo) — đã sửa 2026-12-13
 1. **T-6**: kiểm tra `CONFIRMED` ngay lúc gửi, bỏ các thư còn chờ khi huỷ nhận tin, thêm điều kiện `attempts`, hạn mức tính cả thư đang gửi.
 2. Index `Order(brandSlug, createdAt, id)` và index một phần cho đơn chờ thanh toán quá hạn.
 3. FK `Category.parentId` và `RefreshToken.userId`, unique `tokenHash`; dọn token hết hạn. Kiểm tra dữ liệu live trước khi thêm ràng buộc.

@@ -329,3 +329,13 @@ Rollback: mỗi file migration có khối ROLLBACK ở đầu file.
 - Bỏ script `db:push`; mọi thay đổi cấu trúc đi qua migration.
 **Phương án đã loại:** Siết allowlist relay admin theo method và path (S-13): backend đã kiểm tra quyền ở từng API. Cài Playwright: tiếp tục dùng script Chrome. CSP có nonce: phải render động mọi trang, mất ISR.
 **Hệ quả:** Muốn CSP chặn thật, đổi tên header sau khi theo dõi bản live một thời gian. Thêm dịch vụ bên thứ ba (analytics, nhúng video) phải thêm địa chỉ vào CSP.
+
+## ADR-033: Ràng buộc database và người huỷ nhận tin — 2026-12-13
+**Bối cảnh:** Audit T-6, T-9. Chiến dịch kéo dài nhiều ngày vẫn gửi cho người đã huỷ nhận tin. Danh mục cha và chủ của refresh token chỉ được kiểm tra trong code.
+**Quyết định:**
+- Mỗi lượt gửi xoá các thư còn chờ của người không còn `CONFIRMED` và trừ khỏi tổng người nhận; câu UPDATE nhận thư cũng kiểm tra trạng thái này.
+- `attempts` là số thứ tự lượt nhận: kết quả của một lượt cũ không ghi đè lượt mới.
+- Khoá ngoại: `Category.parentId` (Restrict), `RefreshToken.userId` (Cascade); `tokenHash` duy nhất; index `Order(brandSlug, createdAt, id)`.
+- Giữ refresh token thêm 30 ngày sau khi hết hạn: token đã dùng mà xuất hiện lại là dấu hiệu bị đánh cắp.
+**Phương án đã loại:** Index một phần cho đơn quá hạn: đã đo với 20.000 đơn, index `(brandSlug, orderStatus)` đang đủ dùng. Khoá toàn cục để hạn mức ngày đúng tuyệt đối khi nhiều worker chạy cùng lúc: hiện chỉ có 1 instance.
+**Hệ quả:** Code chạy được cả trước và sau migration nên thứ tự deploy không quan trọng. Database live còn dùng chung với web gốm sứ, ràng buộc áp dụng cho cả hai.

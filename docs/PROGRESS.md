@@ -1,5 +1,12 @@
 # Progress Log
 
+## 2026-12-13 — Audit đợt 4: bản tin và ràng buộc database (ADR-033)
+**Đã làm:** bản tin không gửi cho người đã huỷ nhận tin khi chiến dịch đang chạy; thư gửi quá chậm không ghi đè lượt gửi mới; hạn mức ngày tính cả thư đang gửi. Migration `20261213120000_add_integrity_constraints`: khoá ngoại `Category.parentId`, `RefreshToken.userId`, `tokenHash` duy nhất, index danh sách đơn hàng. Worker xoá refresh token đã hết hạn quá 30 ngày.
+**File thay đổi:** backend `services/newsletterSend`, `workers/pruneRefreshTokens` (mới), `bin/www`, `prisma/schema.prisma`, migration; test `newsletter.campaign.send`, `schema.constraints` (mới).
+**Kiểm chứng:** backend DB-free 430/430, DB 618/618, typecheck sạch; bộ test bản tin lặp 3 vòng. Migration chạy, rollback và chạy lại trên bản sao database dev, không mất dòng nào, không lệch schema. Database live không có dòng nào vi phạm ràng buộc mới. Safari trên máy ảo iPhone (iOS 26.5): đăng nhập → giỏ → đặt hàng đạt, không cuộn ngang. Live không có tài khoản `admin@miniecom.local`.
+**Còn dang dở / Bug đã biết:** chưa chạy migration trên dev và live. Brevo chưa cấu hình. Chưa thử trang admin live.
+**Bước tiếp theo:** sao lưu live, chạy migration, rồi theo dõi CSP.
+
 ## 2026-12-13 — Audit đợt 5 và rà lại đợt 1–3 (ADR-032)
 **Đã làm:** rà lại đợt 1–3: sửa 2 deadlock (đặt lại mật khẩu ↔ xin link mới; lưu nhiều biến thể ↔ đặt hàng), đổi slug đồng thời, request không có body trả 500, xác nhận / huỷ đơn theo shop, vài luật kiểm tra dữ liệu, lỗi "Tồn đầu" hiện đúng ô. Đợt 5: trang 404 và trang lỗi tiếng Việt, chờ backend tối đa 75 giây, phân trang "Đơn hàng của tôi" theo tổng số, menu admin chỉ hiện sau khi xác nhận đăng nhập, header bảo mật, CSP theo dõi, cookie Secure trên mọi địa chỉ HTTPS, tắt server chờ việc nền, GitHub Actions, bỏ `db:push`.
 **File thay đổi:** backend `app`, `bin/www`, `controllers/{auth,order}`, `routes/{contact,order,product,quoteRequest}`, `services/{productAdmin,newsletterSend}`, `utils/{lifecycle,publicForm}`, `workers/*`, `package.json`; frontend `app/{error,global-error,not-found}`, `app/admin/error`, `ErrorNotice`, `AccountView`, `AdminShell`, `useBff`, `lib/{adminAuth,adminProducts,apiClient,bffClient,orders,securityHeaders}`, `lib/bff/{cookies,session}`, `next.config.ts`; `.github/workflows/ci.yml`.
