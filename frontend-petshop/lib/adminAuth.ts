@@ -58,8 +58,11 @@ export async function authFetch<T>(path: string, options: RequestInit = {}): Pro
     window.location.href = ADMIN_LOGIN_PATH;
     throw new Error('Session expired');
   }
+  if (res.status === 204) return { data: null as T, meta: null, error: null };
   try {
-    return (await res.json()) as ApiEnvelope<T>;
+    const body = (await res.json()) as ApiEnvelope<T>;
+    // The screens decide by `error`, so a failed call must always carry one.
+    return res.ok || body.error ? body : failure(BAD_RESPONSE);
   } catch {
     return failure(BAD_RESPONSE);
   }

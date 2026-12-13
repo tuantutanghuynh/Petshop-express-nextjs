@@ -53,7 +53,7 @@ export type StatusTone = 'wait' | 'ok' | 'done' | 'off';
 
 // A cancelled order says what happened to the money, when there was any.
 const CANCELLED: Record<string, { label: string; tone: StatusTone }> = {
-  EXPIRED: { label: 'Đã huỷ · quá hạn thanh toán', tone: 'off' },
+  EXPIRED: { label: 'Đã huỷ · chưa thanh toán', tone: 'off' },
   REFUND_PENDING: { label: 'Đã huỷ · chờ hoàn tiền', tone: 'wait' },
   REFUNDED: { label: 'Đã huỷ · đã hoàn tiền', tone: 'off' },
 };

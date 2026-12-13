@@ -88,16 +88,21 @@ export function AdminShell({ children }: { children: ReactNode }) {
     </div>
   );
 
+  // Nothing of the admin area is named before the session is confirmed.
+  const menu = session === 'admin' && <nav aria-label="Quản trị"><AdminNavList pathname={pathname} badges={badges} /></nav>;
+
   return (
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] bg-surface-alt lg:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh overflow-y-auto bg-ink px-3 py-4 lg:block">
         {brand}
-        <nav aria-label="Quản trị"><AdminNavList pathname={pathname} badges={badges} /></nav>
+        {menu}
       </aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-30 flex min-h-14 items-center gap-3 border-b border-line bg-surface px-4">
-          <button type="button" aria-label="Mở menu quản trị" onClick={() => drawer.current?.showModal()}
-            className="grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-mint lg:hidden">☰</button>
+          {menu && (
+            <button type="button" aria-label="Mở menu quản trị" onClick={() => drawer.current?.showModal()}
+              className="grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-mint lg:hidden">☰</button>
+          )}
           <strong className="min-w-0 truncate text-ink">{title}</strong>
           <span className="ml-auto hidden max-w-[16rem] truncate text-sm text-muted sm:inline">{email ?? ''}</span>
           <button type="button" onClick={logout} className="ml-auto min-h-11 shrink-0 rounded-full sm:ml-0 border border-line px-4 text-sm font-bold text-ink hover:bg-mint">Đăng xuất</button>
@@ -117,7 +122,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             {brand}
             <button type="button" aria-label="Đóng menu" onClick={() => drawer.current?.close()} className="grid size-11 place-items-center rounded-full text-xl text-white">✕</button>
           </div>
-          <nav aria-label="Quản trị"><AdminNavList pathname={pathname} badges={badges} /></nav>
+          {menu}
         </div>
       </dialog>
     </div>

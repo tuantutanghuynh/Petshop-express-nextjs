@@ -11,6 +11,7 @@ import { SignInRedirect } from '../orders/SignInRedirect';
 import { useBffResource } from '../orders/useBff';
 import { EmptyState } from '../ui/EmptyState';
 
+const PAGE_SIZE = 10; // app/api/orders/route.ts
 const DATE = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 
 function OrderList() {
@@ -42,7 +43,7 @@ function OrderList() {
       </ul>
       <div className="flex gap-3">
         {page > 1 && <button type="button" onClick={() => setPage(page - 1)} className="min-h-11 rounded-full border border-line px-5 font-bold">‹ Mới hơn</button>}
-        {orders.data.length === 10 && <button type="button" onClick={() => setPage(page + 1)} className="min-h-11 rounded-full border border-line px-5 font-bold">Cũ hơn ›</button>}
+        {page * PAGE_SIZE < (orders.total ?? 0) && <button type="button" onClick={() => setPage(page + 1)} className="min-h-11 rounded-full border border-line px-5 font-bold">Cũ hơn ›</button>}
       </div>
     </div>
   );

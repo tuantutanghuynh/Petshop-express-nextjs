@@ -156,9 +156,10 @@ export function attributeValues(attrs: Record<string, string>, defs: { attribute
   return out;
 }
 
-// express-validator reports "variants[0].sku"; the form names its fields "variants.0.sku".
+// express-validator reports "variants[0].sku"; the form names its fields "variants.0.sku", and calls a
+// new variant's opening stock "stock".
 export function normalizeErrorKeys(errors: FieldErrors): FieldErrors {
-  return Object.fromEntries(Object.entries(errors).map(([k, msg]) => [k.replace(/\[(\d+)\]/g, '.$1'), msg]));
+  return Object.fromEntries(Object.entries(errors).map(([k, msg]) => [k.replace(/\[(\d+)\]/g, '.$1').replace(/^(variants\.\d+)\.stockQuantity$/, '$1.stock'), msg]));
 }
 
 const ROW_FIELDS = ['label', 'sku', 'price', 'compareAtPrice', 'stock'] as const;

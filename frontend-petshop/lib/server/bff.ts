@@ -2,6 +2,7 @@ import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { isSameOrigin } from '../bff/origin';
 import { clientIpFrom } from '../bff/clientIp';
+import { securedCookieOptions } from '../bff/cookies';
 import type { BffResult, CookieJar, RequestContext } from '../bff/session';
 import { siteUrl } from '../site';
 
@@ -10,10 +11,11 @@ import { siteUrl } from '../site';
 // through the core, INTERNAL_API_SECRET.
 
 export async function sessionJar(): Promise<CookieJar> {
-  const store = await cookies();
+  const [store, head] = await Promise.all([cookies(), headers()]);
+  const proto = head.get('x-forwarded-proto');
   return {
     get: (name) => store.get(name)?.value,
-    set: (name, value, options) => store.set(name, value, options),
+    set: (name, value, options) => store.set(name, value, securedCookieOptions(options, proto)),
   };
 }
 

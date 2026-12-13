@@ -8,7 +8,7 @@
 
 export type BffError = { code: string; message?: string; details?: unknown };
 export type BffResponse<T> =
-  | { ok: true; status: number; data: T; error: null }
+  | { ok: true; status: number; data: T; error: null; meta?: unknown }
   | { ok: false; status: number; data: null; error: BffError };
 
 type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; headers?: Record<string, string> };
@@ -35,13 +35,13 @@ async function send<T>(path: string, options: Options): Promise<BffResponse<T>> 
     return { ok: false, status: 0, data: null, error: NETWORK_ERROR };
   }
   if (res.status === 204) return { ok: true, status: 204, data: null as T, error: null };
-  let json: { data?: T; error?: BffError | null };
+  let json: { data?: T; meta?: unknown; error?: BffError | null };
   try {
     json = await res.json();
   } catch {
     return { ok: false, status: res.status, data: null, error: BAD_RESPONSE };
   }
-  if (res.ok) return { ok: true, status: res.status, data: json.data as T, error: null };
+  if (res.ok) return { ok: true, status: res.status, data: json.data as T, error: null, ...(json.meta ? { meta: json.meta } : {}) };
   return { ok: false, status: res.status, data: null, error: json.error ?? { code: 'UNKNOWN' } };
 }
 

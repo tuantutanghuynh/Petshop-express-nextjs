@@ -1,3 +1,4 @@
+import { BACKEND_TIMEOUT_MS } from '../apiClient';
 import { BRAND_SLUG } from '../site';
 import { ACCESS_MAX_AGE, REFRESH_MAX_AGE, cookieNames, cookieOptions, isProduction, type CookieOptions } from './cookies';
 
@@ -72,6 +73,7 @@ async function callBackend(call: BackendCall, ctx: RequestContext): Promise<BffR
       headers,
       body: call.body === undefined ? undefined : isForm ? (call.body as FormData) : JSON.stringify(call.body),
       cache: 'no-store',
+      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });
   } catch (err) {
     console.error('bff: backend unreachable', { requestId, path: call.path }, err);

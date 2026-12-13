@@ -132,6 +132,10 @@ describe('normalizeErrorKeys', () => {
   it('maps express-validator array paths onto the form field names', () => {
     expect(normalizeErrorKeys({ 'variants[0].sku': 'SKU từ 1 đến 64 ký tự', name: 'x' })).toEqual({ 'variants.0.sku': 'SKU từ 1 đến 64 ký tự', name: 'x' });
   });
+
+  it('puts a stock error under the field the form calls "stock"', () => {
+    expect(normalizeErrorKeys({ 'variants[2].stockQuantity': 'Tồn đầu không hợp lệ' })).toEqual({ 'variants.2.stock': 'Tồn đầu không hợp lệ' });
+  });
 });
 
 describe('dropFixedErrors', () => {

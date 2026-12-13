@@ -72,7 +72,7 @@ describe('orderStatusLabel', () => {
     expect(orderStatusLabel({ orderStatus: 'CONFIRMED', paymentStatus: 'UNPAID' }).label).toBe('Đã xác nhận');
     expect(orderStatusLabel({ orderStatus: 'PROCESSING', paymentStatus: 'PAID' }).label).toBe('Đang giao');
     expect(orderStatusLabel({ orderStatus: 'COMPLETED', paymentStatus: 'PAID' }).label).toBe('Hoàn tất');
-    expect(orderStatusLabel({ orderStatus: 'CANCELLED', paymentStatus: 'EXPIRED' }).label).toBe('Đã huỷ · quá hạn thanh toán');
+    expect(orderStatusLabel({ orderStatus: 'CANCELLED', paymentStatus: 'EXPIRED' }).label).toBe('Đã huỷ · chưa thanh toán');
     expect(orderStatusLabel({ orderStatus: 'CANCELLED', paymentStatus: 'PENDING' }).label).toBe('Đã huỷ');
   });
 });

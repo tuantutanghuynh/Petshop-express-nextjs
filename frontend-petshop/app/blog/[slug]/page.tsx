@@ -63,7 +63,10 @@ export default async function BlogDetailPage({ params }: Props) {
   if (!post) notFound(); // only a real 404 from the API; other errors are thrown (no soft 404)
 
   const [recent, products] = await Promise.all([
-    getPostList(),
+    getPostList().catch((err: unknown) => {
+      console.error('blog post: could not load related posts', err); // optional block, the article still shows
+      return [];
+    }),
     relatedProducts(post.category?.slug).catch((err: unknown) => {
       console.error('blog post: could not load related products', err); // optional block
       return [] as Product[];

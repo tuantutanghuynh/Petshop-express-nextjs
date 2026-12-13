@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
+import { securityHeaders } from './lib/securityHeaders';
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   images: {
     remotePatterns: [
       // Legacy uploads served by the Express server in development.
@@ -14,8 +16,8 @@ const nextConfig: NextConfig = {
   // metadata (page metadata replaces the layout's, so a layout-level noindex can be undone).
   // APP_ENV must be set at build AND start time; production sets APP_ENV=production.
   async headers() {
-    if (process.env.APP_ENV === 'production') return [];
-    return [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }];
+    const noindex = process.env.APP_ENV === 'production' ? [] : [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }];
+    return [{ source: '/:path*', headers: [...securityHeaders(process.env.NODE_ENV === 'development'), ...noindex] }];
   },
 };
 

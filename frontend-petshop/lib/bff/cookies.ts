@@ -23,3 +23,9 @@ export function cookieNames(production = isProduction()): { access: string; refr
 export function cookieOptions(production: boolean, maxAge: number): CookieOptions {
   return { httpOnly: true, secure: production, sameSite: 'lax', path: '/', maxAge };
 }
+
+// Secure on every HTTPS address, not only the production site: a Vercel preview is served over HTTPS
+// too, under unprefixed names. `proto` is X-Forwarded-Proto, set by the platform (and by next start).
+export function securedCookieOptions(options: CookieOptions, proto: string | null): CookieOptions {
+  return { ...options, secure: options.secure || proto?.split(',')[0].trim() === 'https' };
+}
