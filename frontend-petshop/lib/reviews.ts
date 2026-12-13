@@ -1,8 +1,9 @@
 import type { FieldErrors } from './forms';
 
 // Product reviews (spec 2026-11-10, ADR-027, test/reviews.test.ts). The backend checks the same
-// limits (backend/constants/review.ts); these keep mistakes on the field.
-export const REVIEW_LIMITS = { contentMin: 10, contentMax: 2000, images: 3, imageBytes: 5 * 1024 * 1024 } as const;
+// limits (backend/constants/review.ts); these keep mistakes on the field. The photo cap is lower than
+// the backend's 5MB: photos pass through Next, and Vercel refuses bodies above about 4.5MB.
+export const REVIEW_LIMITS = { contentMin: 10, contentMax: 2000, images: 3, imageBytes: 4 * 1024 * 1024 } as const;
 export const REVIEW_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const REVIEWS_PAGE_SIZE = 10;
 

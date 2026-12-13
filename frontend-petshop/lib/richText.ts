@@ -3,6 +3,7 @@ import Image from '@tiptap/extension-image';
 import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 import { renderMarkdown } from './markdown';
+import { isSameSitePath } from './safePath';
 
 // The admin rich text editor (ADR-024). Content is still stored as Markdown, so the extension set
 // is limited to what Markdown can hold and what the public renderer (lib/sanitize.ts) lets through:
@@ -48,7 +49,7 @@ const BARE_DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i;
 export function safeLinkHref(raw: string): string | null {
   const href = raw.trim();
   if (!href || /\s/.test(href)) return null;
-  if (href.startsWith('/')) return href.startsWith('//') ? null : href;
+  if (href.startsWith('/')) return isSameSitePath(href) ? href : null;
   const scheme = SCHEME.exec(href)?.[1]?.toLowerCase();
   if (scheme) return LINK_PROTOCOLS.includes(scheme) ? href : null;
   return BARE_DOMAIN.test(href) ? `https://${href}` : null;

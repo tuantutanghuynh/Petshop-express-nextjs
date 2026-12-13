@@ -13,7 +13,9 @@ export type BffResponse<T> =
 
 type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; headers?: Record<string, string> };
 
-const NETWORK_ERROR: BffError = { code: 'NETWORK_ERROR', message: 'Không kết nối được. Kiểm tra mạng và thử lại.' };
+// Shared with the admin client (lib/adminAuth.ts), so both say the same thing.
+export const NETWORK_ERROR = { code: 'NETWORK_ERROR', message: 'Không kết nối được. Kiểm tra mạng và thử lại.' };
+export const BAD_RESPONSE = { code: 'BAD_RESPONSE', message: 'Có lỗi xảy ra, vui lòng thử lại.' };
 
 async function send<T>(path: string, options: Options): Promise<BffResponse<T>> {
   const headers = new Headers(options.headers);
@@ -37,7 +39,7 @@ async function send<T>(path: string, options: Options): Promise<BffResponse<T>> 
   try {
     json = await res.json();
   } catch {
-    return { ok: false, status: res.status, data: null, error: { code: 'BAD_RESPONSE', message: 'Có lỗi xảy ra, vui lòng thử lại.' } };
+    return { ok: false, status: res.status, data: null, error: BAD_RESPONSE };
   }
   if (res.ok) return { ok: true, status: res.status, data: json.data as T, error: null };
   return { ok: false, status: res.status, data: null, error: json.error ?? { code: 'UNKNOWN' } };

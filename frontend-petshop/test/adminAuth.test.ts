@@ -101,6 +101,19 @@ describe('authFetch', () => {
     await expect(authFetch('/orders/admin')).rejects.toThrow('Session expired');
     expect(calls.some((c) => c.url === '/api/auth/refresh')).toBe(false);
   });
+
+  it('answers with an error envelope instead of throwing when the connection is lost', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    const res = await authFetch('/auth/me');
+    expect(res.data).toBeNull();
+    expect(res.error?.code).toBe('NETWORK_ERROR');
+    expect(res.error?.message).toBeTruthy();
+  });
+
+  it('answers with an error envelope when the server sends a page instead of JSON', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Bad gateway</html>', { status: 502 })));
+    expect((await authFetch('/products/admin')).error?.code).toBe('BAD_RESPONSE');
+  });
 });
 
 describe('legacy tokens', () => {

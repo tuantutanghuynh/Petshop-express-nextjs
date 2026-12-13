@@ -1,3 +1,4 @@
+import { isSameSitePath } from './safePath';
 import { isWithinDates } from './settings';
 import type { ProductVariant } from './types';
 
@@ -72,9 +73,9 @@ export type Promo = {
 };
 
 // A link an admin typed into a setting: same-site paths ("/blog") or https URLs only. Rejects
-// "javascript:" (runs script on click) and protocol-relative "//host" (silently leaves the site).
+// "javascript:" (runs script on click) and anything that silently leaves the site (lib/safePath.ts).
 export function isSafeHref(href: string): boolean {
-  return (href.startsWith('/') && !href.startsWith('//')) || href.startsWith('https://');
+  return isSameSitePath(href) || href.startsWith('https://');
 }
 
 const optionalString = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);

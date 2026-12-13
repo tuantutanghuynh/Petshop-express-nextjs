@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     return toResponse({ status: 422, body: { data: null, meta: null, error: { code: 'INVALID_FILE_TYPE', message: 'Chỉ nhận ảnh JPG, PNG hoặc WebP', details: null } } });
   }
   if (file.size > REVIEW_LIMITS.imageBytes) {
-    return toResponse({ status: 413, body: { data: null, meta: null, error: { code: 'FILE_TOO_LARGE', message: 'Ảnh quá lớn, tối đa 5MB', details: null } } });
+    return toResponse({ status: 413, body: { data: null, meta: null, error: { code: 'FILE_TOO_LARGE', message: 'Ảnh quá lớn, tối đa 4MB', details: null } } });
   }
   const form = new FormData();
   form.append('image', file, file.name || 'review.jpg');

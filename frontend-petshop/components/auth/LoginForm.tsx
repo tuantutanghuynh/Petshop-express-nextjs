@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { bffFetch } from '../../lib/bffClient';
 import { fieldErrors, focusFirstError, validateLogin, type FieldErrors } from '../../lib/forms';
+import { useCart } from '../cart/CartProvider';
 import { FormAlert } from '../ui/FormAlert';
 import { TextField } from '../ui/TextField';
 
@@ -12,6 +13,7 @@ import { TextField } from '../ui/TextField';
 // the form cannot be used to find out which emails have an account.
 export function LoginForm({ next, notice }: { next: string; notice?: string }) {
   const router = useRouter();
+  const { reload } = useCart();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [alert, setAlert] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -32,6 +34,8 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
     setSubmitting(true);
     const res = await bffFetch('/api/auth/login', { method: 'POST', body: values });
     if (res.ok) {
+      // The shared cart still says "signed out"; without this /dat-hang would send the customer back here.
+      await reload();
       router.replace(next);
       router.refresh();
       return;

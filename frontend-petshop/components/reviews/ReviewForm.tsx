@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import { bffFetch } from '../../lib/bffClient';
 import { fieldErrors, focusFirstError, type FieldErrors } from '../../lib/forms';
+import { shrinkImage } from '../../lib/imageShrink';
 import { REVIEW_IMAGE_TYPES, REVIEW_LIMITS, validateReviewForm, type ReviewFormValues } from '../../lib/reviews';
 import { imageSrc } from '../../lib/storefront';
 import type { OwnReview } from '../../lib/types';
@@ -25,15 +26,20 @@ export function ReviewForm({ productId, existing, onSaved }: { productId: string
     e.target.value = '';
     if (!file) return;
     if (!(REVIEW_IMAGE_TYPES as readonly string[]).includes(file.type)) return setErrors((x) => ({ ...x, images: 'Chỉ nhận ảnh JPG, PNG hoặc WebP' }));
-    if (file.size > REVIEW_LIMITS.imageBytes) return setErrors((x) => ({ ...x, images: 'Ảnh quá lớn, tối đa 5MB' }));
     setBusy('upload');
+    const photo = await shrinkImage(file, REVIEW_LIMITS.imageBytes); // phone photos are often over the cap
+    if (photo.size > REVIEW_LIMITS.imageBytes) {
+      setBusy(null);
+      return setErrors((x) => ({ ...x, images: 'Ảnh quá lớn (tối đa 4MB sau khi thu nhỏ). Hãy chọn ảnh khác.' }));
+    }
     const form = new FormData();
-    form.append('image', file);
+    form.append('image', photo, photo.name);
     const res = await bffFetch<{ url: string }>('/api/reviews/images', { method: 'POST', body: form });
     setBusy(null);
     if (!res.ok) return setErrors((x) => ({ ...x, images: res.error.message || 'Chưa tải được ảnh lên.' }));
     setErrors(({ images: _drop, ...rest }) => rest);
-    set({ images: [...values.images, res.data.url] });
+    // From the latest state: a photo may have been removed while this one was uploading.
+    setValues((v) => ({ ...v, images: [...v.images, res.data.url] }));
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -102,7 +108,7 @@ export function ReviewForm({ productId, existing, onSaved }: { productId: string
             <input type="file" name="images" accept={REVIEW_IMAGE_TYPES.join(',')} className="sr-only" disabled={busy !== null} onChange={(e) => void onFile(e)} />
           </label>
         )}
-        <p className="text-xs text-muted">JPG, PNG hoặc WebP, tối đa 5MB mỗi ảnh.</p>
+        <p className="text-xs text-muted">JPG, PNG hoặc WebP. Ảnh lớn được tự thu nhỏ trước khi tải lên.</p>
         {errors.images && <p role="alert" className="text-sm text-pink-ink">{errors.images}</p>}
       </div>
       <button type="submit" disabled={busy !== null} className="min-h-12 w-full rounded-full bg-brand-ink px-6 font-bold text-white disabled:opacity-60 md:w-auto md:self-start">

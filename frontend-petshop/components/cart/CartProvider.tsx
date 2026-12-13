@@ -12,6 +12,10 @@ import type { Cart } from '../../lib/types';
 export type CartStatus = 'loading' | 'signedOut' | 'ready' | 'error';
 type Result = { ok: true } | { ok: false; error: BffError };
 
+// The delivery address being typed on /dat-hang, kept while the customer goes back to the cart to
+// fix a sold-out item. In memory only, and dropped when the session ends (shared computers).
+export type CheckoutDraft = { fullName: string; phone: string; addressLine: string; city: string; note: string };
+
 type CartContextValue = {
   status: CartStatus;
   cart: Cart | null;
@@ -20,6 +24,8 @@ type CartContextValue = {
   updateQuantity: (lineId: string, quantity: number) => Promise<Result>;
   removeItem: (lineId: string) => Promise<Result>;
   logout: () => Promise<void>;
+  checkoutDraft: CheckoutDraft | null;
+  setCheckoutDraft: (draft: CheckoutDraft | null) => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -35,27 +41,28 @@ function stateFrom(res: BffResponse<Cart | null>): { status: CartStatus; cart: C
 export function CartProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<CartStatus>('loading');
   const [cart, setCart] = useState<Cart | null>(null);
+  const [checkoutDraft, setCheckoutDraft] = useState<CheckoutDraft | null>(null);
 
-  const reload = useCallback(async () => {
-    const next = stateFrom(await bffFetch<Cart | null>('/api/cart'));
+  const apply = useCallback((res: BffResponse<Cart | null>) => {
+    const next = stateFrom(res);
     setCart(next.cart);
     setStatus(next.status);
+    if (next.status === 'signedOut') setCheckoutDraft(null);
   }, []);
+
+  const reload = useCallback(async () => apply(await bffFetch<Cart | null>('/api/cart')), [apply]);
 
   // First load after mount: the cookies are httpOnly, so the server-rendered HTML cannot know the
   // cart. State is set only when the response arrives, and ignored if the provider unmounted.
   useEffect(() => {
     let active = true;
     bffFetch<Cart | null>('/api/cart').then((res) => {
-      if (!active) return;
-      const next = stateFrom(res);
-      setCart(next.cart);
-      setStatus(next.status);
+      if (active) apply(res);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [apply]);
 
   const mutate = useCallback(
     async (path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown): Promise<Result> => {
@@ -77,10 +84,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       removeItem: (lineId) => mutate(`/api/cart/items/${encodeURIComponent(lineId)}`, 'DELETE'),
       logout: async () => {
         await bffFetch('/api/auth/logout', { method: 'POST' });
+        setCheckoutDraft(null);
         await reload();
       },
+      checkoutDraft,
+      setCheckoutDraft,
     }),
-    [status, cart, reload, mutate],
+    [status, cart, reload, mutate, checkoutDraft],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

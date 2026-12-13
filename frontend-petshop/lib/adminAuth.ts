@@ -1,6 +1,6 @@
 'use client';
 
-import { bffFetch, sharedRefresh } from './bffClient';
+import { BAD_RESPONSE, NETWORK_ERROR, bffFetch, sharedRefresh } from './bffClient';
 import type { ApiEnvelope } from './types';
 
 // Browser side of the admin session (ADR-029). The admin used to keep its tokens in localStorage
@@ -36,18 +36,33 @@ async function errorCode(res: Response): Promise<string | undefined> {
   return typeof body?.error?.code === 'string' ? body.error.code : undefined;
 }
 
+function failure<T>(error: { code: string; message: string }): ApiEnvelope<T> {
+  return { data: null as T, meta: null, error: { ...error, details: null } };
+}
+
 // The access cookie has run out: refresh once through the shared queue and retry the call. Any
-// other 401 means there is no session left, so the admin goes back to the login page.
+// other 401 means there is no session left, so the admin goes back to the login page. Every other
+// outcome is an envelope, a lost connection or a gateway's HTML error page included: the screens
+// already show `error.message`, while a rejected promise used to leave them loading forever.
 export async function authFetch<T>(path: string, options: RequestInit = {}): Promise<ApiEnvelope<T>> {
-  let res = await send(path, options);
-  if (res.status === 401 && (await errorCode(res)) === 'ACCESS_EXPIRED' && (await sharedRefresh())) {
+  let res: Response;
+  try {
     res = await send(path, options);
+    if (res.status === 401 && (await errorCode(res)) === 'ACCESS_EXPIRED' && (await sharedRefresh())) {
+      res = await send(path, options);
+    }
+  } catch {
+    return failure(NETWORK_ERROR);
   }
   if (res.status === 401) {
     window.location.href = ADMIN_LOGIN_PATH;
     throw new Error('Session expired');
   }
-  return res.json();
+  try {
+    return (await res.json()) as ApiEnvelope<T>;
+  } catch {
+    return failure(BAD_RESPONSE);
+  }
 }
 
 // Ends the session on this device even when the backend cannot be reached (bffFetch never throws).

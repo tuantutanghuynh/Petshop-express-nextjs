@@ -1,3 +1,5 @@
+import { isSameSitePath } from './safePath';
+
 // Form helpers shared by the customer pages. Client-side checks mirror the backend rules
 // (backend/routes/auth.route.ts) so most mistakes are shown before a round trip; the backend still
 // validates everything, and its 422 details are mapped back onto the same fields.
@@ -7,8 +9,7 @@ export type FieldErrors = Record<string, string>;
 // Where to go after login. Only a same-site path: "?next=https://evil.example" on a real login
 // link would otherwise send the customer to a look-alike site right after they typed a password.
 export function safeNext(raw: string | null | undefined): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return '/';
-  return raw;
+  return raw && isSameSitePath(raw) ? raw : '/';
 }
 
 // express-validator details ([{ path, msg }]) → first message per field.
