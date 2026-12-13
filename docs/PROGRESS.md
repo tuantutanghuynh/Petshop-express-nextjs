@@ -1,5 +1,12 @@
 # Progress Log
 
+## 2026-12-13 — Audit đợt 2: dữ liệu đầu vào và bảo mật backend (ADR-030)
+**Đã làm:** S-6, S-9, S-7, S-1 (phần báo giá), S-5, S-2, S-16, S-14, S-17 trong `docs/superpowers/plans/2026-12-13-audit-fixes.md`. Form liên hệ hiện lỗi của server đúng ô.
+**File thay đổi:** backend `routes/{auth,contact,order,quoteRequest,setting}`, `controllers/{auth,category,contact,quoteRequest,review,setting,upload}`, `middlewares/validate`, `services/{jwt,newsletterEmail}`, `config/env`, `app`, `utils/publicForm` (mới), `scripts/seedAdmin`; frontend `ContactForm`.
+**Kiểm chứng:** backend DB-free 427/427, DB 574/574, typecheck sạch; frontend 465/465, lint 0 lỗi, build OK. Xoá EXIF và chặn GIF đã thử trên Cloudinary thật. Luồng khách và admin chạy lại trên Chrome.
+**Còn dang dở / Bug đã biết:** đợt 3 đến 5. Ảnh đánh giá cũ còn EXIF.
+**Bước tiếp theo:** kiểm tra độ dài secret trên Render rồi push; sau đó đợt 3 (đơn hàng, kho, transaction).
+
 ## 2026-12-13 — Đối chiếu báo cáo kiểm toán, sửa đợt 1
 **Đã làm:** kiểm tra lại từng mục của báo cáo kiểm toán, lập kế hoạch 5 đợt (`docs/superpowers/plans/2026-12-13-audit-fixes.md`). Đợt 1: đăng nhập / đăng ký xong vào thẳng trang đặt hàng; hết hàng lúc đặt vẫn giữ địa chỉ đã gõ; `?next=` và link admin không đưa khách ra ngoài site; admin mất mạng thấy thông báo thay vì chờ mãi; ảnh nền trong suốt không còn bị nền đen; ảnh đánh giá tự thu nhỏ, trần 4MB.
 **File thay đổi:** `frontend-petshop/`: form đăng nhập / đăng ký, `CartProvider`, `CheckoutView`, `ReviewForm`, `lib/safePath.ts` (mới), `lib/adminAuth.ts`, `lib/imageShrink.ts`, 5 file test mới.

@@ -70,7 +70,7 @@ Mỗi đợt: viết test tái hiện lỗi trước, sửa, chạy typecheck / 
 6. **F-4.2**: thu nhỏ ảnh đánh giá trước khi tải; dùng state mới nhất khi thêm ảnh.
 7. Chạy luồng admin trên trình duyệt (đăng nhập, sửa sản phẩm, tải ảnh), rồi push cùng commit `b081304`.
 
-### Đợt 2 — Dữ liệu đầu vào và bảo mật nhỏ (backend, không migration)
+### Đợt 2 — Dữ liệu đầu vào và bảo mật nhỏ (backend, không migration) — đã sửa 2026-12-13
 1. **S-6**: `validate.ts` chỉ trả `type, path, msg, location`.
 2. **S-9**: kiểm tra kiểu và độ dài cho auth, contact, báo giá, settings, thông số danh mục, địa chỉ giao; số tiền chốt phải là số nguyên trong giới hạn. Body JSON mặc định 256KB, riêng blog và bản tin 10MB.
 3. **S-7**: một mã lỗi chung khi đặt lại mật khẩu (sửa cả frontend); so bcrypt với hash giả khi email không tồn tại. Form đăng ký vẫn báo "email đã đăng ký" vì khách cần biết.
