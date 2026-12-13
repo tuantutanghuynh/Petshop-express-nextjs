@@ -20,7 +20,8 @@ import prisma from './prisma';
 // Every claim is a conditional UPDATE: a campaign moves SCHEDULED → SENDING, and a delivery
 // PENDING → SENDING (only while its campaign is still SENDING), in one statement each. Two workers
 // running at once therefore never send the same email twice, and a campaign cancelled mid-way stops
-// at the next claim. A crash between "sent" and "marked SENT" can repeat one email after the stuck
+// at the next claim, as does one recipient who unsubscribes. `attempts` numbers the claims: a send so
+// slow that its claim was released and taken again no longer matches and changes nothing. A crash between "sent" and "marked SENT" can repeat one email after the stuck
 // timeout (at-least-once); that is preferred to silently dropping it.
 
 const MINUTE = 60_000;
@@ -101,12 +102,13 @@ async function releaseStuck(now: Date): Promise<void> {
     select: { id: true, campaignId: true, attempts: true },
   });
   for (const d of stuck) {
+    const claim = { id: d.id, status: 'SENDING', attempts: d.attempts } as const;
     if (d.attempts < DELIVERY_MAX_ATTEMPTS) {
-      await prisma.newsletterDelivery.updateMany({ where: { id: d.id, status: 'SENDING' }, data: { status: 'PENDING', claimedAt: null, error: 'INTERRUPTED' } });
+      await prisma.newsletterDelivery.updateMany({ where: claim, data: { status: 'PENDING', claimedAt: null, error: 'INTERRUPTED' } });
       continue;
     }
     await prisma.$transaction(async (tx) => {
-      const { count } = await tx.newsletterDelivery.updateMany({ where: { id: d.id, status: 'SENDING' }, data: { status: 'FAILED', claimedAt: null, error: 'INTERRUPTED' } });
+      const { count } = await tx.newsletterDelivery.updateMany({ where: claim, data: { status: 'FAILED', claimedAt: null, error: 'INTERRUPTED' } });
       if (count === 1) await tx.newsletterCampaign.update({ where: { id: d.campaignId }, data: { failedCount: { increment: 1 } } });
     });
   }
@@ -137,8 +139,26 @@ async function claimDueCampaigns(now: Date): Promise<number> {
   return claimed;
 }
 
+// Emails still waiting for someone who has unsubscribed since the campaign started are dropped, and
+// leave its total: otherwise the campaign would never finish. In one statement, so the total cannot
+// drift from the rows.
+async function dropUnsubscribed(): Promise<void> {
+  await prisma.$executeRaw`
+    WITH dropped AS (
+      DELETE FROM "NewsletterDelivery" AS d
+      USING "NewsletterSubscriber" AS s
+      WHERE s."id" = d."subscriberId" AND d."status" = 'PENDING' AND s."status" <> 'CONFIRMED'
+      RETURNING d."campaignId"
+    ), counted AS (SELECT "campaignId", count(*)::int AS n FROM dropped GROUP BY 1)
+    UPDATE "NewsletterCampaign" AS c SET "recipientCount" = c."recipientCount" - counted.n
+    FROM counted WHERE c."id" = counted."campaignId"`;
+}
+
+// Emails on their way count too: they are about to be SENT.
 async function remainingToday(now: Date, dailyLimit: number): Promise<number> {
-  const sentToday = await prisma.newsletterDelivery.count({ where: { status: 'SENT', sentAt: { gt: new Date(now.getTime() - 24 * 60 * MINUTE) } } });
+  const sentToday = await prisma.newsletterDelivery.count({
+    where: { OR: [{ status: 'SENT', sentAt: { gt: new Date(now.getTime() - 24 * 60 * MINUTE) } }, { status: 'SENDING' }] },
+  });
   return Math.max(0, dailyLimit - sentToday);
 }
 
@@ -166,14 +186,17 @@ async function sendBatch(now: Date, limits: SendLimits): Promise<{ sent: number;
   for (const d of batch) {
     if (isShuttingDown()) break; // nothing new once a deploy stops the server; the rest goes out after it
     const token = newToken();
-    // Claimed only while the campaign is still SENDING (a stop takes effect here).
+    // Claimed only while the campaign is still SENDING and the person still subscribed (a stop and an
+    // unsubscribe both take effect here).
     const [claim] = await prisma.$queryRaw<{ attempts: number }[]>`
       UPDATE "NewsletterDelivery" AS d
       SET "status" = 'SENDING', "claimedAt" = ${utc(now)}, "attempts" = d."attempts" + 1, "unsubscribeTokenHash" = ${hash(token)}
-      FROM "NewsletterCampaign" AS c
+      FROM "NewsletterCampaign" AS c, "NewsletterSubscriber" AS s
       WHERE d."id" = ${d.id} AND d."status" = 'PENDING' AND c."id" = d."campaignId" AND c."status" = 'SENDING'
+        AND s."id" = d."subscriberId" AND s."status" = 'CONFIRMED'
       RETURNING d."attempts"`;
     if (!claim) continue;
+    const mine = { id: d.id, status: 'SENDING', attempts: claim.attempts } as const;
 
     if (!contexts.has(d.campaignId)) contexts.set(d.campaignId, await loadContext(d.campaignId, now));
     const ctx = contexts.get(d.campaignId);
@@ -187,7 +210,7 @@ async function sendBatch(now: Date, limits: SendLimits): Promise<{ sent: number;
       const giveUp = permanent || claim.attempts >= DELIVERY_MAX_ATTEMPTS;
       await prisma.$transaction(async (tx) => {
         const { count } = await tx.newsletterDelivery.updateMany({
-          where: { id: d.id, status: 'SENDING' },
+          where: mine,
           data: { status: giveUp ? 'FAILED' : 'PENDING', claimedAt: null, error: reason },
         });
         if (count === 1 && giveUp) await tx.newsletterCampaign.update({ where: { id: d.campaignId }, data: { failedCount: { increment: 1 } } });
@@ -197,7 +220,7 @@ async function sendBatch(now: Date, limits: SendLimits): Promise<{ sent: number;
       continue;
     }
     await prisma.$transaction(async (tx) => {
-      const { count } = await tx.newsletterDelivery.updateMany({ where: { id: d.id, status: 'SENDING' }, data: { status: 'SENT', sentAt: now, claimedAt: null, error: null } });
+      const { count } = await tx.newsletterDelivery.updateMany({ where: mine, data: { status: 'SENT', sentAt: now, claimedAt: null, error: null } });
       if (count === 1) await tx.newsletterCampaign.update({ where: { id: d.campaignId }, data: { sentCount: { increment: 1 } } });
     });
     sent += 1;
@@ -222,6 +245,7 @@ async function purgeOldDeliveries(now: Date): Promise<void> {
 export async function runNewsletterTick(now = new Date(), limits: SendLimits = newsletterMail): Promise<TickResult> {
   await releaseStuck(now);
   const claimed = await claimDueCampaigns(now);
+  await dropUnsubscribed();
   const { sent, failed } = await sendBatch(now, limits);
   const finished = await finishCampaigns(now);
   await purgeOldDeliveries(now);

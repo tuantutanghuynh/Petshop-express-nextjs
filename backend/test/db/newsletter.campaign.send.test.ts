@@ -226,3 +226,67 @@ describe('keeping recipient data short', () => {
     expect(await reload(c.id)).toMatchObject({ status: 'SENT', recipientCount: 2, sentCount: 2 });
   });
 });
+
+describe('someone who leaves while the campaign is still going out', () => {
+  it('gets nothing more, and the campaign still finishes with the right totals', async () => {
+    await subscribers(3);
+    const sent = captureMail();
+    const c = await campaign();
+    await runNewsletterTick(NOW, { dailyLimit: 1, batchSize: 1 }); // the limit spreads it over days
+    const first = sent[0].to;
+    const leaver = (await prisma.newsletterSubscriber.findFirstOrThrow({ where: { email: { not: first } } }));
+    await prisma.newsletterSubscriber.update({ where: { id: leaver.id }, data: { status: 'UNSUBSCRIBED', unsubscribedAt: minutes(5) } });
+    await runNewsletterTick(minutes(10), LIMITS);
+    expect(sent.map((m) => m.to)).not.toContain(leaver.email);
+    expect(await reload(c.id)).toMatchObject({ status: 'SENT', recipientCount: 2, sentCount: 2 });
+  });
+
+  it('is skipped even when leaving in the middle of a batch', async () => {
+    await subscribers(2);
+    const sent: string[] = [];
+    setMailTransportForTests({
+      sendMail: async (m) => {
+        sent.push(m.to as string);
+        await prisma.newsletterSubscriber.updateMany({ where: { email: { not: m.to as string } }, data: { status: 'UNSUBSCRIBED' } });
+      },
+    });
+    const c = await campaign();
+    await runNewsletterTick(NOW, LIMITS);
+    expect(sent).toHaveLength(1);
+    await runNewsletterTick(minutes(1), LIMITS);
+    expect(sent).toHaveLength(1);
+    expect((await reload(c.id)).status).toBe('SENT');
+  });
+});
+
+describe('a send that outlived its claim', () => {
+  // While the email is on its way, the claim is released as stuck and taken again by another run.
+  const reclaimedDuringSend = (fail: boolean) => setMailTransportForTests({
+    sendMail: async () => {
+      await prisma.newsletterDelivery.updateMany({ data: { status: 'SENDING', attempts: 2, claimedAt: minutes(11) } });
+      if (fail) throw Object.assign(new Error('x'), { responseCode: 550 });
+    },
+  });
+
+  it.each([false, true])('does not touch the newer claim (failed: %s)', async (fail) => {
+    await subscribers(1);
+    reclaimedDuringSend(fail);
+    const c = await campaign();
+    await runNewsletterTick(NOW, LIMITS);
+    expect(await deliveries(c.id)).toEqual([expect.objectContaining({ status: 'SENDING', attempts: 2, claimedAt: minutes(11) })]);
+    expect(await reload(c.id)).toMatchObject({ status: 'SENDING', sentCount: 0, failedCount: 0 });
+  });
+});
+
+describe('the daily limit', () => {
+  it('counts emails being sent right now as well', async () => {
+    await subscribers(5);
+    const sent = captureMail();
+    const c = await campaign();
+    await runNewsletterTick(NOW, { dailyLimit: 1, batchSize: 1 });
+    const pending = await prisma.newsletterDelivery.findMany({ where: { campaignId: c.id, status: 'PENDING' }, take: 2 });
+    await prisma.newsletterDelivery.updateMany({ where: { id: { in: pending.map((d) => d.id) } }, data: { status: 'SENDING', claimedAt: minutes(1) } });
+    await runNewsletterTick(minutes(2), { dailyLimit: 4, batchSize: 20 });
+    expect(sent).toHaveLength(2); // 1 sent + 2 on their way leaves room for 1
+  });
+});
