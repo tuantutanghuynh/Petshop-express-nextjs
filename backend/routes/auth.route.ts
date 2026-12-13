@@ -31,19 +31,28 @@ const authLimiter = rateLimit({
 // explicitly keeps every email field a single string.
 const emailRule = () => body('email').not().isArray().withMessage('Email không hợp lệ').bail().isEmail().normalizeEmail();
 
+// The same trap applies to every other field: an object or array passes notEmpty() and then crashes
+// bcrypt or the token hash with a 500. So each one must be a string before anything else is checked.
+const textRule = (field: string) => body(field).isString().withMessage('Dữ liệu không hợp lệ').bail().notEmpty();
+const PASSWORD_MAX = 128; // hashing a huge "password" is free work for an attacker
+const newPasswordRule = (field: string) =>
+  body(field)
+    .isString().withMessage('Mật khẩu không hợp lệ').bail()
+    .isLength({ min: 8 }).withMessage('Mật khẩu phải ít nhất 8 ký tự')
+    .isLength({ max: PASSWORD_MAX }).withMessage(`Mật khẩu tối đa ${PASSWORD_MAX} ký tự`)
+    .matches(/[A-Z]/).withMessage('Mật khẩu phải chứa ít nhất một chữ hoa')
+    .matches(/[a-z]/).withMessage('Mật khẩu phải chứa ít nhất một chữ thường')
+    .matches(/[0-9]/).withMessage('Mật khẩu phải chứa ít nhất một chữ số')
+    .matches(/[!@#$%^&*(),.?":{}|<>]/).withMessage('Mật khẩu phải chứa ít nhất một ký tự đặc biệt');
+
 router.post(
   '/register',
   authLimiter,
   [
     emailRule(),
-    body('password')
-      .isLength({ min: 8 }).withMessage('Mật khẩu phải ít nhất 8 ký tự')
-      .matches(/[A-Z]/).withMessage('Mật khẩu phải chứa ít nhất một chữ hoa')
-      .matches(/[a-z]/).withMessage('Mật khẩu phải chứa ít nhất một chữ thường')
-      .matches(/[0-9]/).withMessage('Mật khẩu phải chứa ít nhất một chữ số')
-      .matches(/[!@#$%^&*(),.?":{}|<>]/).withMessage('Mật khẩu phải chứa ít nhất một ký tự đặc biệt'),
+    newPasswordRule('password'),
     body('confirmPassword').custom((val, { req }) => val === req.body.password).withMessage('Xác nhận mật khẩu không khớp'),
-    body('fullName').optional().trim().notEmpty(),
+    body('fullName').optional().isString().withMessage('Họ tên không hợp lệ').bail().trim().isLength({ min: 1, max: 100 }).withMessage('Họ tên từ 1 đến 100 ký tự'),
     validate,
   ],
   ctrl.register
@@ -52,13 +61,13 @@ router.post(
 router.post(
   '/login',
   authLimiter,
-  [emailRule(), body('password').notEmpty(), validate],
+  [emailRule(), textRule('password'), validate],
   ctrl.login
 );
 
 router.post(
   '/refresh',
-  [body('refreshToken').notEmpty(), validate],
+  [textRule('refreshToken'), validate],
   ctrl.refresh
 );
 
@@ -83,13 +92,8 @@ router.post(
   authLimiter,
   [
     emailRule(),
-    body('token').notEmpty(),
-    body('newPassword')
-      .isLength({ min: 8 }).withMessage('Mật khẩu phải ít nhất 8 ký tự')
-      .matches(/[A-Z]/).withMessage('Mật khẩu phải chứa ít nhất một chữ hoa')
-      .matches(/[a-z]/).withMessage('Mật khẩu phải chứa ít nhất một chữ thường')
-      .matches(/[0-9]/).withMessage('Mật khẩu phải chứa ít nhất một chữ số')
-      .matches(/[!@#$%^&*(),.?":{}|<>]/).withMessage('Mật khẩu phải chứa ít nhất một ký tự đặc biệt'),
+    textRule('token'),
+    newPasswordRule('newPassword'),
     validate,
   ],
   ctrl.resetPassword

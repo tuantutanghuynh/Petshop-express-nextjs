@@ -9,3 +9,6 @@ export const API_RATE_LIMIT = 100;
 // per save and per changed variant or photo, so 100 ran out within minutes. 1 000 per 15 minutes
 // (about one per second) covers bulk entry and still caps what a leaked admin token can pull.
 export const ADMIN_API_RATE_LIMIT = 1000;
+
+// Orders one account may place per hour (routes/order.route.ts). Far above what a customer does.
+export const ORDER_CREATE_LIMIT_PER_HOUR = 20;

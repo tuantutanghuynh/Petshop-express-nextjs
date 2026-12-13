@@ -77,8 +77,10 @@ function emailSanitizeOptions(siteUrl: string): sanitize.IOptions {
 
   return {
     allowedTags: ['p', 'br', 'hr', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'del', 's', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
+    // `style` only on the tags the transformers above write it for: they replace whatever was typed.
+    // On any other tag (strong, em, tr…) a style typed as raw HTML would pass through untouched.
     allowedAttributes: {
-      '*': ['style'],
+      ...Object.fromEntries(Object.keys(STYLES).map((tag) => [tag, ['style']])),
       a: ['href', 'title', 'style'],
       img: ['src', 'alt', 'style'],
       ol: ['start', 'style'],

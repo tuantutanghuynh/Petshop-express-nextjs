@@ -3,6 +3,8 @@ import rateLimit from 'express-rate-limit';
 import { ipBucket } from '../middlewares/rateLimitKeys';
 import * as contactController from '../controllers/contact.controller';
 import authenticate from '../middlewares/authenticate';
+import validate from '../middlewares/validate';
+import { emailField, textField } from '../utils/publicForm';
 import requireRole from '../middlewares/requireRole';
 
 const router = Router();
@@ -22,7 +24,19 @@ const contactLimiter = rateLimit({
 });
 
 // Khách truy cập gửi form (Public)
-router.post('/', contactLimiter, contactController.submitContact);
+router.post(
+  '/',
+  contactLimiter,
+  [
+    textField('name', 100, 'Họ tên'),
+    emailField(),
+    textField('phone', 30, 'Số điện thoại'),
+    textField('subject', 200, 'Chủ đề'),
+    textField('message', 5000, 'Nội dung'),
+    validate,
+  ],
+  contactController.submitContact,
+);
 
 router.use('/admin', authenticate, requireRole('admin'));
 router.get('/admin/list', contactController.adminList);

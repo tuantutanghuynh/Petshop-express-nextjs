@@ -3,6 +3,8 @@ import rateLimit from 'express-rate-limit';
 import { ipBucket } from '../middlewares/rateLimitKeys';
 import authenticate from '../middlewares/authenticate';
 import optionalAuthenticate from '../middlewares/optionalAuthenticate';
+import validate from '../middlewares/validate';
+import { emailField, textField } from '../utils/publicForm';
 import requireRole from '../middlewares/requireRole';
 import resolveBrand from '../middlewares/resolveBrand';
 import * as ctrl from '../controllers/quoteRequest.controller';
@@ -33,7 +35,20 @@ const submitLimiter = rateLimit({
   },
 });
 
-router.post('/', submitLimiter, optionalAuthenticate, ctrl.submit);
+router.post(
+  '/',
+  submitLimiter,
+  [
+    textField('customerName', 100, 'Họ tên'),
+    textField('phone', 30, 'Số điện thoại'),
+    textField('address', 300, 'Địa chỉ'),
+    emailField(),
+    textField('note', 1000, 'Ghi chú'),
+    validate,
+  ],
+  optionalAuthenticate,
+  ctrl.submit,
+);
 
 // Đơn của chính mình — bắt buộc đăng nhập, khác đường gửi ở trên.
 router.get('/mine', authenticate, ctrl.listMine);

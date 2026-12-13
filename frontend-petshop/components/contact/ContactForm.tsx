@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { bffFetch } from '../../lib/bffClient';
-import { focusFirstError, type FieldErrors } from '../../lib/forms';
+import { fieldErrors, focusFirstError, type FieldErrors } from '../../lib/forms';
 import { FormAlert } from '../ui/FormAlert';
 import { Honeypot } from '../ui/Honeypot';
 import { TextField } from '../ui/TextField';
@@ -33,8 +33,12 @@ export function ContactForm() {
     setSending(true);
     const res = await bffFetch('/api/contact', { method: 'POST', body: v });
     setSending(false);
-    if (res.ok) setSent(true);
-    else setAlert(res.status === 429 ? 'Bạn đã gửi quá nhiều tin nhắn, vui lòng thử lại sau 15 phút.' : res.error.message ?? 'Chưa gửi được, vui lòng thử lại.');
+    if (res.ok) return setSent(true);
+    if (res.error.code === 'VALIDATION_ERROR') {
+      const server = fieldErrors(res.error.details);
+      setErrors(server);
+      focusFirstError(formEl, server);
+    } else setAlert(res.status === 429 ? 'Bạn đã gửi quá nhiều tin nhắn, vui lòng thử lại sau 15 phút.' : res.error.message ?? 'Chưa gửi được, vui lòng thử lại.');
   }
 
   if (sent) return <p role="status" className="rounded-panel bg-mint p-5 font-bold text-brand-deep">✓ Shop đã nhận tin nhắn và sẽ trả lời sớm.</p>;
@@ -44,8 +48,8 @@ export function ContactForm() {
       <FormAlert message={alert} />
       <TextField name="name" label="Họ tên *" autoComplete="name" enterKeyHint="next" required error={errors.name} />
       <TextField name="email" label="Email *" type="email" inputMode="email" autoComplete="email" enterKeyHint="next" required error={errors.email} />
-      <TextField name="phone" label="Số điện thoại" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="next" />
-      <TextField name="subject" label="Chủ đề" enterKeyHint="next" />
+      <TextField name="phone" label="Số điện thoại" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="next" error={errors.phone} />
+      <TextField name="subject" label="Chủ đề" enterKeyHint="next" error={errors.subject} />
       <div className="flex flex-col gap-1">
         <label htmlFor="f-message" className="text-sm font-bold text-ink">Nội dung *</label>
         <textarea id="f-message" name="message" rows={5} maxLength={2000} aria-invalid={errors.message ? true : undefined}

@@ -104,11 +104,13 @@ app.use('/api', (_req: Request, res: Response, next) => {
   next();
 });
 
-// Body parsing. The 10MB body cap is far above the usual JSON payload because blog content comes
-// from a rich text editor that can inline images as base64 data URIs; the Express default of
-// 100KB rejected those saves with an opaque 500.
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: false, limit: '10mb' }));
+// Body parsing. Blog posts and campaigns come from a rich text editor that can inline images as
+// base64 data URIs, so those two accept 10MB; their parser runs first and the general one then
+// leaves the body alone. Everything else is a small form: 256KB keeps an anonymous visitor from
+// making the server parse, or the contact inbox store, megabytes per request.
+app.use(['/api/v1/blog', '/api/v1/newsletter/campaigns'], express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '256kb' }));
+app.use(express.urlencoded({ extended: false, limit: '256kb' }));
 app.use(cookieParser());
 
 // Liveness probe for the hosting platform. It answers before any authentication so an

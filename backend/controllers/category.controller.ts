@@ -73,6 +73,7 @@ export const resolve = asyncHandler(async (req: Request, res: Response) => {
 // từng món, thay vì một đoạn chữ viết cứng dùng chung cho mọi sản phẩm.
 
 const ATTRIBUTE_TYPES = ['text', 'number'];
+const ATTRIBUTE_LABEL_MAX = 100;
 
 // Khoá sinh từ nhãn tiếng Việt: bỏ dấu, thay khoảng trắng bằng gạch dưới. Admin chỉ phải gõ
 // nhãn hiển thị, không phải nghĩ ra khoá kỹ thuật và cũng không gõ sai được.
@@ -100,8 +101,11 @@ export const createAttribute = asyncHandler(async (req: Request, res: Response) 
   const categoryId = req.params.id as string;
   const { attributeLabel, attributeType = 'text' } = req.body;
 
-  if (!attributeLabel?.trim()) {
+  if (typeof attributeLabel !== 'string' || !attributeLabel.trim()) {
     throw new ApiError(400, 'MISSING_LABEL', 'Vui lòng nhập tên thông số.');
+  }
+  if (attributeLabel.trim().length > ATTRIBUTE_LABEL_MAX) {
+    throw new ApiError(400, 'INVALID_LABEL', `Tên thông số tối đa ${ATTRIBUTE_LABEL_MAX} ký tự.`);
   }
   if (!ATTRIBUTE_TYPES.includes(attributeType)) {
     throw new ApiError(400, 'INVALID_TYPE', 'Kiểu dữ liệu không hợp lệ.');

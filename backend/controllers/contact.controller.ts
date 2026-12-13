@@ -12,8 +12,8 @@ import { parsePagination } from '../utils/pagination';
 // Accepts a message from the public contact form. `website_url` is a honeypot: the field is
 // hidden from real users by CSS, so anything filling it is an automated bot — the request is
 // answered with a normal success response and quietly discarded, because a visible rejection
-// would just teach the bot to skip the field next time. Name, email and message are checked
-// here rather than left to express-validator to keep the honeypot short-circuit above them.
+// would just teach the bot to skip the field next time. Required fields are checked
+// here; types, lengths and the email format are checked by the route (utils/publicForm.ts).
 // Nothing is emailed anywhere; messages wait in the database for the admin inbox below.
 export const submitContact = asyncHandler(async (req: Request, res: Response) => {
   const { name, email, phone, subject, message, website_url } = req.body;

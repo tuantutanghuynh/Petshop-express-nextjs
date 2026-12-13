@@ -5,6 +5,7 @@ import ApiError from '../utils/ApiError';
 import asyncHandler from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/ApiResponse';
 import { parsePagination } from '../utils/pagination';
+import { MAX_DB_INT, PRODUCT_STATUS } from '../constants/product';
 
 // Yêu cầu tư vấn mua hàng: khách chọn sản phẩm, để lại số điện thoại, nhân viên gọi lại và
 // chốt đơn thủ công. Không có thanh toán, không trừ kho, không giữ hàng — nên ở đây không có
@@ -30,6 +31,15 @@ const isQuoteStatus = (v: unknown): v is QuoteStatus => typeof v === 'string' &&
 // express-validator chain, so a field posted as a number or array used to reach `.trim()` and
 // crash the request with a 500 instead of the 400 below.
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+// One requested line, or null for anything that is not `{ variantId: string }`. The quantity is a
+// whole number from 1 to 99 whatever was sent.
+function requestedItem(raw: unknown): { variantId: string; quantity: number } | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { variantId, quantity } = raw as { variantId?: unknown; quantity?: unknown };
+  if (typeof variantId !== 'string' || !variantId) return null;
+  return { variantId, quantity: Math.min(Math.max(Math.floor(Number(quantity)) || 1, 1), 99) };
+}
 
 // Nhận yêu cầu từ khách vãng lai.
 export const submit = asyncHandler(async (req: Request, res: Response) => {
@@ -58,25 +68,29 @@ export const submit = asyncHandler(async (req: Request, res: Response) => {
     throw new ApiError(400, 'TOO_MANY_ITEMS', 'Yêu cầu có quá nhiều sản phẩm.');
   }
 
-  const variantIds = [...new Set(items.map((i: any) => i.variantId).filter(Boolean))] as string[];
-  if (variantIds.length === 0) {
+  const requested = items.map(requestedItem).filter((i) => i !== null);
+  if (requested.length === 0) {
     throw new ApiError(400, 'EMPTY_ITEMS', 'Chưa có sản phẩm nào trong yêu cầu.');
   }
 
   const variants = await prisma.productVariant.findMany({
-    where: { id: { in: variantIds } },
+    // Only what this storefront is selling right now: the answer is shown back to the sender
+    // (GET /mine), so a draft's name and price would otherwise be readable by anyone with its id.
+    where: {
+      id: { in: [...new Set(requested.map((i) => i.variantId))] },
+      product: { status: PRODUCT_STATUS.ACTIVE, categoryId: { in: req.brand.categoryIds } },
+    },
     include: { product: { include: { images: { orderBy: { position: 'asc' }, take: 1 } } } },
   });
 
   const byId = new Map(variants.map((v) => [v.id, v]));
 
-  const snapshot = items
-    .map((raw: any) => {
-      const variant = byId.get(raw.variantId);
+  const snapshot = requested
+    .map(({ variantId, quantity }) => {
+      const variant = byId.get(variantId);
       if (!variant) return null;
 
-      const quantity = Math.min(Math.max(Number(raw.quantity) || 1, 1), 99);
-      const variantAttrs = (variant.variantAttributes as Record<string, any>) || {};
+      const variantAttrs = (variant.variantAttributes as Record<string, unknown> | null) ?? {};
       return {
         variantId: variant.id,
         sku: variant.sku,
@@ -153,11 +167,12 @@ export const updateStatus = asyncHandler(async (req: Request, res: Response) => 
   const data: Prisma.QuoteRequestUpdateInput = { status };
 
   if (status === QUOTE_STATUS.CLOSED) {
-    const amount = Number(finalAmount);
-    if (!Number.isInteger(amount) || amount < 0) {
+    // A number, not something that converts to one: Number(null) and Number('') are 0, so a close
+    // without an amount was recorded as a sale of 0₫.
+    if (!Number.isInteger(finalAmount) || finalAmount < 0 || finalAmount > MAX_DB_INT) {
       throw new ApiError(400, 'INVALID_AMOUNT', 'Vui lòng nhập số tiền đã chốt.');
     }
-    data.finalAmount = amount;
+    data.finalAmount = finalAmount;
     data.closedAt = new Date();
   } else {
     data.finalAmount = null;

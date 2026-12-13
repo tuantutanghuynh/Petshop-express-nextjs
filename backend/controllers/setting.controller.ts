@@ -25,7 +25,10 @@ export const getSettings = asyncHandler(async (req: Request, res: Response) => {
 export const updateSettings = asyncHandler(async (req: Request, res: Response) => {
   const { settings } = req.body; // Expect: { "homepage_hero_image": "url...", "homepage_quote": "..." }
 
-  if (!settings || typeof settings !== 'object') {
+  // Values are stored as text. An object or null would be saved as "[object Object]" / "null" and
+  // silently replace a working setting.
+  const isValue = (v: unknown) => ['string', 'number', 'boolean'].includes(typeof v);
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings) || !Object.values(settings).every(isValue)) {
     // Through ApiError like every other endpoint, so the answer is the standard
     // { data, meta, error } envelope the frontend reads (`json.error?.message`).
     throw new ApiError(422, 'VALIDATION_ERROR', 'Dữ liệu không hợp lệ');

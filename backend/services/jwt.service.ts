@@ -3,6 +3,8 @@ import { jwtAccessSecret } from '../config/env';
 
 export type AccessPayload = { sub: string; role: string };
 
+// Named on both sides, so a token can never choose how it is checked.
+const ALGORITHM = 'HS256';
 const ACCESS_TOKEN_TTL: SignOptions['expiresIn'] = '15m';
 
 // Signs a payload — `{ sub, role }` in this project — into an access token valid for 15
@@ -12,7 +14,7 @@ const ACCESS_TOKEN_TTL: SignOptions['expiresIn'] = '15m';
 // the role inside the payload lets requireRole authorise a request without a database read.
 export function signAccessToken(payload: AccessPayload): string {
     if (!jwtAccessSecret) throw new Error('Thiếu JWT_ACCESS_SECRET');
-    return jwt.sign(payload, jwtAccessSecret, { expiresIn: ACCESS_TOKEN_TTL });
+    return jwt.sign(payload, jwtAccessSecret, { expiresIn: ACCESS_TOKEN_TTL, algorithm: ALGORITHM });
 }
 
 // Verifies a token's signature and expiry and returns its decoded payload. It deliberately
@@ -22,7 +24,7 @@ export function signAccessToken(payload: AccessPayload): string {
 // therefore always wrap this in try/catch rather than checking a return value.
 export function verifyAccessToken(token: string): JwtPayload {
     if (!jwtAccessSecret) throw new Error('Thiếu JWT_ACCESS_SECRET');
-    return jwt.verify(token, jwtAccessSecret) as JwtPayload;
+    return jwt.verify(token, jwtAccessSecret, { algorithms: [ALGORITHM] }) as JwtPayload;
 }
 
 export default { signAccessToken, verifyAccessToken };

@@ -41,7 +41,7 @@ export const uploadImage = asyncHandler(async (req: Request, res: Response) => {
   if (!req.file) throw new ApiError(422, 'FILE_REQUIRED', 'Thiếu file ảnh');
   if (!detectImageType(req.file.buffer)) throw new ApiError(422, 'INVALID_FILE_TYPE', 'Chỉ nhận ảnh JPG, PNG hoặc WebP');
   try {
-    const result = await uploadBufferToCloudinary(req.file.buffer, 'reviews');
+    const result = await uploadBufferToCloudinary(req.file.buffer, { subfolder: 'reviews', stripMetadata: true });
     sendSuccess(res, { url: result.secure_url }, null, 201);
   } catch (err) {
     logger.error({ errorName: err instanceof Error ? err.name : 'unknown' }, '[reviews] image upload failed');

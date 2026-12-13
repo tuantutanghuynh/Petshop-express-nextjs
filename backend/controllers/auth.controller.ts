@@ -11,11 +11,16 @@ import ApiError from '../utils/ApiError';
 import { sendSuccess } from '../utils/ApiResponse';
 import { logger } from '../utils/logger';
 
+// The cost of every stored hash. An unknown address is compared against a throwaway hash of the same
+// cost, so the login takes as long as for a known one and timing does not tell them apart.
+const BCRYPT_COST = 10;
+const NO_USER_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), BCRYPT_COST);
+
 export const register = asyncHandler(async (req: Request, res: Response) => {
   const { email, password, fullName } = req.body;
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) throw new ApiError(409, 'EMAIL_TAKEN', 'Email này đã được đăng ký');
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
   const user = await prisma.user.create({
     data: { email, passwordHash, fullName, role: 'customer' },
   });
@@ -31,9 +36,8 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
 export const login = asyncHandler(async (req: Request, res: Response) => {
   const { email, password } = req.body;
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng');
-  const match = await bcrypt.compare(password, user.passwordHash);
-  if (!match) throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng');
+  const match = await bcrypt.compare(password, user?.passwordHash ?? NO_USER_HASH);
+  if (!user || !match) throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng');
   const accessToken = signAccessToken({ sub: user.id, role: user.role });
   const refreshToken = await issueRefreshToken(user.id);
   sendSuccess(res, {
@@ -101,16 +105,17 @@ export const requestPasswordReset = asyncHandler(async (req: Request, res: Respo
 export const resetPassword = asyncHandler(async (req: Request, res: Response) => {
   const { email, token, newPassword } = req.body;
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) throw new ApiError(400, 'INVALID_REQUEST', 'Email không hợp lệ');
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
   const resetToken = await prisma.passwordResetToken.findUnique({ where: { tokenHash } });
-  if (!resetToken || resetToken.userId !== user.id) {
+  // One answer for an unknown address and for a wrong token, or this endpoint would tell which
+  // addresses have an account. ("Expired" below needs a real token, so it reveals nothing.)
+  if (!user || !resetToken || resetToken.userId !== user.id) {
     throw new ApiError(400, 'INVALID_TOKEN', 'Token reset không hợp lệ');
   }
   if (new Date() > resetToken.expiresAt) {
     throw new ApiError(400, 'EXPIRED_TOKEN', 'Token reset đã hết hạn');
   }
-  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
 
   // Spend the token and change the password in one transaction, and only if THIS request is the
   // one that deleted the token. The lookup above is a snapshot: five concurrent submits of the same
@@ -131,7 +136,8 @@ export const resetPassword = asyncHandler(async (req: Request, res: Response) =>
 
 export const logout = asyncHandler(async (req: Request, res: Response) => {
   const { refreshToken } = req.body;
-  if (refreshToken) {
+  // Anything that is not a token is ignored: logging out must always succeed.
+  if (typeof refreshToken === 'string' && refreshToken) {
     await revokeRefreshToken(refreshToken);
   }
   sendSuccess(res, { message: 'Đăng xuất thành công' });

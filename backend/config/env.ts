@@ -112,6 +112,11 @@ const PRODUCTION_REQUIRED = [
   'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET',
 ] as const;
 
+// Secrets that sign or guard something must be too long to guess: anyone can try passwords against a
+// captured token offline, at billions per second. 32 characters is HS256's recommended key size.
+const SECRET_MIN_LENGTH = 32;
+const LONG_SECRETS = ['JWT_ACCESS_SECRET', 'INTERNAL_API_SECRET'] as const;
+
 // Called before the server starts listening (bin/www.ts). In production a missing setting would
 // fail quietly (see the list above), so the server refuses to start and names what is missing —
 // names only, never values. `env` is a parameter so tests need not touch process.env.
@@ -119,6 +124,8 @@ export function assertProductionConfig(env: NodeJS.ProcessEnv = process.env): vo
   if (env.NODE_ENV !== 'production') return;
   const missing = PRODUCTION_REQUIRED.filter((name) => !env[name]);
   if (missing.length > 0) throw new Error(`Thiếu biến môi trường cho production: ${missing.join(', ')}`);
+  const short = LONG_SECRETS.filter((name) => (env[name] ?? '').length < SECRET_MIN_LENGTH);
+  if (short.length > 0) throw new Error(`Biến bí mật quá ngắn cho production: ${short.join(', ')} (cần ít nhất ${SECRET_MIN_LENGTH} ký tự)`);
 }
 
 const config: EnvConfig = {

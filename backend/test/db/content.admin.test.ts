@@ -253,8 +253,9 @@ describe('quote requests', () => {
   });
 
   it('L3 brand isolation: admin of petshop cannot update or delete a gomsu quote (404)', async () => {
-    const v = await variant();
-    await createBrand('gomsu');
+    await createBrand();
+    const gomsu = await createBrand('gomsu');
+    const v = (await createProduct(gomsu.child.id)).variants[0]; // a shop only quotes its own products
     const admin = await createAdmin();
     const id = (await submit(base(v.id), { brand: 'gomsu' })).body.data.id;
     expect((await call('patch', `/api/v1/quote-requests/admin/${id}/status`, { token: admin.token }).send({ status: 'CONTACTED' })).status).toBe(404);
