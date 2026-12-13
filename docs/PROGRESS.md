@@ -1,5 +1,12 @@
 # Progress Log
 
+## 2026-12-13 — Audit đợt 5 và rà lại đợt 1–3 (ADR-032)
+**Đã làm:** rà lại đợt 1–3: sửa 2 deadlock (đặt lại mật khẩu ↔ xin link mới; lưu nhiều biến thể ↔ đặt hàng), đổi slug đồng thời, request không có body trả 500, xác nhận / huỷ đơn theo shop, vài luật kiểm tra dữ liệu, lỗi "Tồn đầu" hiện đúng ô. Đợt 5: trang 404 và trang lỗi tiếng Việt, chờ backend tối đa 75 giây, phân trang "Đơn hàng của tôi" theo tổng số, menu admin chỉ hiện sau khi xác nhận đăng nhập, header bảo mật, CSP theo dõi, cookie Secure trên mọi địa chỉ HTTPS, tắt server chờ việc nền, GitHub Actions, bỏ `db:push`.
+**File thay đổi:** backend `app`, `bin/www`, `controllers/{auth,order}`, `routes/{contact,order,product,quoteRequest}`, `services/{productAdmin,newsletterSend}`, `utils/{lifecycle,publicForm}`, `workers/*`, `package.json`; frontend `app/{error,global-error,not-found}`, `app/admin/error`, `ErrorNotice`, `AccountView`, `AdminShell`, `useBff`, `lib/{adminAuth,adminProducts,apiClient,bffClient,orders,securityHeaders}`, `lib/bff/{cookies,session}`, `next.config.ts`; `.github/workflows/ci.yml`.
+**Kiểm chứng:** backend DB-free 430/430, DB 610/610; frontend 485/485; typecheck sạch, lint 0 lỗi. Các bước build của CI chạy thử ở máy từ bản sao sạch với database trống. Chrome trên production build: 19/19 mục, gồm đăng nhập → giỏ → đặt hàng ở 360px, 404, trang lỗi khi tắt backend và "Thử lại".
+**Còn dang dở / Bug đã biết:** đợt 4. CSP chưa chặn. Web gốm sứ (nghiaphai.com) còn dùng chung database live; chủ dự án sẽ tạo database mới cho gốm sứ sau. Đừng chạy `npm run db:push` trong thư mục gốm sứ khi `.env` ở đó còn trỏ vào database này.
+**Bước tiếp theo:** đợt 4 (migration và bản tin), bắt buộc trước khi bật Brevo.
+
 ## 2026-12-13 — Audit đợt 3: đơn hàng, kho, transaction (ADR-031)
 **Đã làm:** T-1, T-2, T-3, T-4, T-5, S-8, T-8 và T-9 (mục 1 đến 5, phần thuộc đợt này) trong `docs/superpowers/plans/2026-12-13-audit-fixes.md`. Thêm trạng thái "chờ hoàn tiền" / "đã hoàn tiền" và nút cho admin.
 **File thay đổi:** backend `controllers/{auth,cart,order,product,review}`, `services/{token,productAdmin,categoryAdmin,reviewModeration}`, `workers/releaseExpiredOrders`, `middlewares/errorHandler`, `routes/{order,product,review}`, `utils/{orderCode,orderItems}` (mới), `utils/categoryTree`; frontend `ProductEditor`, `productSave`, `OrderDetail`, `ReviewsManager`, `lib/{orders,adminOrders}`.

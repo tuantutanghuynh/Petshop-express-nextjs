@@ -316,3 +316,16 @@ Rollback: mỗi file migration có khối ROLLBACK ở đầu file.
 **Lý do:** Tiền và kho phải đúng cả khi một bước lỗi hoặc hai thao tác chạy cùng lúc.
 **Phương án đã loại:** Cột `version` cho đánh giá (cần migration, `updatedAt` đã đủ); tự thử lại khi deadlock (chưa gặp deadlock thật); `lock_timeout` riêng (`statement_timeout` 10 giây đã giới hạn cả thời gian chờ khoá).
 **Hệ quả:** Việc chuyển tiền hoàn vẫn làm tay trong app ngân hàng. Đơn đã trả tiền và huỷ trước bản này không tự chuyển sang "chờ hoàn tiền". Web mới cần backend mới: trong vài phút deploy lệch nhau, "Lưu thay đổi" sản phẩm có thể báo lỗi.
+
+## ADR-032: Header bảo mật, CSP theo dõi, CI — 2026-12-13
+**Bối cảnh:** Audit S-11, S-12, S-13, F-3, F-5, F-6 và bản rà lại đợt 1–3. Web chưa có header chống nhúng khung, chưa có CI; backend treo thì trang chờ mãi; `db:push` sửa thẳng cấu trúc database, bỏ qua migration.
+**Quyết định:**
+- `lib/securityHeaders.ts`: `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`; CSP chỉ ở chế độ `Report-Only`, có địa chỉ API vì vài màn hình admin gọi thẳng API.
+- Chờ backend tối đa 75 giây (Render Free cần 30–60 giây để thức dậy).
+- Không có `loading.tsx` ở trang public: màn hình chờ làm server trả 200 trước, địa chỉ sai sẽ thành soft 404.
+- Xác nhận và huỷ đơn chỉ tác động đơn của shop trong `X-Brand-Slug`, shop khác trả 404.
+- Giới hạn lượt gọi trả lỗi theo envelope chung, mã `RATE_LIMIT_EXCEEDED`.
+- GitHub Actions chạy typecheck, test, lint và build; không dùng secret.
+- Bỏ script `db:push`; mọi thay đổi cấu trúc đi qua migration.
+**Phương án đã loại:** Siết allowlist relay admin theo method và path (S-13): backend đã kiểm tra quyền ở từng API. Cài Playwright: tiếp tục dùng script Chrome. CSP có nonce: phải render động mọi trang, mất ISR.
+**Hệ quả:** Muốn CSP chặn thật, đổi tên header sau khi theo dõi bản live một thời gian. Thêm dịch vụ bên thứ ba (analytics, nhúng video) phải thêm địa chỉ vào CSP.

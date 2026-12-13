@@ -94,11 +94,11 @@ Mỗi đợt: viết test tái hiện lỗi trước, sửa, chạy typecheck / 
 1. **T-6**: kiểm tra `CONFIRMED` ngay lúc gửi, bỏ các thư còn chờ khi huỷ nhận tin, thêm điều kiện `attempts`, hạn mức tính cả thư đang gửi.
 2. Index `Order(brandSlug, createdAt, id)` và index một phần cho đơn chờ thanh toán quá hạn.
 3. FK `Category.parentId` và `RefreshToken.userId`, unique `tokenHash`; dọn token hết hạn. Kiểm tra dữ liệu live trước khi thêm ràng buộc.
-4. Bỏ script `db:push`.
+4. Bỏ script `db:push` (đã làm ở đợt 5).
 
 Rollback: mỗi migration có khối ROLLBACK; chỉ thêm index / ràng buộc, không xoá dữ liệu.
 
-### Đợt 5 — Hoàn thiện và vận hành
+### Đợt 5 — Hoàn thiện và vận hành — đã sửa 2026-12-13 (bỏ S-13)
 1. **F-3**: trang 404 / lỗi tiếng Việt, loading; timeout khi gọi API (phải dài hơn thời gian Render thức dậy); khối "Bài viết liên quan" lỗi thì bỏ qua.
 2. **S-11**: security headers; CSP chạy report-only trước.
 3. **S-12, S-13**: cookie Secure theo HTTPS; allowlist admin theo method và path.
@@ -113,4 +113,4 @@ Rollback: mỗi migration có khối ROLLBACK; chỉ thêm index / ràng buộc,
 ## 3. Quyết định của chủ dự án (2026-12-13)
 1. **S-3**: giữ `backend/.env.supabase` trên máy (file không nằm trong git).
 2. **Đợt 3, huỷ đơn chuyển khoản**: đơn chưa trả tiền chuyển sang `EXPIRED`; đơn đã trả tiền chuyển sang trạng thái mới "chờ hoàn tiền".
-3. **Đợt 5**, chưa quyết: cài Playwright (dependency mới) hay dùng script Chrome như hiện nay.
+3. **Đợt 5**: dùng script Chrome như hiện nay, không cài Playwright; bỏ S-13.
