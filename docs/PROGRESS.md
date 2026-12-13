@@ -1,5 +1,12 @@
 # Progress Log
 
+## 2026-12-13 — Đối chiếu báo cáo kiểm toán, sửa đợt 1
+**Đã làm:** kiểm tra lại từng mục của báo cáo kiểm toán, lập kế hoạch 5 đợt (`docs/superpowers/plans/2026-12-13-audit-fixes.md`). Đợt 1: đăng nhập / đăng ký xong vào thẳng trang đặt hàng; hết hàng lúc đặt vẫn giữ địa chỉ đã gõ; `?next=` và link admin không đưa khách ra ngoài site; admin mất mạng thấy thông báo thay vì chờ mãi; ảnh nền trong suốt không còn bị nền đen; ảnh đánh giá tự thu nhỏ, trần 4MB.
+**File thay đổi:** `frontend-petshop/`: form đăng nhập / đăng ký, `CartProvider`, `CheckoutView`, `ReviewForm`, `lib/safePath.ts` (mới), `lib/adminAuth.ts`, `lib/imageShrink.ts`, 5 file test mới.
+**Kiểm chứng:** frontend 464/464, typecheck sạch, lint 0 lỗi, build OK. Chrome trên production build ở máy: đăng nhập → đặt hàng → hết hàng → sửa giỏ → đặt lại; đăng nhập admin, sửa sản phẩm, tải ảnh thật lên Cloudinary. Chưa thử tải ảnh đánh giá trên trình duyệt và chưa thử Safari.
+**Còn dang dở / Bug đã biết:** đợt 2 đến 5 trong kế hoạch; T-6 phải xong trước khi bật gửi bản tin.
+**Bước tiếp theo:** đợt 2 (dữ liệu đầu vào và bảo mật backend).
+
 ## 2026-12-06 — Admin chuyển sang phiên BFF cookie, bỏ localStorage (ADR-029)
 **Đã làm:** Branch `feature/admin-bff-auth`. Relay `app/api/admin/[...path]/route.ts` + allowlist `lib/bff/adminPaths.ts`; `authFetch` (lib/adminAuth.ts) giữ chữ ký, gọi `/api/admin/*`, refresh qua `sharedRefresh()` của bffClient; đăng nhập admin qua `/api/auth/login` (tài khoản khách bị đăng xuất ngay); `AdminShell` chờ `/auth/me` role admin mới render; `proxy.ts` chặn `/admin/*` khi không có cookie; `/api/revalidate` đọc token từ cookie; ảnh admin thu nhỏ ở trình duyệt (`lib/imageShrink.ts`, `lib/adminUpload.ts`), relay chặn > 4MB. Backend không đổi.
 **File thay đổi:** frontend (app/api/admin/[...path]/route.ts, app/api/revalidate/route.ts, app/admin/login/page.tsx, proxy.ts, lib/{adminAuth,adminUpload,adminRevalidate,imageShrink,bffClient}.ts, lib/bff/{adminPaths,privatePaths,session}.ts, components/admin/{ImageUploadField,shell/AdminShell,categories/CategoryManager,settings/SettingsEditor,settings/ImageField,products/ImageList,editor/InsertPanels}.tsx, test/{adminAuth,adminPaths,adminUpload,privatePaths}.test.ts); docs (DECISIONS ADR-029, PROGRESS).
