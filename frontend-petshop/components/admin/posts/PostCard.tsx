@@ -29,7 +29,7 @@ export function PostCard({ post, busy, onDelete }: { post: BlogPost; busy: boole
         <div className="flex flex-wrap gap-2">
           <Link href={`/admin/posts/${post.id}`} className={`${action} border border-brand-ink text-brand-ink hover:bg-mint`}>Sửa</Link>
           {state === 'published' && (
-            <Link href={`/blog/${post.slug}`} target="_blank" className={`${action} border border-line text-ink hover:bg-mint`}>Xem ↗</Link>
+            <Link href={`/blog/${post.slug}`} target="_blank" rel="noopener noreferrer" className={`${action} border border-line text-ink hover:bg-mint`}>Xem ↗</Link>
           )}
           <button type="button" disabled={busy} onClick={() => onDelete(post)} className={`${action} border border-pink-ink text-pink-ink disabled:opacity-60`}>Xoá</button>
         </div>

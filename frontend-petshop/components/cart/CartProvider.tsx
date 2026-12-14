@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { bffFetch, type BffError, type BffResponse } from '../../lib/bffClient';
 import type { Cart } from '../../lib/types';
 
@@ -50,19 +50,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (next.status === 'signedOut') setCheckoutDraft(null);
   }, []);
 
-  const reload = useCallback(async () => apply(await bffFetch<Cart | null>('/api/cart')), [apply]);
+  // Only the answer to the newest read is shown: two quick changes read the cart twice, and the first
+  // answer may arrive last, with the old quantity.
+  const newest = useRef(0);
+  const reload = useCallback(async () => {
+    const mine = (newest.current += 1);
+    const res = await bffFetch<Cart | null>('/api/cart');
+    if (mine === newest.current) apply(res);
+  }, [apply]);
 
   // First load after mount: the cookies are httpOnly, so the server-rendered HTML cannot know the
   // cart. State is set only when the response arrives, and ignored if the provider unmounted.
   useEffect(() => {
-    let active = true;
-    bffFetch<Cart | null>('/api/cart').then((res) => {
-      if (active) apply(res);
-    });
+    void reload();
     return () => {
-      active = false;
+      newest.current += 1;
     };
-  }, [apply]);
+  }, [reload]);
 
   const mutate = useCallback(
     async (path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown): Promise<Result> => {

@@ -5,8 +5,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     remotePatterns: [
-      // Legacy uploads served by the Express server in development.
-      { protocol: 'http', hostname: 'localhost', port: '4000', pathname: '/uploads/**' },
+      // Legacy uploads served by the Express server in development. Never on the real site.
+      ...(process.env.APP_ENV === 'production' ? [] : [{ protocol: 'http' as const, hostname: 'localhost', port: '4000', pathname: '/uploads/**' }]),
       // New uploads (multer → Cloudinary). Keep in sync with imageSrc() in lib/storefront.ts.
       { protocol: 'https', hostname: 'res.cloudinary.com', pathname: '/**' },
     ],

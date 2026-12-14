@@ -45,7 +45,7 @@ export function ReviewModerationCard({ review, busy, onMove, onReply }: Props) {
         <span className="text-muted">{formatDate(review.createdAt)}{review.updatedAt !== review.createdAt && ' · đã sửa'}</span>
       </div>
       <p className="text-sm text-muted">
-        <Link href={productPath(review.product.slug)} target="_blank" className="font-bold text-brand-ink underline">{review.product.name} ↗</Link>
+        <Link href={productPath(review.product.slug)} target="_blank" rel="noopener noreferrer" className="font-bold text-brand-ink underline">{review.product.name} ↗</Link>
         {' · '}{review.user.fullName?.trim() || 'Chưa có tên'} <span className="break-all">({review.user.email})</span>
       </p>
       <p className="text-base leading-[1.6] break-words whitespace-pre-line text-ink">{review.content}</p>

@@ -99,7 +99,7 @@ export function ProductEditor({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4">
       {product.status === 'active' && (
-        <Link href={productPath(product.slug)} target="_blank" className="inline-flex min-h-11 items-center self-start font-bold text-brand-ink underline">Xem trên web ↗</Link>
+        <Link href={productPath(product.slug)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center self-start font-bold text-brand-ink underline">Xem trên web ↗</Link>
       )}
       <ProductForm
         // A new version after each save: the form starts again from what the server now holds.

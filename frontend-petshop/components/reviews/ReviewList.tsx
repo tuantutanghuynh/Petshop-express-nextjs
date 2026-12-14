@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { apiFetch } from '../../lib/apiClient';
 import { REVIEWS_PAGE_SIZE, REVIEW_SORT_LABELS, reviewsApiPath, type ReviewSortKey, type ReviewsQuery } from '../../lib/reviews';
 import type { PageMeta, PublicReview } from '../../lib/types';
@@ -18,13 +18,17 @@ export function ReviewList({ slug, initial, initialTotal, withImages }: Props) {
   const [query, setQuery] = useState<ReviewsQuery>({});
   const [state, setState] = useState<State>({ rows: initial, total: initialTotal, page: 1, status: 'idle' });
 
+  const newest = useRef(0); // the answer to an earlier filter may arrive after the current one's
+
   async function load(next: ReviewsQuery, append: boolean) {
+    const mine = (newest.current += 1);
     setState((s) => ({ ...s, status: 'loading' }));
     try {
       const res = await apiFetch<PublicReview[], PageMeta>(reviewsApiPath(slug, next), { cache: 'no-store' });
+      if (mine !== newest.current) return;
       setState((s) => ({ rows: append ? [...s.rows, ...res.data] : res.data, total: res.meta?.total ?? res.data.length, page: next.page ?? 1, status: 'idle' }));
     } catch {
-      setState((s) => ({ ...s, status: 'error' }));
+      if (mine === newest.current) setState((s) => ({ ...s, status: 'error' }));
     }
   }
   const apply = (patch: ReviewsQuery) => {
