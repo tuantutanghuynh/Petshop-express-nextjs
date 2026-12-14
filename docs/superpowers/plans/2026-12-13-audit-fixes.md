@@ -106,7 +106,7 @@ Rollback: mỗi migration có khối ROLLBACK; chỉ thêm index / ràng buộc,
 5. **F-5**: phân trang đơn hàng theo tổng số; ẩn menu admin tới khi xác thực xong.
 
 ### Đợt 6 — Các mục bị sót khi lập kế hoạch — đã sửa 2026-12-13
-S-15, S-16 (theo email), S-18, S-19, F-4.3, F-4.4, T-9.2 (đăng ký), T-9.5 (chiều nhập / xuất, ảnh thư viện). Tối ưu F-5: xong ngày 2026-12-14 (xem `docs/PROGRESS.md`). Chưa làm: dọn file thừa (F-6.4).
+S-15, S-16 (theo email), S-18, S-19, F-4.3, F-4.4, T-9.2 (đăng ký), T-9.5 (chiều nhập / xuất, ảnh thư viện). Tối ưu F-5: xong ngày 2026-12-14 (xem `docs/PROGRESS.md`). Dọn file thừa (F-6.4): xong cùng ngày.
 
 ### Chưa nên làm
 - Phân quyền admin theo brand (S-1) và Idempotency-Key theo brand (T-7): làm khi có cửa hàng thứ hai.

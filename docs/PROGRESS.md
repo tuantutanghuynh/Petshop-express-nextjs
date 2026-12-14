@@ -1,11 +1,14 @@
 # Progress Log
 
+## 2026-12-14 — Dọn file thừa (F-6.4)
+**Đã làm:** xoá `GEMINI (2).md`, log Vercel cũ, các bản `.md` / PDF / logo rời đã có trong thư mục con của `docs/`, và các thư mục rỗng của frontend. Không đổi code.
+**Giữ lại, chưa đưa lên git:** `MOBILE_FLUTTER_GUIDE.md`, `FULL_PROJECT_AUDIT_REPORT.md` (bản duy nhất).
+
 ## 2026-12-14 — Tối ưu F-5: bớt lượt gọi khi thêm combo và mở trang tài khoản
 **Đã làm:** "Thường mua kèm" vẫn thêm từng món nhưng chỉ tải lại giỏ một lần ở cuối (4 món: 8 → 5 lượt gọi). `/tai-khoan` tải thông tin khách và đơn hàng cùng lúc.
 **Không làm, có chủ đích:** tách route group cho admin (phần thừa rất nhỏ: trang đăng nhập admin khoảng 10 KB sau nén, dữ liệu đã cache; đổi lại phải chuyển khoảng 20 trang public và làm lại trang 404). Tải song song trong `getShopProduct` (layout đã tải cùng danh mục, Next gộp hai lượt gọi nên không nhanh hơn).
 **File thay đổi:** frontend `CartProvider`, `FrequentlyBought`, `AccountView`, test `fewerRequests` (mới).
 **Kiểm chứng:** frontend 494/494, typecheck sạch, lint 0 lỗi, build OK. Chrome 360px trên production build với database tạm: 11/11 mục.
-**Bước tiếp theo:** dọn file thừa (F-6.4) khi chủ dự án đồng ý.
 
 ## 2026-12-14 — Sửa lỗi 500 khi sản phẩm bị xoá đúng lúc khách đặt hàng
 **Đã làm:** CI của đợt 6 fail ở test đua giữa đặt hàng và xoá sản phẩm (lỗi có từ trước, hiếm gặp). Nguyên nhân: Prisma đọc dòng giỏ hàng, biến thể và sản phẩm bằng các câu lệnh riêng; sản phẩm bị xoá giữa chừng thì biến thể là `null`. Đặt hàng giờ trả 409 `PRODUCT_UNAVAILABLE`, trang giỏ hàng và form báo giá bỏ qua dòng đó.
