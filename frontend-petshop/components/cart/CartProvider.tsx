@@ -11,6 +11,7 @@ import type { Cart } from '../../lib/types';
 
 export type CartStatus = 'loading' | 'signedOut' | 'ready' | 'error';
 type Result = { ok: true } | { ok: false; error: BffError };
+type AddManyResult = { signedOut: boolean; failed: string[] }; // failed: variant ids not added
 
 // The delivery address being typed on /dat-hang, kept while the customer goes back to the cart to
 // fix a sold-out item. In memory only, and dropped when the session ends (shared computers).
@@ -21,6 +22,7 @@ type CartContextValue = {
   cart: Cart | null;
   reload: () => Promise<void>;
   addItem: (variantId: string, quantity: number) => Promise<Result>;
+  addItems: (variantIds: string[]) => Promise<AddManyResult>;
   updateQuantity: (lineId: string, quantity: number) => Promise<Result>;
   removeItem: (lineId: string) => Promise<Result>;
   logout: () => Promise<void>;
@@ -78,12 +80,35 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [reload],
   );
 
+  // One of each variant ("Thường mua kèm"). One call per item, so a sold-out one does not stop the
+  // others, but the cart is read once at the end: a read after every item doubled the waiting time.
+  const addItems = useCallback(
+    async (variantIds: string[]): Promise<AddManyResult> => {
+      const failed: string[] = [];
+      let signedOut = false;
+      for (const variantId of variantIds) {
+        const res = await bffFetch('/api/cart/items', { method: 'POST', body: { variantId, quantity: 1 } });
+        if (res.ok) continue;
+        if (isSignedOut(res.error.code)) {
+          signedOut = true;
+          setStatus('signedOut');
+          break;
+        }
+        failed.push(variantId);
+      }
+      await reload();
+      return { signedOut, failed };
+    },
+    [reload],
+  );
+
   const value = useMemo<CartContextValue>(
     () => ({
       status,
       cart,
       reload,
       addItem: (variantId, quantity) => mutate('/api/cart/items', 'POST', { variantId, quantity }),
+      addItems,
       updateQuantity: (lineId, quantity) => mutate(`/api/cart/items/${encodeURIComponent(lineId)}`, 'PATCH', { quantity }),
       removeItem: (lineId) => mutate(`/api/cart/items/${encodeURIComponent(lineId)}`, 'DELETE'),
       logout: async () => {
@@ -94,7 +119,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       checkoutDraft,
       setCheckoutDraft,
     }),
-    [status, cart, reload, mutate, checkoutDraft],
+    [status, cart, reload, mutate, addItems, checkoutDraft],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

@@ -20,7 +20,7 @@ export function FrequentlyBought({ main, related }: { main: Item; related: Item[
   const items = [main, ...related];
   const router = useRouter();
   const pathname = usePathname();
-  const { status, addItem } = useCart();
+  const { status, addItems } = useCart();
   const [lines, setLines] = useState<BundleLine[]>(() =>
     items.map((p) => { const variantId = defaultVariantId(p.variants); return { key: p.id, name: p.name, variants: p.variants, variantId, checked: variantId !== null }; }),
   );
@@ -33,19 +33,11 @@ export function FrequentlyBought({ main, related }: { main: Item; related: Item[
     if (status === 'signedOut') return router.push(`/dang-nhap?next=${encodeURIComponent(pathname)}`);
     setBusy(true);
     setMessage(null);
-    const failed: string[] = [];
-    // One call per item through the cart API the page already uses; one that fails (sold out a
-    // moment ago) is named, the others stay in the cart.
-    for (const l of lines) {
-      if (!l.checked || !l.variantId || !selection.variantIds.includes(l.variantId)) continue;
-      const res = await addItem(l.variantId, 1);
-      if (!res.ok && (res.error.code === 'UNAUTHENTICATED' || res.error.code === 'ACCESS_EXPIRED')) {
-        setBusy(false);
-        return router.push(`/dang-nhap?next=${encodeURIComponent(pathname)}`);
-      }
-      if (!res.ok) failed.push(l.name);
-    }
+    // An item that fails (sold out a moment ago) is named; the others stay in the cart.
+    const res = await addItems(selection.variantIds);
     setBusy(false);
+    if (res.signedOut) return router.push(`/dang-nhap?next=${encodeURIComponent(pathname)}`);
+    const failed = lines.filter((l) => l.checked && l.variantId && res.failed.includes(l.variantId)).map((l) => l.name);
     const added = selection.count - failed.length;
     setMessage(failed.length === 0
       ? { ok: true, text: `Đã thêm ${added} sản phẩm vào giỏ hàng.` }

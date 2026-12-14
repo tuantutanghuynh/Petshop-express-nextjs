@@ -8,16 +8,13 @@ import type { Customer, Order } from '../../lib/types';
 import { useCart } from '../cart/CartProvider';
 import { OrderStatusBadge } from '../orders/OrderStatusBadge';
 import { SignInRedirect } from '../orders/SignInRedirect';
-import { useBffResource } from '../orders/useBff';
+import { useBffResource, type Loadable } from '../orders/useBff';
 import { EmptyState } from '../ui/EmptyState';
 
 const PAGE_SIZE = 10; // app/api/orders/route.ts
 const DATE = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 
-function OrderList() {
-  const [page, setPage] = useState(1);
-  const orders = useBffResource<Order[]>(`/api/orders?page=${page}`);
-
+function OrderList({ orders, page, setPage }: { orders: Loadable<Order[]>; page: number; setPage: (page: number) => void }) {
   if (orders.state === 'loading') return <div key="loading" aria-busy="true" aria-label="Đang tải đơn hàng" className="h-32 animate-pulse rounded-card bg-surface-alt" />;
   if (orders.state === 'signedOut') return null;
   if (orders.state === 'error') return <EmptyState tone="error" message="Chưa tải được đơn hàng." />;
@@ -51,6 +48,10 @@ function OrderList() {
 
 export function AccountView() {
   const me = useBffResource<Customer>('/api/auth/me');
+  // Asked here, next to the customer, and not inside OrderList: the list is only mounted once the
+  // customer is known, so its request used to start after that answer.
+  const [page, setPage] = useState(1);
+  const orders = useBffResource<Order[]>(`/api/orders?page=${page}`);
   const { logout } = useCart();
   const router = useRouter();
 
@@ -79,7 +80,7 @@ export function AccountView() {
       </section>
       <section aria-labelledby="orders-title">
         <h2 id="orders-title" className="mb-4 text-lg font-extrabold">Đơn hàng của tôi</h2>
-        <OrderList />
+        <OrderList orders={orders} page={page} setPage={setPage} />
       </section>
     </div>
   );
