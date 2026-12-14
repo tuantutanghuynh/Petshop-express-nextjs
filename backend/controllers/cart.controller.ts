@@ -6,6 +6,7 @@ import ApiError from '../utils/ApiError';
 import asyncHandler from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/ApiResponse';
 import { PRODUCT_STATUS } from '../constants/product';
+import { hasProduct } from '../utils/orderItems';
 
 // Upper bound for one cart line, matching the `max: 99` rule in routes/cart.route.ts.
 const MAX_LINE_QUANTITY = 99;
@@ -46,7 +47,7 @@ export const getCart = asyncHandler(async (req: Request, res: Response) => {
     return sendSuccess(res, { id: null, brandSlug: req.brand.slug, items: [], subtotal: 0, hasIssues: false });
   }
 
-  const items = cart.items.map((item) => {
+  const items = cart.items.filter(hasProduct).map((item) => {
     const { variant } = item;
     const available = variant.stockQuantity - variant.reservedQuantity;
     const warnings: string[] = [];
@@ -102,7 +103,7 @@ export const addItem = asyncHandler(async (req: Request, res: Response) => {
     where: { id: variantId },
     include: { product: true },
   });
-  if (!variant) throw new ApiError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy biến thể sản phẩm');
+  if (!variant || !hasProduct({ variant })) throw new ApiError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy biến thể sản phẩm');
 
   if (variant.product.status !== PRODUCT_STATUS.ACTIVE) {
     throw new ApiError(409, 'PRODUCT_UNAVAILABLE', 'Sản phẩm hiện không bán');

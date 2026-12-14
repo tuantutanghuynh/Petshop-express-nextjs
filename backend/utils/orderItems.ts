@@ -5,3 +5,10 @@
 export function inLockOrder<T extends { variantId: string | null }>(items: readonly T[]): T[] {
   return [...items].sort((a, b) => ((a.variantId ?? '') < (b.variantId ?? '') ? -1 : 1));
 }
+
+// False for a line whose variant or product was deleted while it was being read. Prisma loads a line,
+// its variant and its product with separate statements, so one deleted in between comes back as null
+// although the types say it cannot.
+export function hasProduct(line: { variant: { product: unknown } | null }): boolean {
+  return Boolean(line.variant?.product);
+}

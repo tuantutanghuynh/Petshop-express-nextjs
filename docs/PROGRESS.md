@@ -1,5 +1,10 @@
 # Progress Log
 
+## 2026-12-14 — Sửa lỗi 500 khi sản phẩm bị xoá đúng lúc khách đặt hàng
+**Đã làm:** CI của đợt 6 fail ở test đua giữa đặt hàng và xoá sản phẩm (lỗi có từ trước, hiếm gặp). Nguyên nhân: Prisma đọc dòng giỏ hàng, biến thể và sản phẩm bằng các câu lệnh riêng; sản phẩm bị xoá giữa chừng thì biến thể là `null`. Đặt hàng giờ trả 409 `PRODUCT_UNAVAILABLE`, trang giỏ hàng và form báo giá bỏ qua dòng đó.
+**File thay đổi:** backend `controllers/{order,cart,quoteRequest}`, `utils/orderItems`, test `deleted.midread` (mới, ép đúng thứ tự nên fail 100% trước khi sửa).
+**Kiểm chứng:** backend DB-free 436/436, DB 627/627; 2 file race test lặp 6 vòng không lỗi.
+
 ## 2026-12-13 — Audit đợt 6: các mục còn sót (ADR-034)
 **Đã làm:** F-4.3 (giỏ hàng và bộ lọc đánh giá bỏ qua kết quả về muộn), F-4.4 (làm mới trang sau khi lưu tự thử lại khi phiên hết hạn), S-15 (link ảnh chỉ nhận https hoặc `/uploads/`; ảnh đánh giá đúng thư mục, không có biến đổi), S-16 (giới hạn theo email: 50 lần đăng nhập sai / 15 phút, 5 email đặt lại mật khẩu / giờ), S-18, S-19, T-9.2 (đăng ký trong một transaction), T-9.5 (chiều nhập / xuất kho khớp lý do; ảnh cũ chỉ bị xoá sau khi lưu xong).
 **File thay đổi:** backend `app`, `routes/{auth,blog,gallery,product,quoteRequest,review}`, `controllers/{auth,gallery}`, `utils/{csv,imageUrl}`, `docker-compose.yml`; frontend `CartProvider`, `ReviewList`, `lib/adminRevalidate`, `next.config.ts`, 3 component admin (`rel`).

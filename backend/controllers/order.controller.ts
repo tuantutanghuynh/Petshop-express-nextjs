@@ -8,7 +8,7 @@ import { claimForSale, recordSale, restockCancelled, sellReserved } from '../ser
 import { parsePagination } from '../utils/pagination';
 import { escapeLike } from '../utils/searchText';
 import { generateOrderCode, withFreshCode } from '../utils/orderCode';
-import { inLockOrder } from '../utils/orderItems';
+import { hasProduct, inLockOrder } from '../utils/orderItems';
 import { PRODUCT_STATUS, MAX_DB_INT } from '../constants/product';
 import {
   ORDER_STATUS,
@@ -98,6 +98,9 @@ export const createOrder = asyncHandler(async (req: Request, res: Response) => {
         throw new ApiError(422, 'CART_EMPTY', 'Giỏ hàng đang trống');
       }
 
+      if (!cartItems.every(hasProduct)) {
+        throw new ApiError(409, 'PRODUCT_UNAVAILABLE', 'Một sản phẩm trong giỏ vừa ngừng bán. Vui lòng xem lại giỏ hàng.');
+      }
       const unavailable = cartItems.find((i) => i.variant.product.status !== PRODUCT_STATUS.ACTIVE);
       if (unavailable) {
         throw new ApiError(409, 'PRODUCT_UNAVAILABLE', `Sản phẩm "${unavailable.variant.product.name}" hiện không bán`);

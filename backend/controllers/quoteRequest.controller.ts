@@ -4,6 +4,7 @@ import prisma from '../services/prisma';
 import ApiError from '../utils/ApiError';
 import asyncHandler from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/ApiResponse';
+import { hasProduct } from '../utils/orderItems';
 import { parsePagination } from '../utils/pagination';
 import { MAX_DB_INT, PRODUCT_STATUS } from '../constants/product';
 
@@ -83,7 +84,7 @@ export const submit = asyncHandler(async (req: Request, res: Response) => {
     include: { product: { include: { images: { orderBy: { position: 'asc' }, take: 1 } } } },
   });
 
-  const byId = new Map(variants.map((v) => [v.id, v]));
+  const byId = new Map(variants.filter((variant) => hasProduct({ variant })).map((v) => [v.id, v]));
 
   const snapshot = requested
     .map(({ variantId, quantity }) => {
