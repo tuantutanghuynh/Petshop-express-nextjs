@@ -56,6 +56,13 @@ describe('authentication (401)', () => {
     expect(res.body).toMatchObject({ data: null, error: { code: 'UNAUTHENTICATED' } });
   });
 
+  // These tests have no database: a brand lookup before the token check would answer 500 here.
+  it('asks for a sign-in before looking up the shop on "my quotes"', async () => {
+    const res = await send('get', '/api/v1/quote-requests/mine').set('X-Brand-Slug', 'petshop');
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHENTICATED');
+  });
+
   it.each([
     ['wrong scheme', 'Basic dXNlcjpwYXNz'],
     ['scheme without token', 'Bearer'],

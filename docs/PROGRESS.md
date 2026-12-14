@@ -1,5 +1,11 @@
 # Progress Log
 
+## 2026-12-14 — Bốn điểm nhỏ từ lần rà ngoài
+**Đã làm:** chiến dịch bản tin đã huỷ giữ nguyên số người nhận khi có người huỷ nhận tin sau đó; link ảnh biến thể lúc tạo sản phẩm theo cùng luật với ảnh sản phẩm; `GET /quote-requests/mine` kiểm tra đăng nhập trước khi đọc database; CSP (vẫn Report-Only) thêm `frame-ancestors 'none'`.
+**Không làm, có chủ đích:** thoát sớm trong `patchVariant()` khi không có gì đổi. `ProductVariant` không có `updatedAt` nên chưa có vấn đề, và API sửa biến thể cần kết quả trả về của hàm này.
+**File thay đổi:** backend `services/newsletterSend`, `routes/{product,quoteRequest}`; frontend `lib/securityHeaders`; test `authz`, `newsletter.campaign.send`, `review.leftovers`, `hardening`.
+**Kiểm chứng:** backend DB-free 437/437, DB 628/628; frontend 494/494; typecheck sạch, lint 0 lỗi.
+
 ## 2026-12-14 — Dọn file thừa (F-6.4)
 **Đã làm:** xoá `GEMINI (2).md`, log Vercel cũ, các bản `.md` / PDF / logo rời đã có trong thư mục con của `docs/`, và các thư mục rỗng của frontend. Không đổi code.
 **Giữ lại, chưa đưa lên git:** `MOBILE_FLUTTER_GUIDE.md`, `FULL_PROJECT_AUDIT_REPORT.md` (bản duy nhất).

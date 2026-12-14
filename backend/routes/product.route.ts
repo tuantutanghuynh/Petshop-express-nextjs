@@ -106,6 +106,7 @@ router.post(
     body('variants.*.price').isInt({ min: 0, max: MAX_DB_INT }),
     body('variants.*.compareAtPrice').optional({ nullable: true }).isInt({ min: 0, max: MAX_DB_INT }),
     body('variants.*.stockQuantity').optional().isInt({ min: 0, max: MAX_DB_INT }),
+    body('variants.*.imageUrl').optional({ values: 'null' }).custom(isImageUrl).withMessage('Link ảnh phải bắt đầu bằng https://'),
     body('images').optional().isArray(),
     body('images.*.url').custom(isImageUrl).withMessage('Link ảnh phải bắt đầu bằng https://'),
     validate,

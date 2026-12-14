@@ -117,6 +117,7 @@ describe('security headers', () => {
     expect(value(false, 'Content-Security-Policy')).toBe('');
     const csp = value(false, 'Content-Security-Policy-Report-Only');
     expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'"); // the same rule as X-Frame-Options
     expect(csp).toMatch(/img-src [^;]*https:\/\/res\.cloudinary\.com/);
     expect(csp).toContain("connect-src 'self' http://api.test;"); // some admin screens read the API directly
     expect(csp).not.toContain('unsafe-eval');

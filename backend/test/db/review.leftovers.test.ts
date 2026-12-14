@@ -19,11 +19,13 @@ describe('image addresses', () => {
     const cover = (coverImageUrl: unknown) => call('post', '/api/v1/blog', { token }).send({ title: 'A', slug: `a-${Math.random().toString(36).slice(2)}`, content: 'x', coverImageUrl });
     const photo = (url: unknown) => call('post', `/api/v1/products/${product.id}/images`, { token }).send({ url });
     const create = (url: unknown) => call('post', '/api/v1/products', { token }).send({ categoryId: child.id, name: 'P', slug: `p-${Math.random().toString(36).slice(2)}`, variants: [{ sku: Math.random().toString(36), price: 1 }], images: [{ url }] });
-    for (const send of [gallery, cover, photo, create]) {
+    const variantPhoto = (imageUrl: unknown) => call('post', '/api/v1/products', { token }).send({ categoryId: child.id, name: 'P', slug: `p-${Math.random().toString(36).slice(2)}`, variants: [{ sku: Math.random().toString(36), price: 1, imageUrl }] });
+    for (const send of [gallery, cover, photo, create, variantPhoto]) {
       for (const url of BAD_URLS) expect((await send(url)).status, JSON.stringify(url)).toBe(422);
       for (const url of ['https://res.cloudinary.com/demo/meo.jpg', '/uploads/meo.jpg']) expect((await send(url)).status, url).toBe(201);
     }
     expect((await cover(null)).status).toBe(201);
+    expect((await variantPhoto(null)).status).toBe(201);
   });
 });
 

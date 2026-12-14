@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { siteUrl } from '../../config/env';
 import { NEWSLETTER_CONSENT_TEXT } from '../../constants/newsletter';
 import { setMailTransportForTests, type MailMessage } from '../../services/email.service';
+import { cancelCampaign } from '../../services/newsletterCampaign.service';
 import { runNewsletterTick } from '../../services/newsletterSend.service';
 import prisma from '../../services/prisma';
 import { createAdmin, createBrand, createProduct } from './helpers/factories';
@@ -239,6 +240,18 @@ describe('someone who leaves while the campaign is still going out', () => {
     await runNewsletterTick(minutes(10), LIMITS);
     expect(sent.map((m) => m.to)).not.toContain(leaver.email);
     expect(await reload(c.id)).toMatchObject({ status: 'SENT', recipientCount: 2, sentCount: 2 });
+  });
+
+  it('does not change the totals of a campaign already cancelled', async () => {
+    await subscribers(3);
+    const sent = captureMail();
+    const c = await campaign();
+    await runNewsletterTick(NOW, { dailyLimit: 300, batchSize: 1 });
+    await cancelCampaign(c.id, minutes(1));
+    await prisma.newsletterSubscriber.updateMany({ where: { email: { not: sent[0].to } }, data: { status: 'UNSUBSCRIBED', unsubscribedAt: minutes(5) } });
+    await runNewsletterTick(minutes(10), LIMITS);
+    expect(await reload(c.id)).toMatchObject({ status: 'CANCELLED', recipientCount: 3, sentCount: 1 });
+    expect(await deliveries(c.id)).toHaveLength(3);
   });
 
   it('is skipped even when leaving in the middle of a batch', async () => {

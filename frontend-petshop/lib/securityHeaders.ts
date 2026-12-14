@@ -18,6 +18,7 @@ function contentPolicy(dev: boolean): string {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
+    "frame-ancestors 'none'", // what X-Frame-Options says below, for browsers that read only this
   ].join('; ');
 }
 

@@ -140,14 +140,16 @@ async function claimDueCampaigns(now: Date): Promise<number> {
 }
 
 // Emails still waiting for someone who has unsubscribed since the campaign started are dropped, and
-// leave its total: otherwise the campaign would never finish. In one statement, so the total cannot
-// drift from the rows.
+// leave its total: otherwise the campaign would never finish. Only while it is SENDING: a cancelled
+// campaign keeps its waiting rows and the total it had. In one statement, so the total cannot drift
+// from the rows.
 async function dropUnsubscribed(): Promise<void> {
   await prisma.$executeRaw`
     WITH dropped AS (
       DELETE FROM "NewsletterDelivery" AS d
-      USING "NewsletterSubscriber" AS s
+      USING "NewsletterSubscriber" AS s, "NewsletterCampaign" AS c
       WHERE s."id" = d."subscriberId" AND d."status" = 'PENDING' AND s."status" <> 'CONFIRMED'
+        AND c."id" = d."campaignId" AND c."status" = 'SENDING'
       RETURNING d."campaignId"
     ), counted AS (SELECT "campaignId", count(*)::int AS n FROM dropped GROUP BY 1)
     UPDATE "NewsletterCampaign" AS c SET "recipientCount" = c."recipientCount" - counted.n

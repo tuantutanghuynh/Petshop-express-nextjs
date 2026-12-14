@@ -12,10 +12,11 @@ import * as ctrl from '../controllers/quoteRequest.controller';
 
 const router = Router();
 
-// The admin gate runs BEFORE resolveBrand: checking a token costs no database round-trip, while
+// The sign-in checks run BEFORE resolveBrand: checking a token costs no database round-trip, while
 // resolveBrand queries Category. In the reverse order every anonymous probe of /admin/* hit the
 // database first (and answered 500 instead of 401 whenever the database was unavailable).
 router.use('/admin', authenticate, requireRole('admin'));
+router.use('/mine', authenticate);
 
 // Rộng tay hơn form liên hệ (5 lượt) vì khách hỏi giá nhiều món trong một buổi là bình thường,
 // nhưng vẫn đủ chặt để một con bot không đổ rác vào danh sách nhân viên phải gọi.
@@ -50,8 +51,8 @@ router.post(
   ctrl.submit,
 );
 
-// Đơn của chính mình — bắt buộc đăng nhập, khác đường gửi ở trên.
-router.get('/mine', authenticate, ctrl.listMine);
+// Đơn của chính mình — bắt buộc đăng nhập (kiểm tra ở đầu file), khác đường gửi ở trên.
+router.get('/mine', ctrl.listMine);
 
 router.get('/admin/list', ctrl.adminList);
 router.get('/admin/stats', ctrl.stats);
