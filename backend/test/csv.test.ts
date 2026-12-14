@@ -9,7 +9,7 @@ describe('csvCell', () => {
     expect(csvCell('a"b')).toBe('"a""b"');
   });
 
-  it.each(['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx'])('neutralises %j', (value) => {
+  it.each(['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx', ' =1+1', '\n=1+1', '  @SUM(A1)'])('neutralises %j', (value) => {
     expect(csvCell(value)).toBe(`"'${value}"`);
   });
 });

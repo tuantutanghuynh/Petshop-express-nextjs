@@ -21,11 +21,13 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) throw new ApiError(409, 'EMAIL_TAKEN', 'Email này đã được đăng ký');
   const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
-  const user = await prisma.user.create({
-    data: { email, passwordHash, fullName, role: 'customer' },
+  // Account and session together: an account left behind by a failed sign-up would answer "email
+  // already registered" when the visitor tries again.
+  const { user, refreshToken } = await prisma.$transaction(async (tx) => {
+    const created = await tx.user.create({ data: { email, passwordHash, fullName, role: 'customer' } });
+    return { user: created, refreshToken: await issueRefreshToken(created.id, tx) };
   });
   const accessToken = signAccessToken({ sub: user.id, role: user.role });
-  const refreshToken = await issueRefreshToken(user.id);
   sendSuccess(res, {
     user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role },
     accessToken,

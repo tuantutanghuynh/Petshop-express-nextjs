@@ -17,10 +17,6 @@ const router = Router();
 // database first (and answered 500 instead of 401 whenever the database was unavailable).
 router.use('/admin', authenticate, requireRole('admin'));
 
-// Mọi endpoint ở đây đều cần biết yêu cầu thuộc storefront nào, kể cả đường công khai — nếu
-// không thì khi storefront thứ hai chạy, hai bên sẽ đọc lẫn yêu cầu của nhau.
-router.use(resolveBrand);
-
 // Rộng tay hơn form liên hệ (5 lượt) vì khách hỏi giá nhiều món trong một buổi là bình thường,
 // nhưng vẫn đủ chặt để một con bot không đổ rác vào danh sách nhân viên phải gọi.
 // Keyed by the visitor's IP, also when the form is relayed by the Next.js BFF (X-Client-IP + secret);
@@ -33,9 +29,15 @@ const submitLimiter = rateLimit({
   handler: (_req, _res, next) => next(new ApiError(429, 'RATE_LIMIT_EXCEEDED', 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 15 phút.')),
 });
 
+// Before the brand lookup, so a flood of requests is turned away without touching the database.
+router.post('/', submitLimiter);
+
+// Mọi endpoint ở đây đều cần biết yêu cầu thuộc storefront nào, kể cả đường công khai — nếu
+// không thì khi storefront thứ hai chạy, hai bên sẽ đọc lẫn yêu cầu của nhau.
+router.use(resolveBrand);
+
 router.post(
   '/',
-  submitLimiter,
   [
     textField('customerName', 100, 'Họ tên'),
     textField('phone', 30, 'Số điện thoại'),

@@ -80,3 +80,20 @@ describe('POST /api/v1/reviews/images', () => {
     expect((await upload(customer(), JPG)).status).toBe(201); // another account is not affected
   });
 });
+
+describe('photos named in a review', () => {
+  // A wrong photo is refused by the route, before any database call.
+  const send = (image: string) => request(app).post('/api/v1/reviews').set('Authorization', `Bearer ${customer()}`)
+    .send({ productId: 'p', rating: 5, content: 'Mèo nhà mình rất thích món này', images: [image] });
+  const BASE = 'https://res.cloudinary.com/test-cloud/image/upload';
+
+  it.each([
+    ['a transformation', `${BASE}/w_9000,h_9000/v1/miniecom-petshop/reviews/a.jpg`],
+    ['another folder of the shop', `${BASE}/v1/miniecom-petshop/a.jpg`],
+    ['a path that climbs out', `${BASE}/v1/miniecom-petshop/reviews/../a.jpg`],
+  ])('refuses %s', async (_name, url) => {
+    const res = await send(url);
+    expect(res.status).toBe(422);
+    expect(res.body.error.details[0].path).toBe('images[0]');
+  });
+});

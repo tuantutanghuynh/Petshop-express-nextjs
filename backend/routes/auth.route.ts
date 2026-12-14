@@ -25,6 +25,21 @@ const authLimiter = rateLimit({
   },
 });
 
+// Second brake, per account: the one above counts an IP, and an attacker with many addresses never
+// reaches it. Runs after validation, so the key is the normalised email. The same answer for a known
+// and an unknown address. Only failed sign-ins count; the number is high enough that a stranger
+// cannot easily lock an owner out by typing wrong passwords.
+const perEmail = (limit: number, windowMs: number, skipSuccessfulRequests: boolean, message: string) => rateLimit({
+  windowMs,
+  limit,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests,
+  keyGenerator: (req) => `email:${req.body.email}`,
+  handler: (_req, _res, next) => next(new ApiError(429, 'RATE_LIMITED', message)),
+});
+const loginEmailLimiter = perEmail(50, 15 * 60 * 1000, true, 'Tài khoản này bị thử sai quá nhiều lần. Vui lòng thử lại sau 15 phút.');
+const resetEmailLimiter = perEmail(5, 60 * 60 * 1000, false, 'Bạn đã yêu cầu nhiều lần. Kiểm tra hộp thư, hoặc thử lại sau một giờ.');
 
 // express-validator applies standard validators to EACH element when the value is an array, so
 // `{ "email": ["a@b.com"] }` passed isEmail and reached Prisma as an array → 500. Rejecting arrays
@@ -62,6 +77,7 @@ router.post(
   '/login',
   authLimiter,
   [emailRule(), textRule('password'), validate],
+  loginEmailLimiter,
   ctrl.login
 );
 
@@ -82,6 +98,7 @@ router.post(
   '/request-password-reset',
   authLimiter,
   [emailRule(), validate],
+  resetEmailLimiter,
   ctrl.requestPasswordReset
 );
 

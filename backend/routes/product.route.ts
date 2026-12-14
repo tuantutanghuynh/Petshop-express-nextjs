@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { body, query, type Meta, type ValidationChain } from 'express-validator';
+import { isImageUrl } from '../utils/imageUrl';
 import { PRODUCT_SORTS, toSearchText } from '../utils/searchText';
 import validate from '../middlewares/validate';
 import authenticate from '../middlewares/authenticate';
@@ -10,7 +11,7 @@ import * as reviewCtrl from '../controllers/review.controller';
 import { REVIEW_SORTS } from '../constants/review';
 import { MAX_RELATED } from '../services/productRelated.service';
 import { PRODUCT_STATUS_VALUES, MAX_DB_INT } from '../constants/product';
-import { ADJUST_REASONS, STOCK_MOVEMENT_TYPE } from '../constants/inventory';
+import { ADJUST_REASONS, MOVEMENT_REASON, STOCK_MOVEMENT_TYPE } from '../constants/inventory';
 
 const router = Router();
 
@@ -106,7 +107,7 @@ router.post(
     body('variants.*.compareAtPrice').optional({ nullable: true }).isInt({ min: 0, max: MAX_DB_INT }),
     body('variants.*.stockQuantity').optional().isInt({ min: 0, max: MAX_DB_INT }),
     body('images').optional().isArray(),
-    body('images.*.url').optional().notEmpty(),
+    body('images.*.url').custom(isImageUrl).withMessage('Link ảnh phải bắt đầu bằng https://'),
     validate,
   ],
   resolveBrand,
@@ -188,6 +189,8 @@ router.patch(
 // Stock changes, recorded in the inventory ledger: { type: 'ADJUST', delta, reason, note? } for a
 // delivery / damage / return, or { type: 'STOCKTAKE', countedQuantity, note? } after a physical
 // count. SALE, CANCEL_RESTOCK and OPENING are written by the system only and refused here.
+const IN_REASONS: unknown[] = [MOVEMENT_REASON.PURCHASE, MOVEMENT_REASON.RETURN];
+const OUT_REASONS: unknown[] = [MOVEMENT_REASON.DAMAGED];
 const isAdjust = body('type').equals(STOCK_MOVEMENT_TYPE.ADJUST);
 const isStocktake = body('type').equals(STOCK_MOVEMENT_TYPE.STOCKTAKE);
 router.post(
@@ -199,7 +202,10 @@ router.post(
       .if(isAdjust)
       .isInt({ min: -MAX_DB_INT, max: MAX_DB_INT })
       .custom((v) => Number(v) !== 0)
-      .withMessage('Số lượng thay đổi phải là số nguyên khác 0'),
+      .withMessage('Số lượng thay đổi phải là số nguyên khác 0').bail()
+      // The reason is what the ledger is read by, so it must agree with the direction. OTHER goes both ways.
+      .custom((v, { req }) => !(OUT_REASONS.includes(req.body.reason) && Number(v) > 0) && !(IN_REASONS.includes(req.body.reason) && Number(v) < 0))
+      .withMessage('Nhập hàng và khách trả hàng là số dương, hàng hỏng là số âm'),
     body('reason').if(isAdjust).isIn(ADJUST_REASONS).withMessage('Lý do không hợp lệ'),
     body('countedQuantity').if(isStocktake).isInt({ min: 0, max: MAX_DB_INT }).withMessage('Số đếm được không hợp lệ'),
     body('note').optional({ nullable: true }).isString().isLength({ max: 500 }),
@@ -218,7 +224,7 @@ router.post(
   '/:id/images',
   ...admin,
   [
-    body('url').trim().notEmpty(),
+    body('url').custom(isImageUrl).withMessage('Link ảnh phải bắt đầu bằng https://').trim(),
     body('altText').optional({ values: 'null' }).isString().isLength({ max: 200 }).withMessage('Mô tả ảnh tối đa 200 ký tự'),
     validate,
   ],

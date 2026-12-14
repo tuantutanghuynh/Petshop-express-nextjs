@@ -148,7 +148,11 @@ app.get(
 // Serves images uploaded before the move to Cloudinary. It has to stay above `notFound`,
 // otherwise the catch-all answers first and every one of these files 404s — which is exactly
 // what happened once and made all uploaded images disappear from the site.
-app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads')));
+// Files are served as inert pictures: an SVG or HTML opened directly cannot run anything.
+app.use('/uploads', (_req: Request, res: Response, next) => {
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  next();
+}, express.static(path.join(__dirname, 'public', 'uploads'), { index: false }));
 
 // The API itself, then the two closing handlers: `notFound` turns any unmatched URL into a
 // 404 ApiError, and `errorHandler` formats every error into the standard envelope. Both must

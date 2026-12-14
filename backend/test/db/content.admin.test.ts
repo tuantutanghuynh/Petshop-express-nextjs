@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pool, countRows } from './helpers/db';
 import { call, LEAK } from './helpers/http';
 import { ITER, statusHistogram } from './helpers/concurrency';
+import prisma from '../../services/prisma';
 import { createAdmin, createBrand, createProduct, createUser, fillCart } from './helpers/factories';
 
 // =============================================================================================
@@ -411,7 +412,8 @@ describe('gallery', () => {
     const imageUrl = `/uploads/${path.relative(uploadsDir, canary)}`;
 
     const admin = await createAdmin();
-    const item = (await call('post', '/api/v1/gallery', { token: admin.token, brand: null }).send({ imageUrl, altText: 'x' })).body.data;
+    // The API refuses such an address now (utils/imageUrl.ts); a row stored before that must be safe too.
+    const item = await prisma.galleryItem.create({ data: { imageUrl, altText: 'x' } });
     await call('delete', `/api/v1/gallery/${item.id}`, { token: admin.token, brand: null });
 
     const survived = fs.existsSync(canary);

@@ -4,6 +4,7 @@ import { body, query } from 'express-validator';
 import multer, { MulterError } from 'multer';
 import { cloudinary } from '../config/env';
 import { REVIEW_IMAGE_MAX_BYTES, REVIEW_IMAGE_UPLOADS_PER_HOUR, REVIEW_LIMITS } from '../constants/review';
+import { reviewImagePrefix } from '../services/reviewImageCleanup.service';
 import * as ctrl from '../controllers/review.controller';
 import authenticate from '../middlewares/authenticate';
 import requireRole from '../middlewares/requireRole';
@@ -16,8 +17,14 @@ const router = Router();
 
 // Photos must be on this shop's Cloudinary account (what POST /reviews/images returns): an outside
 // URL could track readers or change after approval.
-const ownCloudinary = (url: unknown) =>
-  typeof url === 'string' && url.length <= 500 && !!cloudinary.cloudName && url.startsWith(`https://res.cloudinary.com/${cloudinary.cloudName}/image/upload/`) && !/\s/.test(url);
+const ownReviewPhoto = (url: unknown) => {
+  const base = `https://res.cloudinary.com/${cloudinary.cloudName}/image/upload/`;
+  if (typeof url !== 'string' || url.length > 500 || !cloudinary.cloudName || !url.startsWith(base)) return false;
+  // Exactly what the upload returned: a version, the reviews folder, a file. A transformation in
+  // between (".../upload/w_5000/v1/...") would be rendered at the shop's expense.
+  const file = /^v\d+\/(.+)$/.exec(url.slice(base.length))?.[1];
+  return !!file?.startsWith(reviewImagePrefix()) && /^[\w-]+\.(?:jpe?g|png|webp)$/i.test(file.slice(reviewImagePrefix().length));
+};
 
 // Factories, not shared chains: .optional() on a shared chain would change it for every route.
 const ratingRule = () => body('rating').custom((v) => Number.isInteger(v) && v >= 1 && v <= 5).withMessage('Chọn từ 1 đến 5 sao');
@@ -25,7 +32,7 @@ const contentRule = () => body('content').isString().withMessage('Nhập nội d
   .isLength({ min: REVIEW_LIMITS.contentMin, max: REVIEW_LIMITS.contentMax }).withMessage(`Viết từ ${REVIEW_LIMITS.contentMin} đến ${REVIEW_LIMITS.contentMax} ký tự`);
 const imageRules = () => [
   body('images').optional().isArray({ max: REVIEW_LIMITS.images }).withMessage(`Tối đa ${REVIEW_LIMITS.images} ảnh`),
-  body('images.*').custom(ownCloudinary).withMessage('Ảnh không hợp lệ, hãy tải ảnh lên lại'),
+  body('images.*').custom(ownReviewPhoto).withMessage('Ảnh không hợp lệ, hãy tải ảnh lên lại'),
 ];
 
 // Per account (the route is behind authenticate): ten photos an hour is plenty for one review.

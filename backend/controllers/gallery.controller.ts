@@ -101,11 +101,6 @@ export const update = asyncHandler(async (req: Request, res: Response) => {
   const existing = await prisma.galleryItem.findUnique({ where: { id } });
   if (!existing) throw new ApiError(404, 'GALLERY_ITEM_NOT_FOUND', 'Không tìm thấy ảnh');
 
-  // Nêu đổi ảnh, xoá ảnh cũ
-  if (imageUrl && existing.imageUrl !== imageUrl) {
-    await deleteLocalUpload(existing.imageUrl);
-  }
-
   const updated = await prisma.galleryItem.update({
     where: { id },
     data: {
@@ -116,6 +111,8 @@ export const update = asyncHandler(async (req: Request, res: Response) => {
       position: position !== undefined ? position : existing.position
     },
   });
+  // Only once the new address is stored: a failed save must leave the item with the photo it had.
+  if (updated.imageUrl !== existing.imageUrl) await deleteLocalUpload(existing.imageUrl);
   sendSuccess(res, updated);
 });
 

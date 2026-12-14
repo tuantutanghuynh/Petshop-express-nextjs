@@ -3,6 +3,7 @@ import { body } from 'express-validator';
 import validate from '../middlewares/validate';
 import authenticate from '../middlewares/authenticate';
 import requireRole from '../middlewares/requireRole';
+import { isImageUrl } from '../utils/imageUrl';
 import * as ctrl from '../controllers/blog.controller';
 
 const router = Router();
@@ -27,7 +28,7 @@ const lengthRules = () => [
   optionalText('excerpt', 500, 'Tóm tắt'),
   optionalText('seoTitle', 70, 'SEO title'),
   optionalText('seoDescription', 160, 'SEO description'),
-  optionalText('coverImageUrl', 500, 'Link ảnh bìa'),
+  optionalText('coverImageUrl', 500, 'Link ảnh bìa').bail().custom((v) => v === '' || isImageUrl(v)).withMessage('Link ảnh bìa phải bắt đầu bằng https://'),
   body('categoryId').optional({ values: 'null' }).isString(),
 ];
 const titleRule = () => body('title').trim().notEmpty().withMessage('Nhập tiêu đề').isLength({ max: 200 }).withMessage('Tiêu đề tối đa 200 ký tự');
