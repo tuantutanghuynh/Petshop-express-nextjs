@@ -339,3 +339,12 @@ Rollback: mỗi file migration có khối ROLLBACK ở đầu file.
 - Giữ refresh token thêm 30 ngày sau khi hết hạn: token đã dùng mà xuất hiện lại là dấu hiệu bị đánh cắp.
 **Phương án đã loại:** Index một phần cho đơn quá hạn: đã đo với 20.000 đơn, index `(brandSlug, orderStatus)` đang đủ dùng. Khoá toàn cục để hạn mức ngày đúng tuyệt đối khi nhiều worker chạy cùng lúc: hiện chỉ có 1 instance.
 **Hệ quả:** Code chạy được cả trước và sau migration nên thứ tự deploy không quan trọng. Database live còn dùng chung với web gốm sứ, ràng buộc áp dụng cho cả hai.
+
+## ADR-034: Giới hạn theo email và nguồn link ảnh — 2026-12-13
+**Bối cảnh:** Audit S-15, S-16. Giới hạn đăng nhập chỉ theo IP nên không chặn được việc dò một tài khoản từ nhiều IP. Link ảnh trong admin nhận mọi chuỗi.
+**Quyết định:**
+- Mỗi email: 50 lần đăng nhập sai trong 15 phút (đăng nhập đúng không tính), 5 lần xin link đặt lại mật khẩu trong một giờ. Trả lời giống nhau cho email có và không có tài khoản.
+- Link ảnh: `https://` hoặc file cũ `/uploads/...`. Ảnh đánh giá phải đúng dạng mà API tải ảnh trả về.
+- Giữ nút "Mở lại" báo giá đã chốt: đây là tính năng có cảnh báo trước khi xoá số tiền, không phải lỗi như báo cáo nêu.
+**Phương án đã loại:** Ngưỡng đăng nhập thấp (5–10 lần): người lạ có thể cố tình gõ sai để khoá chủ tài khoản. Giới hạn riêng cho `/auth/refresh`: giới hạn chung 100 lần / 15 phút đã áp dụng.
+**Hệ quả:** Bộ đếm nằm trong RAM, mất khi khởi động lại và không dùng chung nếu chạy nhiều server.

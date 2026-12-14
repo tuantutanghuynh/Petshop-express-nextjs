@@ -105,6 +105,9 @@ Rollback: mỗi migration có khối ROLLBACK; chỉ thêm index / ràng buộc,
 4. **F-6**: tắt server chờ worker; GitHub Actions chạy typecheck, lint, test; test luồng đăng nhập → giỏ → đặt hàng.
 5. **F-5**: phân trang đơn hàng theo tổng số; ẩn menu admin tới khi xác thực xong.
 
+### Đợt 6 — Các mục bị sót khi lập kế hoạch — đã sửa 2026-12-13
+S-15, S-16 (theo email), S-18, S-19, F-4.3, F-4.4, T-9.2 (đăng ký), T-9.5 (chiều nhập / xuất, ảnh thư viện). Chưa làm: tối ưu F-5, dọn file thừa (F-6.4).
+
 ### Chưa nên làm
 - Phân quyền admin theo brand (S-1) và Idempotency-Key theo brand (T-7): làm khi có cửa hàng thứ hai.
 - Redis cho rate limit: làm khi chạy từ 2 instance.
