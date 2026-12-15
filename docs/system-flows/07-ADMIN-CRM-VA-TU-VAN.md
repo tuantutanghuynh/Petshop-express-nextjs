@@ -6,12 +6,13 @@
 > **Thành phần phụ trách chính:**  
 > - `backend/controllers/quoteRequest.controller.ts`  
 > - `backend/controllers/contact.controller.ts`  
-> - `backend/services/reviewModeration.service.ts`
+> - `backend/services/reviewModeration.service.ts`  
+> - Giao diện: `/admin/bao-gia`, `/admin/lien-he`, `/admin/danh-gia` — trình duyệt gọi `/api/admin/<path>` (route BFF `frontend-petshop/app/api/admin/[...path]/route.ts`), Next.js chuyển tiếp tới Express `/api/v1/<path>` với access token lấy từ cookie httpOnly (ADR-029); backend vẫn kiểm tra `requireRole('admin')` ở từng route.
 
 ---
 
 ## 📑 MỤC LỤC TẬP 07
-1. [Flow 33: Xử lý & Chốt đơn yêu cầu báo giá (Telesale Workflow & Doanh thu thực tế finalAmount)](#flow-33-xử-lý--chốt-đơn-yêu-cầu-báo-giá)
+1. [Flow 33: Xử lý & Chốt đơn yêu cầu báo giá (Telesale Workflow & Doanh thu thực tế finalAmount)](#flow-33-xử-lý--chốt-đơn-yêu-cầu-báo-giá-telesale-workflow)
 2. [Flow 34: Quản trị tin nhắn liên hệ (Hộp thư Inbox & Đánh dấu đã đọc)](#flow-34-quản-trị-tin-nhắn-liên-hệ)
 3. [Flow 35: Kiểm duyệt & Phản hồi đánh giá sản phẩm (Duyệt/Ẩn bài, Tự động tính sao & Admin Reply)](#flow-35-kiểm-duyệt--phản-hồi-đánh-giá-sản-phẩm)
 
@@ -28,8 +29,9 @@ Nhân viên Telesale mở màn hình `/admin/bao-gia`:
 4. Khách đồng ý mua nhưng xin miễn phí vận chuyển 50.000đ và giảm thêm 100.000đ:
    - Tổng giá niêm yết: 5.000.000 VNĐ.
    - **Số tiền thỏa thuận thực tế (`finalAmount`):** 4.850.000 VNĐ.
-5. Nhân viên ghi chú và bấm **"Chốt đơn thành công"** (`status = CLOSED`, `closedAt = now()`).
-6. Hệ thống thống kê ngay: *"Hôm nay telesale đã chốt được 1 đơn với doanh thu thực tế 4.850.000đ"*.
+5. Nhân viên nhập số tiền và bấm **"Chốt đơn thành công"** (`status = CLOSED`, `finalAmount`, `closedAt = now()`). Trường `note` là ghi chú của **khách** lúc gửi form, API cập nhật trạng thái không sửa nó (ghi chú nội bộ của nhân viên **(chưa làm)**).
+6. Có thể "Mở lại" một báo giá đã chốt (đưa về `NEW` / `CONTACTED`): khi đó `finalAmount` và `closedAt` bị xóa về `null` — giao diện cảnh báo trước (ADR-034).
+7. Hệ thống thống kê ngay (`GET /api/v1/quote-requests/admin/stats?from=&to=`): *"Hôm nay telesale đã chốt được 1 đơn với doanh thu thực tế 4.850.000đ"*.
 
 ### 2. Sơ đồ xử lý (Sequence Diagram)
 
@@ -40,56 +42,59 @@ sequenceDiagram
     participant BE as QuoteRequest Controller
     participant DB as PostgreSQL
 
-    Staff->>BE: GET /api/v1/quote-requests?status=NEW
+    Staff->>BE: GET /api/v1/quote-requests/admin/list?status=NEW
     BE->>DB: Lấy danh sách yêu cầu mới nhất
     DB-->>BE: Mảng các Lead cần gọi
     BE-->>Staff: Hiển thị danh sách kèm số điện thoại & các món khách hỏi
 
-    Staff->>BE: PATCH /api/v1/quote-requests/{id} { status: 'CONTACTED' }
-    BE->>DB: UPDATE QuoteRequest SET status = 'CONTACTED'
+    Staff->>BE: PATCH /api/v1/quote-requests/admin/{id}/status { status: 'CONTACTED' }
+    BE->>DB: UPDATE QuoteRequest SET status = 'CONTACTED', finalAmount = NULL, closedAt = NULL<br/>WHERE id = ... AND brandSlug = ...
     
     Note over Staff: Nhân viên gọi điện tư vấn & thỏa thuận giá với khách
 
-    Staff->>BE: PATCH /api/v1/quote-requests/{id} { status: 'CLOSED', finalAmount: 4850000, note: 'Khách đồng ý giảm 150k ship' }
-    BE->>DB: UPDATE QuoteRequest SET status = 'CLOSED', finalAmount = 4850000, note = ..., closedAt = NOW()
-    DB-->>BE: Cập nhật thành công
-    BE-->>Staff: HTTP 200 OK ("Đã chốt đơn thành công!")
+    Staff->>BE: PATCH /api/v1/quote-requests/admin/{id}/status { status: 'CLOSED', finalAmount: 4850000 }
+    BE->>DB: UPDATE QuoteRequest SET status = 'CLOSED', finalAmount = 4850000, closedAt = NOW()<br/>WHERE id = ... AND brandSlug = ...
+    DB-->>BE: Cập nhật thành công (count = 1)
+    BE-->>Staff: HTTP 200 OK { id, status, finalAmount, closedAt }
 ```
 
 ### 3. Mã giả (Pseudocode)
 
 ```typescript
-FUNCTION updateQuoteRequestStatus(id, input):
-    newStatus = input.status // "NEW", "CONTACTED", "CLOSED"
+FUNCTION updateStatus(brand, id, input):
+    newStatus = input.status // "NEW", "CONTACTED", "CLOSED" (QUOTE_STATUS)
     finalAmount = input.finalAmount // Số tiền chốt thực tế
-    internalNote = input.note
 
-    currentQuote = Database.QuoteRequest.findUniqueOrThrow(id)
-
-    updateData = {
-        status: newStatus,
-        updatedAt: NOW()
-    }
-
-    IF internalNote IS NOT NULL:
-        updateData.note = internalNote
+    IF newStatus NOT IN QUOTE_STATUS_VALUES:
+        THROW ApiError(400, "INVALID_STATUS", "Trạng thái không hợp lệ.")
     END IF
+
+    updateData = { status: newStatus }
 
     // Khi chốt thành công đơn hàng
     IF newStatus == "CLOSED":
-        IF finalAmount IS NULL OR finalAmount < 0:
-            THROW ApiError(400, "INVALID_AMOUNT", "Vui lòng nhập số tiền chốt thực tế hợp lệ")
+        // Phải là số nguyên thật (không nhận null / "" vì Number(null) = 0)
+        IF NOT isInteger(finalAmount) OR finalAmount < 0 OR finalAmount > MAX_DB_INT:
+            THROW ApiError(400, "INVALID_AMOUNT", "Vui lòng nhập số tiền đã chốt.")
         END IF
         updateData.finalAmount = finalAmount
         updateData.closedAt = NOW()
+    ELSE:
+        // Mở lại báo giá: bỏ số tiền và thời điểm chốt cũ
+        updateData.finalAmount = NULL
+        updateData.closedAt = NULL
     END IF
 
-    updated = Database.QuoteRequest.update({
-        where: { id: id },
+    // Giới hạn theo storefront (X-Brand-Slug): báo giá của shop khác coi như không tồn tại
+    result = Database.QuoteRequest.updateMany({
+        where: { id: id, brandSlug: brand.slug },
         data: updateData
     })
+    IF result.count == 0:
+        THROW ApiError(404, "QUOTE_NOT_FOUND", "Không tìm thấy yêu cầu.")
+    END IF
 
-    RETURN ApiResponse.success(updated)
+    RETURN ApiResponse.success({ id, ...updateData })
 END FUNCTION
 ```
 
@@ -100,29 +105,27 @@ END FUNCTION
 ### 1. Bối cảnh đời thực: Hộp thư chăm sóc khách hàng
 Khách hàng gửi thư hỏi về chính sách giao hàng hỏa tốc trong 2 giờ hoặc đề xuất hợp tác làm nhà phân phối hạt.
 Quản trị viên vào `/admin/lien-he`:
-- Xem toàn bộ danh sách thư gửi đến, thư mới chưa đọc sẽ được in đậm (`isRead = false`).
-- Bấm vào xem chi tiết nội dung thư.
-- Hệ thống tự động đánh dấu `isRead = true` (làm mờ thư để biết đã xử lý).
-- Nếu phát hiện tin nhắn quảng cáo rác lọt qua được bẫy Bot $\rightarrow$ Admin bấm nút Xóa vĩnh viễn.
+- Xem danh sách thư theo 3 tab: **Chưa đọc** (mặc định, `isRead = false`, kèm số lượng), **Đã đọc**, **Tất cả** — `GET /api/v1/contact/admin/list?isRead=&page=&pageSize=20`.
+- Trả lời khách bằng ứng dụng mail của chủ shop (link `mailto:`); website không tự gửi email.
+- Bấm nút **"Đánh dấu đã đọc"** $\rightarrow$ `PATCH /api/v1/contact/admin/{id}/read` đặt `isRead = true` (không tự đánh dấu khi mở thư).
+- Nếu phát hiện tin nhắn quảng cáo rác lọt qua được bẫy Bot $\rightarrow$ Admin bấm nút Xóa vĩnh viễn (`DELETE /api/v1/contact/admin/{id}`, có hộp xác nhận, không hoàn tác).
 
 ### 2. Mã giả (Pseudocode)
 
 ```typescript
-FUNCTION markContactMessageAsRead(messageId):
+FUNCTION markAsRead(messageId):
     message = Database.ContactMessage.findUnique({ where: { id: messageId } })
     IF message IS NULL:
-        THROW ApiError(404, "NOT_FOUND", "Không tìm thấy tin nhắn liên hệ")
+        THROW ApiError(404, "MESSAGE_NOT_FOUND", "Không tìm thấy tin nhắn")
     END IF
 
-    // Đánh dấu đã đọc (chỉ chuyển từ false -> true một chiều)
-    IF NOT message.isRead:
-        Database.ContactMessage.update({
-            where: { id: messageId },
-            data: { isRead: true }
-        })
-    END IF
+    // Đánh dấu đã đọc (chỉ chuyển false -> true một chiều)
+    updated = Database.ContactMessage.update({
+        where: { id: messageId },
+        data: { isRead: true }
+    })
 
-    RETURN ApiResponse.success({ message: "Đã đánh dấu đã đọc" })
+    RETURN ApiResponse.success(updated)
 END FUNCTION
 ```
 
@@ -148,6 +151,8 @@ Thay vì mỗi lần khách vào web, Database phải chạy lệnh `SELECT AVG(
 | **Ẩn bài vi phạm (`hideReview`)** | Từ `APPROVED` $\rightarrow$ `HIDDEN` | `reviewCount -= 1`<br/>`ratingSum -= rating` (Trừ điểm sao ra) |
 | **Ẩn bài chưa duyệt (`hideReview`)** | Từ `PENDING` $\rightarrow$ `HIDDEN` | Không thay đổi gì (vì trước đó chưa cộng sao). |
 
+Trạng thái nguồn không hợp lệ (ví dụ duyệt một bài đã `APPROVED`) cũng trả `409 REVIEW_CHANGED`. Màn hình `/admin/danh-gia` liệt kê bài cũ nhất trước (`GET /api/v1/reviews/admin?status=&rating=`), menu admin hiện số bài chờ duyệt (`GET /api/v1/reviews/admin/pending-count`); sau mỗi thao tác admin gọi `revalidateStorefront(['reviews', 'products'])`.
+
 ### 2. Kỹ thuật chống xung đột đồng thời (Optimistic Locking)
 Nếu 2 quản trị viên cùng mở màn hình duyệt bài:
 - Admin A bấm Duyệt (cộng sao).
@@ -156,14 +161,15 @@ Hàm `move()` sử dụng câu lệnh UPDATE có điều kiện:
 ```sql
 UPDATE "ProductReview"
 SET "status" = 'APPROVED'
-WHERE "id" = reviewId AND "status" = currentStatus AND "rating" = currentRating;
+WHERE "id" = reviewId AND "status" = currentStatus AND "rating" = currentRating AND "updatedAt" = seenUpdatedAt;
 ```
-Nếu một người đã thao tác trước, người thứ hai sẽ nhận ngay lỗi `409 REVIEW_CHANGED: "Đánh giá vừa được xử lý bởi thao tác khác!"`. Điểm sao sản phẩm không bao giờ bị cộng/trừ sai lệch!
+`seenUpdatedAt` là `updatedAt` của bản đánh giá mà admin đang nhìn (gửi trong body `{ updatedAt }`): nếu khách vừa sửa nội dung sau khi trang tải, admin không vô tình duyệt một nội dung chưa đọc.
+Nếu một người đã thao tác trước, người thứ hai sẽ nhận ngay lỗi `409 REVIEW_CHANGED`. Điểm sao sản phẩm không bao giờ bị cộng/trừ sai lệch!
 
 ### 3. Phản hồi công khai của Quản trị viên (Admin Reply)
 Dưới một bài đánh giá 1 sao phàn nàn: *"Giao hàng chậm quá, bao hạt bị rách góc"*, Admin viết câu phản hồi:
 *"Petshop xin thành thật xin lỗi bạn. Tiệm đã gửi đổi ngay một bao hạt mới 100% kèm quà tặng tạ lỗi tới địa chỉ của bạn sáng nay rồi ạ!"*.
-Lời phản hồi này được lưu vào cột `adminReply`, đính kèm thời điểm `adminReplyAt = now()`, hiển thị trang trọng ngay dưới đánh giá ngoài web, biến một trải nghiệm không tốt thành sự hài lòng tuyệt đối!
+Lời phản hồi này được lưu vào cột `adminReply` (`PATCH /api/v1/reviews/admin/{id}/reply { reply }`), đính kèm thời điểm `adminReplyAt = now()`, hiển thị trang trọng ngay dưới đánh giá (khi bài đã duyệt) ngoài web, biến một trải nghiệm không tốt thành sự hài lòng tuyệt đối! Gửi `reply` rỗng hoặc `null` sẽ xóa phản hồi.
 
 ### 4. Sơ đồ xử lý (Sequence Diagram)
 
@@ -174,12 +180,12 @@ sequenceDiagram
     participant BE as ReviewModeration Service
     participant DB as PostgreSQL
 
-    Admin->>BE: POST /api/v1/admin/reviews/{id}/approve
-    BE->>DB: 1. Đọc status và rating hiện tại của bài viết
+    Admin->>BE: POST /api/v1/reviews/admin/{id}/approve { updatedAt }
+    BE->>DB: 1. Đọc status, rating, updatedAt hiện tại của bài viết
     DB-->>BE: status = 'PENDING', rating = 5, productId = 'p1'
     
     Note over BE: BẮT ĐẦU TRANSACTION
-    BE->>DB: 2. UPDATE ProductReview SET status = 'APPROVED', approvedAt = NOW()<br/>WHERE id = ... AND status = 'PENDING' AND rating = 5
+    BE->>DB: 2. UPDATE ProductReview SET status = 'APPROVED', approvedAt = NOW()<br/>WHERE id = ... AND status = 'PENDING' AND rating = 5 AND updatedAt = seen
     
     alt Không cập nhật được dòng nào (Bị sửa đồng thời)
         BE-->>Admin: HTTP 409 REVIEW_CHANGED ("Tải lại trang")
@@ -189,15 +195,19 @@ sequenceDiagram
     BE->>DB: UPDATE Product SET reviewCount = reviewCount + 1, ratingSum = ratingSum + 5<br/>WHERE id = 'p1'
     
     Note over BE: COMMIT TRANSACTION
-    BE-->>Admin: HTTP 200 OK ("Đã duyệt bài và cập nhật số sao sản phẩm thành công")
+    BE-->>Admin: HTTP 200 OK (bản ghi đánh giá sau khi duyệt)
 ```
 
 ### 5. Mã giả (Pseudocode)
 
 ```typescript
-FUNCTION moveReviewStatus(reviewId, targetStatus, adminUserId):
+// approveReview = move(id, ["PENDING", "HIDDEN"], "APPROVED", seen)
+// hideReview    = move(id, ["PENDING", "APPROVED"], "HIDDEN", seen)
+FUNCTION move(reviewId, allowedFrom, targetStatus, seen):
     // 1. Đọc trạng thái và số sao hiện tại
-    current = Database.ProductReview.findUniqueOrThrow(reviewId)
+    current = Database.ProductReview.findUnique(reviewId)
+    IF current IS NULL: THROW ApiError(404, "REVIEW_NOT_FOUND", "Không tìm thấy đánh giá") END IF
+    IF current.status NOT IN allowedFrom: THROW ApiError(409, "REVIEW_CHANGED", ...) END IF
 
     TRANSACTION tx:
         // 2. Cập nhật với khóa lạc quan (Optimistic check)
@@ -205,11 +215,13 @@ FUNCTION moveReviewStatus(reviewId, targetStatus, adminUserId):
             where: {
                 id: reviewId,
                 status: current.status,
-                rating: current.rating
+                rating: current.rating,
+                updatedAt: seen ?? current.updatedAt
             },
             data: {
                 status: targetStatus,
-                approvedAt: (targetStatus == "APPROVED") ? NOW() : NULL
+                // approvedAt chỉ được ghi khi duyệt; ẩn bài giữ nguyên giá trị cũ
+                ...(targetStatus == "APPROVED" ? { approvedAt: NOW() } : {})
             }
         })
 
@@ -219,9 +231,9 @@ FUNCTION moveReviewStatus(reviewId, targetStatus, adminUserId):
 
         // 3. Xác định hệ số cộng/trừ sao: +1, -1 hoặc 0
         sign = 0
-        IF targetStatus == "APPROVED" AND current.status != "APPROVED":
-            sign = 1 // Duyệt bài mới: cộng sao
-        ELSE IF targetStatus != "APPROVED" AND current.status == "APPROVED":
+        IF targetStatus == "APPROVED":
+            sign = 1 // Duyệt bài (từ PENDING / HIDDEN): cộng sao
+        ELSE IF current.status == "APPROVED":
             sign = -1 // Ẩn bài đã duyệt: trừ sao
         END IF
 
@@ -237,24 +249,25 @@ FUNCTION moveReviewStatus(reviewId, targetStatus, adminUserId):
         END IF
     COMMIT tx
 
-    RETURN ApiResponse.success({ message: "Cập nhật trạng thái đánh giá thành công" })
+    RETURN tx.ProductReview.findUniqueOrThrow(reviewId) // bản ghi mới cho màn hình admin
 END FUNCTION
 
-FUNCTION replyToCustomerReview(reviewId, replyContent):
-    cleanText = trimText(replyContent)
-    IF cleanText IS EMPTY:
-        THROW ApiError(400, "EMPTY_REPLY", "Nội dung phản hồi không được để trống")
-    END IF
+FUNCTION replyToReview(reviewId, replyContent):
+    // Route đã kiểm tra: chuỗi hoặc null, tối đa REVIEW_LIMITS.reply ký tự
+    cleanText = trimText(replyContent) OR NULL // rỗng → NULL = xóa phản hồi
 
-    updatedReview = Database.ProductReview.update({
+    result = Database.ProductReview.updateMany({
         where: { id: reviewId },
         data: {
             adminReply: cleanText,
-            adminReplyAt: NOW()
+            adminReplyAt: cleanText ? NOW() : NULL
         }
     })
+    IF result.count == 0:
+        THROW ApiError(404, "REVIEW_NOT_FOUND", "Không tìm thấy đánh giá")
+    END IF
 
-    RETURN ApiResponse.success(updatedReview)
+    RETURN ApiResponse.success(Database.ProductReview.findUniqueOrThrow(reviewId))
 END FUNCTION
 ```
 

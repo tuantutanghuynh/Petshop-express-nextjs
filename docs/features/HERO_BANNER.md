@@ -7,16 +7,16 @@
 
 ## 1. TỔNG QUAN KIẾN TRÚC HERO BANNER
 
-Hero Banner là khu vực nổi bật đầu tiên mà khách hàng nhìn thấy khi truy cập vào trang chủ ([`app/page.tsx`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/app/page.tsx)). Nó được thiết kế theo mô hình **Lai linh hoạt (Hybrid Static / Slider)**:
+Hero Banner là khu vực nổi bật đầu tiên mà khách hàng nhìn thấy khi truy cập vào trang chủ ([`app/page.tsx`](../../frontend-petshop/app/page.tsx)). Nó được thiết kế theo mô hình **Lai linh hoạt (Hybrid Static / Slider)**:
 
-- **Chế độ Static Hero ([`components/home/Hero.tsx`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/components/home/Hero.tsx)):** Kích hoạt khi hệ thống chỉ có duy nhất 1 slide. Render HTML tĩnh ngay tại server, tối ưu tốc độ tải trang cao nhất.
-- **Chế độ Hero Slider ([`components/home/HeroSlider.tsx`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/components/home/HeroSlider.tsx)):** Kích hoạt khi có từ 2 đến tối đa 6 slides (`MAX_HERO_SLIDES = 6`). Bổ sung tính năng tự động chạy (autoplay), vuốt chạm cảm ứng (swipe), điều khiển dừng/tiếp tục.
+- **Chế độ Static Hero ([`components/home/Hero.tsx`](../../frontend-petshop/components/home/Hero.tsx)):** Kích hoạt khi hệ thống chỉ có duy nhất 1 slide. Render HTML tĩnh ngay tại server, tối ưu tốc độ tải trang cao nhất.
+- **Chế độ Hero Slider ([`components/home/HeroSlider.tsx`](../../frontend-petshop/components/home/HeroSlider.tsx)):** Kích hoạt khi có từ 2 đến tối đa 6 slides (`MAX_HERO_SLIDES = 6`). Bổ sung tính năng tự động chạy (autoplay), vuốt chạm cảm ứng (swipe), điều khiển dừng/tiếp tục.
 
 ```mermaid
 graph TD
     DB[("PostgreSQL: Bảng SiteSetting<br/>key: homepage_hero_slides (JSON)")]
     Backend["Backend Express: GET /api/v1/settings"]
-    ServerComp["Next.js Server Component (app/page.tsx)<br/>parseHeroSlides(settings)"]
+    ServerComp["Next.js Server Component (app/page.tsx)<br/>getSettings() (services/content.ts, cache tag settings)<br/>parseHeroSlides(settings)"]
     Decision{"Số lượng slide<br/>hợp lệ?"}
     StaticHero["Static Hero (components/home/Hero.tsx)<br/>1 slide, thẻ &lt;h1&gt;, ưu tiên LCP cao nhất"]
     SliderHero["Hero Slider (components/home/HeroSlider.tsx)<br/>Client Component, Autoplay 6s, WAI-ARIA"]
@@ -55,25 +55,27 @@ Thay vì tạo bảng cơ sở dữ liệu cứng nhắc, Hero Banner sử dụn
 - **Các key legacy (tương thích ngược):** `homepage_hero_title`, `homepage_hero_accent`, `homepage_hero_image`... dùng làm giá trị dự phòng nếu chưa có cấu hình mới.
 
 ### 2.2. API Backend
-- **Endpoint Public:** `GET /api/v1/settings?keys=homepage_hero_slides,...` phục vụ SSR phía Next.js lấy dữ liệu.
-- **Endpoint Admin:** `PATCH /api/v1/settings` trong [`backend/controllers/setting.controller.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/setting.controller.ts) cho phép chủ shop cập nhật banner qua transaction an toàn.
+- **Endpoint Public:** `GET /api/v1/settings?keys=homepage_hero_slides,...` phục vụ SSR phía Next.js lấy dữ liệu. Trang chủ gọi qua `getSettings()` trong [`frontend-petshop/services/content.ts`](../../frontend-petshop/services/content.ts) (`apiFetch`, `next: { revalidate, tags: ['settings'] }`).
+- **Endpoint Admin:** `PATCH /api/v1/settings` (`authenticate` + `requireRole('admin')`, [`backend/routes/setting.route.ts`](../../backend/routes/setting.route.ts)) → `updateSettings` trong [`backend/controllers/setting.controller.ts`](../../backend/controllers/setting.controller.ts) upsert các key trong một `prisma.$transaction`.
+- **Đường đi từ trang admin (BFF, ADR-029):** `SettingsEditor` ([`components/admin/settings/SettingsEditor.tsx`](../../frontend-petshop/components/admin/settings/SettingsEditor.tsx)) gọi `authFetch('/settings', { method: 'PATCH' })` ([`lib/adminAuth.ts`](../../frontend-petshop/lib/adminAuth.ts)) → route handler `/api/admin/[...path]` ([`app/api/admin/[...path]/route.ts`](../../frontend-petshop/app/api/admin/%5B...path%5D/route.ts)) chuyển tiếp sang Express kèm access token lấy từ cookie httpOnly. Lưu xong, `revalidateStorefront(['settings'])` ([`lib/adminRevalidate.ts`](../../frontend-petshop/lib/adminRevalidate.ts)) xoá cache tag `settings` để trang chủ cập nhật ngay.
 
 ---
 
-## 3. TẦNG PHÂN TÍCH & LỌC DỮ LIỆU TẠI SERVER ([`lib/heroSlides.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/lib/heroSlides.ts))
+## 3. TẦNG PHÂN TÍCH & LỌC DỮ LIỆU TẠI SERVER ([`lib/heroSlides.ts`](../../frontend-petshop/lib/heroSlides.ts))
 
 Trước khi HTML được render gửi về trình duyệt, hàm `parseHeroSlides` tại máy chủ Next.js thực hiện các bước kiểm tra nghiêm ngặt:
 
 1. **Lọc trạng thái kích hoạt:** Chỉ giữ lại các slide có `enabled !== false` và có tiêu đề `title`.
 2. **Hẹn giờ hiển thị tự động (`isWithinDates`):** Kiểm tra ngày hiện tại so với `startsAt` và `endsAt`. Tính năng này giúp chủ cửa hàng lên lịch trước các banner khuyến mãi (Tết, Black Friday) mà không cần canh giờ bật/tắt thủ công.
 3. **Kiểm tra an toàn liên kết (`isSafeHref`):** Chỉ cho phép các đường link an toàn nội bộ hoặc HTTPS hợp lệ, loại trừ các chuỗi mã độc dạng `javascript:`.
-4. **Cơ chế Fallback thông minh:** Nếu database trống hoặc chuỗi JSON bị lỗi, hệ thống tự động trả về slide mặc định theo đúng bản thiết kế: *"Lựa chọn tốt nhất cho bé cưng nhà bạn"*.
+4. **Cơ chế Fallback thông minh:** Nếu chưa có key `homepage_hero_slides`, `legacyHero(settings)` dựng 1 slide từ các key legacy `homepage_hero_*` (`LEGACY_HERO_KEYS`). Nếu chuỗi JSON bị lỗi hoặc không còn slide nào hợp lệ, hệ thống trả về slide mặc định theo đúng bản thiết kế: *"Lựa chọn tốt nhất cho bé cưng nhà bạn"*.
+5. **Giới hạn độ dài & ảnh:** Mỗi trường bị cắt theo `HERO_LIMITS` (badge 40, title 80, accent 80, subtitle 240, nhãn nút 30 ký tự); ảnh chỉ nhận URL `https://`; tối đa `MAX_HERO_SLIDES` slide.
 
 ---
 
 ## 4. THIẾT KẾ GIAO DIỆN & BỐ CỤC (LAYOUT & STYLING)
 
-Được định nghĩa tại component dùng chung [`HeroSlideView`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/components/home/Hero.tsx#L12-L48). Bố cục chia thành 2 cột trên màn hình Desktop (`lg:grid-cols-2`) và xếp chồng trên Mobile:
+Được định nghĩa tại component dùng chung [`HeroSlideView`](../../frontend-petshop/components/home/Hero.tsx). Bố cục chia thành 2 cột trên màn hình Desktop (`lg:grid-cols-2`) và xếp chồng trên Mobile:
 
 ```
 +-----------------------------------------------------------------------+
@@ -105,7 +107,7 @@ Trước khi HTML được render gửi về trình duyệt, hàm `parseHeroSlid
 
 ---
 
-## 5. CƠ CHẾ SLIDER TƯƠNG TÁC THÔNG MINH ([`components/home/HeroSlider.tsx`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/components/home/HeroSlider.tsx))
+## 5. CƠ CHẾ SLIDER TƯƠNG TÁC THÔNG MINH ([`components/home/HeroSlider.tsx`](../../frontend-petshop/components/home/HeroSlider.tsx))
 
 Khi cấu hình có từ 2 slide trở lên, Hero chuyển thành Carousel tương tác với các tính năng cao cấp:
 
@@ -124,7 +126,7 @@ Khi cấu hình có từ 2 slide trở lên, Hero chuyển thành Carousel tươ
 
 ### 6.1. Tối ưu điểm số LCP (Largest Contentful Paint)
 - Ảnh của slide đầu tiên chính là phần tử LCP của trang chủ.
-- Code thiết lập `priority={true}` và `fetchPriority="high"` riêng cho ảnh slide 1, giúp trình duyệt ưu tiên tải ảnh này trước cả các tài nguyên khác.
+- Code truyền `fetchPriority="high"` cho `next/image` của slide 1 (không dùng prop `priority` cũ), giúp trình duyệt ưu tiên tải ảnh này trước cả các tài nguyên khác.
 - Các ảnh từ slide thứ 2 trở đi được đặt `loading="lazy"` để tiết kiệm băng thông.
 
 ### 6.2. Chống giật khung hình (Zero CLS - Cumulative Layout Shift)
@@ -148,10 +150,10 @@ Khi cấu hình có từ 2 slide trở lên, Hero chuyển thành Carousel tươ
 
 | File | Vai trò trong hệ thống |
 |---|---|
-| [`frontend-petshop/app/page.tsx`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/app/page.tsx) | Server Component trang chủ, nạp settings và quyết định render Hero hay HeroSlider. |
-| [`frontend-petshop/components/home/Hero.tsx`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/components/home/Hero.tsx) | Component render Static Hero và định nghĩa giao diện chuẩn `HeroSlideView`. |
-| [`frontend-petshop/components/home/HeroSlider.tsx`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/components/home/HeroSlider.tsx) | Client Component xử lý vòng lặp slide, vuốt cảm ứng, nút dừng/phát và A11y. |
-| [`frontend-petshop/lib/heroSlides.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/lib/heroSlides.ts) | Logic bóc tách mảng JSON, kiểm tra ngày hẹn giờ, URL an toàn và giá trị dự phòng. |
-| [`frontend-petshop/lib/adminSettings.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/lib/adminSettings.ts) | Form quản trị tại `/admin/cau-hinh`, chuyển đổi dữ liệu giữa giao diện và JSON database. |
-| [`frontend-petshop/design/wireframes/home.html`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/design/wireframes/home.html) | Bản mẫu HTML/CSS gốc nơi ý tưởng thiết kế màu sắc và bố cục Hero được khởi tạo. |
-| [`backend/controllers/setting.controller.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/setting.controller.ts) | API Express phục vụ việc đọc và cập nhật các setting của trang chủ vào PostgreSQL. |
+| [`frontend-petshop/app/page.tsx`](../../frontend-petshop/app/page.tsx) | Server Component trang chủ, nạp settings và quyết định render Hero hay HeroSlider. |
+| [`frontend-petshop/components/home/Hero.tsx`](../../frontend-petshop/components/home/Hero.tsx) | Component render Static Hero và định nghĩa giao diện chuẩn `HeroSlideView`. |
+| [`frontend-petshop/components/home/HeroSlider.tsx`](../../frontend-petshop/components/home/HeroSlider.tsx) | Client Component xử lý vòng lặp slide, vuốt cảm ứng, nút dừng/phát và A11y. |
+| [`frontend-petshop/lib/heroSlides.ts`](../../frontend-petshop/lib/heroSlides.ts) | Logic bóc tách mảng JSON, kiểm tra ngày hẹn giờ, URL an toàn và giá trị dự phòng. |
+| [`frontend-petshop/lib/adminSettings.ts`](../../frontend-petshop/lib/adminSettings.ts) | Form quản trị tại `/admin/cau-hinh`, chuyển đổi dữ liệu giữa giao diện và JSON database. |
+| [`frontend-petshop/design/wireframes/home.html`](../../frontend-petshop/design/wireframes/home.html) | Bản mẫu HTML/CSS gốc nơi ý tưởng thiết kế màu sắc và bố cục Hero được khởi tạo. |
+| [`backend/controllers/setting.controller.ts`](../../backend/controllers/setting.controller.ts) | API Express phục vụ việc đọc và cập nhật các setting của trang chủ vào PostgreSQL. |

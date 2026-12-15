@@ -1,6 +1,7 @@
 # TẬP 01: MUA SẮM & ĐƠN HÀNG KHÁCH HÀNG (STOREFRONT)
 ## (Deep-Dive Flows 1 - 6: Trái Tim Vận Hành Của Cửa Hàng Trực Tuyến)
 
+> **Cập nhật:** 2026-12-15 (đối chiếu code hiện tại)  
 > **Phân hệ:** Storefront & Customer Orders  
 > **Các luồng đảm nhiệm:** Flow 1 $\rightarrow$ Flow 6  
 > **Thành phần phụ trách chính:**  
@@ -8,7 +9,13 @@
 > - `backend/controllers/cart.controller.ts`  
 > - `backend/controllers/order.controller.ts`  
 > - `backend/services/inventory.service.ts`  
-> - `backend/services/categoryScope.service.ts`
+> - `backend/services/categoryScope.service.ts`, `backend/services/productRelated.service.ts`
+> - Frontend: `frontend-petshop/services/catalog.ts`, `frontend-petshop/components/cart/CartProvider.tsx`, `frontend-petshop/components/checkout/CheckoutView.tsx`, `frontend-petshop/app/api/cart/**`, `frontend-petshop/app/api/orders/**`
+
+> [!NOTE]
+> **Đường đi thực tế của request (ADR-010, ADR-029):**
+> - Trang public (danh mục, tìm kiếm, chi tiết sản phẩm) là **Server Component**, lấy dữ liệu qua `services/catalog.ts` → `apiFetch` (`lib/apiClient.ts`) → Express.
+> - Giỏ hàng / đặt hàng / đơn của tôi: trình duyệt **không gọi Express trực tiếp**. Component gọi `bffFetch` (`lib/bffClient.ts`) → route handler Next.js `/api/cart/**`, `/api/orders/**` (BFF) → `proxy()` (`lib/bff/session.ts`) chuyển tiếp sang `/api/v1/...` kèm access token lấy từ **cookie httpOnly** và header `X-Brand-Slug`. Các sơ đồ bên dưới vẽ gọn phần Express; hiểu ngầm là có lớp BFF này đứng trước.
 
 ---
 
@@ -17,8 +24,8 @@
 2. [Flow 2: Xem chi tiết sản phẩm & Gợi ý mua kèm (Upsell)](#flow-2-xem-chi-tiết-sản-phẩm--gợi-ý-mua-kèm-upsell)
 3. [Flow 3: Quản lý giỏ hàng (Cart Lifecycle)](#flow-3-quản-lý-giỏ-hàng-cart-lifecycle)
 4. [Flow 4: Đặt hàng & Checkout chống bán khống (Anti-Overselling Core)](#flow-4-đặt-hàng--checkout-chống-bán-khống-anti-overselling-core)
-5. [Flow 5: Khách tra cứu lịch sử đơn hàng của tôi (Chống lỗi BOLA)](#flow-5-khách-tra-cứu-lịch-sử-đơn-hàng-của-tôi-chống-lỗi-bola)
-6. [Flow 6: Khách hàng tự hủy đơn hàng](#flow-6-khách-hàng-tự-hủy-đơn-hàng)
+5. [Flow 5: Khách tra cứu lịch sử đơn hàng của tôi (Chống lỗi BOLA)](#flow-5-khách-tra-cứu-lịch-sử-đơn-hàng-của-tôi)
+6. [Flow 6: Khách hàng tự hủy đơn hàng (chưa làm)](#flow-6-khách-hàng-tự-hủy-đơn-hàng)
 
 ---
 
@@ -42,75 +49,81 @@ sequenceDiagram
     participant CS as CategoryScope Service
     participant DB as PostgreSQL Database
 
-    User->>FE: Gõ từ khóa "banh thuong", chọn danh mục "cho"
-    FE->>BE: GET /api/v1/products?q=banh+thuong&categorySlug=cho&page=1
+    User->>FE: Gõ từ khóa "banh thuong", chọn danh mục "cho" (/tim-kiem?q=banh+thuong&danh-muc=cho)
+    FE->>BE: GET /api/v1/products?page=1&pageSize=24&categorySlug=cho&q=banh+thuong
     Note over BE: 1. Chuẩn hóa: toSearchText("banh thuong") -> "banh thuong"
     BE->>CS: 2. categoryScopeIds("cho")
     CS->>DB: Lấy cây danh mục cha - con trong bộ nhớ
     CS-->>BE: Danh sách [id_cho, id_thuc_an_cho, id_banh_thuong_cho]
-    BE->>DB: 3. SELECT * FROM Product WHERE brandSlug = 'woofle'<br/>AND status = 'active'<br/>AND searchName ILIKE '%banh thuong%'<br/>AND categoryId IN (...)<br/>ORDER BY minPrice ASC LIMIT 12 OFFSET 0
-    DB-->>BE: Trả về 12 sản phẩm kèm biến thể & hình ảnh
+    BE->>DB: 3. SELECT * FROM Product WHERE status = 'active'<br/>AND searchName LIKE '%banh thuong%' (đã escapeLike)<br/>AND categoryId IN (...)<br/>ORDER BY createdAt DESC, id DESC LIMIT 24 OFFSET 0<br/>+ COUNT(*) chạy song song
+    DB-->>BE: Trả về tối đa 24 sản phẩm kèm category, biến thể & hình ảnh
     BE-->>FE: HTTP 200 JSON (Sản phẩm + Phân trang)
     FE-->>User: Hiển thị lưới sản phẩm mượt mà
 ```
 
 ### 4. Phân tích kỹ thuật chi tiết
 1. **Cột tìm kiếm dẫn xuất `searchName`:**
-   - Khi tạo hoặc sửa sản phẩm, tên sản phẩm được chuyển hóa qua hàm `toSearchText()`: loại bỏ dấu tiếng Việt, chuyển chữ thường, loại bỏ ký tự lạ.
-   - Cột `searchName` này được đánh chỉ mục (Index) hoặc dùng B-Tree index kết hợp với composite index: `(brandSlug, status, minPrice, id)`.
+   - Khi tạo hoặc sửa sản phẩm, tên sản phẩm được chuyển hóa qua hàm `toSearchText()` (`backend/utils/searchText.ts`): bỏ dấu tiếng Việt (NFD + xoá combining mark, `đ` → `d`), chuyển chữ thường, gộp khoảng trắng.
+   - Từ khoá cũng qua `toSearchText()` rồi `escapeLike()` (chống `%`, `_`) trước khi so `contains`. Cột `searchName` **không có index riêng** (LIKE `%...%` quét các dòng `active`; chấp nhận được với catalog nhỏ). Index dùng cho danh sách là `(status, createdAt, id)` và `(status, minPrice, id)` trên `Product`.
+   - `Product` **không có cột `brandSlug`**: giới hạn theo shop bằng cây danh mục — storefront luôn gửi `categorySlug` (danh mục khách chọn, hoặc danh mục gốc `BRAND_SLUG` của shop).
 2. **Thuật toán gom danh mục con (`categoryScopeIds`):**
-   - Không dùng đệ quy SQL phức tạp trên từng request. Vì số lượng danh mục của một shop chỉ khoảng vài chục dòng, hàm sẽ nạp nhanh cấu trúc `(id, parentId)` vào RAM, duyệt BFS (Breadth-First Search) để lấy toàn bộ ID con cháu trong vài micro-giây.
+   - Không dùng đệ quy SQL phức tạp trên từng request. Vì số lượng danh mục của một shop chỉ khoảng vài chục dòng, hàm sẽ nạp nhanh cấu trúc `(id, slug, parentId)` vào RAM, rồi `categorySubtreeIds()` (`backend/utils/categoryTree.ts`) duyệt BFS (Breadth-First Search) để lấy toàn bộ ID con cháu.
+3. Pseudo-code chi tiết từng tầng (URL params, robots/canonical, validation, phân trang): xem [`docs/features/FLOW_01_SEARCH_AND_FILTER_PSEUDOCODE.md`](../features/FLOW_01_SEARCH_AND_FILTER_PSEUDOCODE.md).
 
 ### 5. Mã giả (Pseudocode)
 
 ```typescript
 FUNCTION listProducts(request):
     // 1. Trích xuất tham số từ Query String
-    brandSlug = request.brand.slug
+    // (route đã validate: q 2-100 ký tự, sort thuộc PRODUCT_SORTS, brand 1-100 ký tự)
     searchQuery = request.query.q
-    categorySlug = request.query.categorySlug
-    sortType = request.query.sort || "newest"
-    page = request.query.page || 1
-    limit = 12
+    categorySlug = request.query.categorySlug   // storefront luôn gửi (BRAND_SLUG nếu không chọn)
+    brand = request.query.brand                 // lọc thương hiệu từ mega menu (?thuong-hieu=)
+    sortType = request.query.sort || "-createdAt"
+    { page, take, skip } = parsePagination(request.query, 12, 50)   // storefront gửi pageSize=24
 
     // 2. Xây dựng bộ điều kiện WHERE cơ sở
     whereCondition = {
-        brandSlug: brandSlug,
         status: "active"
     }
 
     // 3. Xử lý từ khóa tìm kiếm (nếu có)
     IF searchQuery IS NOT NULL:
         normalizedText = toSearchText(searchQuery) // "Bánh Thưởng" -> "banh thuong"
-        whereCondition.searchName = CONTAINS(normalizedText)
+        whereCondition.searchName = CONTAINS(escapeLike(normalizedText))
+    END IF
+    IF brand IS NOT NULL:
+        whereCondition.brand = { equals: TRIM(brand), mode: "insensitive" }
     END IF
 
     // 4. Mở rộng cây danh mục con (nếu có chọn danh mục)
     IF categorySlug IS NOT NULL:
-        targetCategoryIds = CategoryScopeService.getAllSubtreeIds(categorySlug)
+        targetCategoryIds = categoryScopeIds(categorySlug) // slug lạ -> 404 CATEGORY_NOT_FOUND
         whereCondition.categoryId = IN(targetCategoryIds)
     END IF
 
-    // 5. Xác định thứ tự sắp xếp tối ưu theo Composite Index
-    IF sortType == "price_asc":
-        orderBy = { minPrice: "ASC", id: "ASC" }
-    ELSE IF sortType == "price_desc":
-        orderBy = { minPrice: "DESC", id: "ASC" }
+    // 5. Xác định thứ tự sắp xếp tối ưu theo Composite Index (productOrderBy)
+    IF sortType == "price":
+        orderBy = [{ minPrice: { sort: "asc", nulls: "last" } }, { id: "asc" }]
+    ELSE IF sortType == "-price":
+        orderBy = [{ minPrice: { sort: "desc", nulls: "last" } }, { id: "desc" }]
     ELSE:
-        orderBy = { createdAt: "DESC", id: "ASC" }
+        orderBy = [{ createdAt: "desc" }, { id: "desc" }]
     END IF
 
-    // 6. Truy vấn Database phân trang
-    products = Database.Product.findMany({
-        where: whereCondition,
-        orderBy: orderBy,
-        skip: (page - 1) * limit,
-        take: limit,
-        include: { variants: true, images: true }
-    })
-    totalItems = Database.Product.count({ where: whereCondition })
+    // 6. Truy vấn Database phân trang (2 lệnh chạy song song bằng Promise.all)
+    [products, totalItems] = PARALLEL(
+        Database.Product.findMany({
+            where: whereCondition,
+            orderBy: orderBy,
+            skip: skip,
+            take: take,
+            include: { category: true, variants: { orderBy: { price: "asc" } }, images: { orderBy: { position: "asc" } } }
+        }),
+        Database.Product.count({ where: whereCondition })
+    )
 
-    RETURN ApiResponse.success({ products, page, totalPages: CEIL(totalItems / limit) })
+    RETURN sendSuccess(products, meta = { page, pageSize: take, total: totalItems })
 END FUNCTION
 ```
 
@@ -136,53 +149,58 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     User->>FE: Bấm vào link /san-pham/bat-an-meo-cu
+    Note over FE: Server Component app/san-pham/[slug]/page.tsx<br/>getShopProduct(slug) (services/catalog.ts)
     FE->>BE: GET /api/v1/products/bat-an-meo-cu
-    BE->>DB: 1. SELECT * FROM Product WHERE slug = 'bat-an-meo-cu'
-    alt Không tìm thấy trong bảng Product
-        BE->>DB: Tra cứu ProductSlugRedirect WHERE oldSlug = 'bat-an-meo-cu'
-        DB-->>BE: Tìm thấy newSlug = 'bat-an-meo-tu-dong'
-        BE-->>FE: HTTP 308 Permanent Redirect (Location: /san-pham/bat-an-meo-tu-dong)
-        FE->>BE: GET /api/v1/products/bat-an-meo-tu-dong
+    BE->>DB: 1. SELECT Product WHERE slug = 'bat-an-meo-cu' (+ category, images, variants)
+    alt Không tìm thấy (hoặc không active, hoặc không thuộc cây danh mục của shop)
+        BE-->>FE: HTTP 404 PRODUCT_NOT_FOUND
+        FE->>BE: resolveProductSlug: GET /api/v1/products/resolve/bat-an-meo-cu
+        BE->>DB: ProductSlugRedirect WHERE oldSlug = 'bat-an-meo-cu' → Product.slug hiện tại
+        BE-->>FE: { slug: 'bat-an-meo-tu-dong' } (hoặc 404 → trang 404)
+        FE-->>User: permanentRedirect → HTTP 308 (Location: /san-pham/bat-an-meo-tu-dong)
     end
-    BE->>DB: 2. Lấy chi tiết Product + Variants + Images + ProductRelated
-    DB-->>BE: Dữ liệu sản phẩm gốc
-    Note over BE: 3. Tính toán tồn kho khả dụng cho từng biến thể:<br/>available = stockQuantity - reservedQuantity
-    BE-->>FE: HTTP 200 JSON (Chi tiết sản phẩm + Danh sách Upsell)
-    FE-->>User: Hiển thị trang chi tiết sản phẩm
+    BE->>DB: 2. publicRelated(productId): ProductRelated → sản phẩm "Thường mua kèm" đang active
+    BE-->>FE: HTTP 200 JSON (Chi tiết sản phẩm + related)
+    Note over FE: 3. variantOffer() (lib/storefront.ts) tính cho từng biến thể:<br/>available = MAX(0, stockQuantity - reservedQuantity)
+    FE-->>User: Trang chi tiết + khối FrequentlyBought (chọn nhiều món → CartProvider.addItems)
 ```
 
 ### 4. Mã giả (Pseudocode)
 
 ```typescript
-FUNCTION getProductDetailBySlug(slug, brandSlug):
-    // 1. Tìm sản phẩm trong DB
+// Backend: product.controller.ts → getBySlug (GET /api/v1/products/:slug, public, không cần brand header)
+FUNCTION getBySlug(slug):
     product = Database.Product.findUnique({
-        where: { brandSlug_slug: { brandSlug, slug } },
+        where: { slug },   // slug là @unique toàn bảng
         include: {
-            variants: true,
-            images: { orderBy: { position: "ASC" } },
-            relatedProducts: { include: { targetProduct: true } }
+            category: { include: { attributes: true } },
+            images: { orderBy: { position: "asc" } },
+            variants: { orderBy: { price: "asc" } }
         }
     })
-
-    // 2. Xử lý Chuyển hướng SEO 308 nếu không tìm thấy slug hiện tại
-    IF product IS NULL:
-        redirectRecord = Database.ProductSlugRedirect.findUnique({
-            where: { brandSlug_oldSlug: { brandSlug, oldSlug: slug } }
-        })
-        IF redirectRecord IS NOT NULL:
-            RETURN HttpRedirect(308, "/san-pham/" + redirectRecord.newSlug)
-        ELSE:
-            THROW ApiError(404, "PRODUCT_NOT_FOUND", "Sản phẩm không tồn tại")
-        END IF
+    IF product IS NULL OR product.status != "active":
+        THROW ApiError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm")
     END IF
+    // "Thường mua kèm" (ADR-026): chỉ sản phẩm đang bán, theo position admin đã chọn
+    RETURN sendSuccess({ ...product, related: publicRelated(product.id) })
+END FUNCTION
 
-    // 3. Tính toán số lượng tồn kho khả dụng cho từng biến thể
+// Frontend: app/san-pham/[slug]/page.tsx (Server Component)
+FUNCTION ProductPage(slug):
+    product = getShopProduct(slug)   // null nếu 404 hoặc danh mục không thuộc cây của shop
+    IF product IS NULL:
+        moved = resolveProductSlug(slug)   // GET /api/v1/products/resolve/:slug (ADR-018)
+        IF moved: permanentRedirect("/san-pham/" + moved)   // HTTP 308
+        ELSE: notFound()
+    END IF
+    // Tồn kho khả dụng tính ở frontend, cùng quy tắc với checkout
     FOR EACH variant IN product.variants:
-        variant.availableStock = MAX(0, variant.stockQuantity - variant.reservedQuantity)
+        offer = variantOffer(variant)   // available = MAX(0, stockQuantity - reservedQuantity)
     END FOR
-
-    RETURN ApiResponse.success(product)
+    RENDER chi tiết + FrequentlyBought(product.related)
+    // Bấm "Thêm tất cả": CartProvider.addItems(variantIds) gửi lần lượt từng
+    // POST /api/cart/items { variantId, quantity: 1 }; món hết hàng không chặn các món khác,
+    // giỏ chỉ được tải lại 1 lần ở cuối.
 END FUNCTION
 ```
 
@@ -209,73 +227,84 @@ sequenceDiagram
     participant BE as Cart Controller
     participant DB as PostgreSQL
 
-    User->>BE: POST /api/v1/cart/items (variantId, quantity)
-    Note over BE: 1. Đảm bảo giỏ hàng đã tồn tại (Upsert Cart)
+    User->>BE: POST /api/cart/items (BFF) → POST /api/v1/cart/items (variantId, quantity 1-99)
+    Note over BE: 0. Biến thể phải tồn tại, sản phẩm active và thuộc cây danh mục của shop (khác → 404 / 409)
+    Note over BE: 1. Đảm bảo giỏ hàng đã tồn tại (Upsert Cart, trong cùng transaction)
     BE->>DB: INSERT INTO Cart (userId, brandSlug) VALUES (...)<br/>ON CONFLICT (userId, brandSlug) DO NOTHING
     
     Note over BE: 2. Thêm hoặc cộng dồn mặt hàng (Upsert CartItem)
-    BE->>DB: INSERT INTO CartItem (cartId, variantId, quantity)<br/>VALUES (cartId, variantId, quantity)<br/>ON CONFLICT (cartId, variantId)<br/>DO UPDATE SET quantity = LEAST(CartItem.quantity + quantity, 99)
+    Note over BE: Giỏ đã có 50 dòng khác → 409 CART_FULL
+    BE->>DB: INSERT INTO CartItem (cartId, variantId, quantity)<br/>VALUES (cartId, variantId, quantity)<br/>ON CONFLICT (cartId, variantId)<br/>DO UPDATE SET quantity = LEAST(CartItem.quantity + EXCLUDED.quantity, 99)
     
     DB-->>BE: Cập nhật thành công
-    BE-->>User: HTTP 200 (Giỏ hàng mới nhất)
+    BE-->>User: HTTP 201 { id, quantity, available, warning } (warning = 'INSUFFICIENT_STOCK' nếu vượt tồn khả dụng)
+    Note over User: CartProvider tải lại GET /api/cart
 ```
 
 ### 4. Mã giả (Pseudocode)
 
 ```typescript
-FUNCTION addCartItem(userId, brandSlug, variantId, quantityToAdd):
-    // 1. Kiểm tra tồn tại biến thể
-    variant = Database.ProductVariant.findUniqueOrThrow(variantId)
+FUNCTION addCartItem(userId, brand, variantId, quantityToAdd):
+    // 1. Kiểm tra biến thể: tồn tại, sản phẩm active, thuộc cây danh mục của shop
+    variant = Database.ProductVariant.findUnique(variantId, include: product)
+    IF variant IS NULL OR NOT brand.categoryIds.contains(variant.product.categoryId):
+        THROW ApiError(404, "VARIANT_NOT_FOUND", "Không tìm thấy biến thể sản phẩm")
+    IF variant.product.status != "active":
+        THROW ApiError(409, "PRODUCT_UNAVAILABLE", "Sản phẩm hiện không bán")
 
-    // 2. Chạy giao dịch đảm bảo nguyên tử
+    // 2. Chạy giao dịch đảm bảo nguyên tử (ghi dòng Cart cũng khóa luôn dòng đó)
     TRANSACTION tx:
-        // Đảm bảo Cart tồn tại cho user & brand này
-        cart = tx.executeRaw(`
-            INSERT INTO "Cart" ("id", "userId", "brandSlug", "createdAt", "updatedAt")
-            VALUES (gen_random_uuid(), ${userId}, ${brandSlug}, NOW(), NOW())
-            ON CONFLICT ("userId", "brandSlug") DO UPDATE SET "updatedAt" = NOW()
+        cart = tx.queryRaw(`
+            INSERT INTO "Cart" ("id", "userId", "brandSlug", "updatedAt")
+            VALUES (${uuid}, ${userId}, ${brand.slug}, now())
+            ON CONFLICT ("userId", "brandSlug") DO UPDATE SET "updatedAt" = now()
             RETURNING "id";
         `)
 
+        IF số dòng khác variantId trong giỏ >= MAX_CART_LINES (50):
+            THROW ApiError(409, "CART_FULL", "Giỏ hàng chỉ chứa tối đa 50 sản phẩm khác nhau")
+
         // Upsert mặt hàng vào giỏ, chặn trần tối đa 99 món
-        tx.executeRaw(`
+        line = tx.queryRaw(`
             INSERT INTO "CartItem" ("id", "cartId", "variantId", "quantity")
-            VALUES (gen_random_uuid(), ${cart.id}, ${variantId}, ${quantityToAdd})
+            VALUES (${uuid}, ${cart.id}, ${variantId}, ${quantityToAdd})
             ON CONFLICT ("cartId", "variantId") 
-            DO UPDATE SET "quantity" = LEAST("CartItem"."quantity" + ${quantityToAdd}, 99);
+            DO UPDATE SET "quantity" = LEAST("CartItem"."quantity" + EXCLUDED."quantity", 99)
+            RETURNING "id", "quantity";
         `)
     COMMIT tx
 
-    RETURN getCartDetails(userId, brandSlug)
+    available = variant.stockQuantity - variant.reservedQuantity
+    RETURN 201 { id: line.id, quantity: line.quantity, available,
+                 warning: line.quantity > available ? "INSUFFICIENT_STOCK" : null }
 END FUNCTION
 
 FUNCTION updateCartItemQuantity(userId, brandSlug, cartItemId, newQuantity):
-    IF newQuantity <= 0:
-        RETURN removeCartItem(userId, brandSlug, cartItemId)
-    END IF
-    IF newQuantity > 99:
-        THROW ApiError(422, "QUANTITY_EXCEEDED", "Tối đa 99 món cho mỗi loại sản phẩm")
+    // Route đã validate newQuantity là số nguyên 1..99 (sai → 422 VALIDATION_ERROR).
+    // Muốn bỏ món thì gọi DELETE /api/v1/cart/items/:id (removeItem, cũng khóa giỏ như dưới).
 
     TRANSACTION tx:
-        // Khóa giỏ hàng để tránh xung đột với lúc bấm Checkout
-        lockedCart = tx.queryRaw(`
+        // Khóa giỏ hàng (lockCart) — cùng khóa createOrder lấy, nên sửa giỏ và checkout chạy tuần tự
+        tx.queryRaw(`
             SELECT "id" FROM "Cart" 
             WHERE "userId" = ${userId} AND "brandSlug" = ${brandSlug} 
             FOR UPDATE
         `)
 
-        // Kiểm tra tồn kho khả dụng trước khi cho phép tăng
-        item = tx.CartItem.findUnique(cartItemId, include: variant)
-        available = item.variant.stockQuantity - item.variant.reservedQuantity
-        IF newQuantity > available:
-            THROW ApiError(409, "INSUFFICIENT_STOCK", "Chỉ còn " + available + " sản phẩm khả dụng")
+        // Tìm dòng qua chính giỏ của user (chống IDOR)
+        item = tx.CartItem.findFirst({ where: { id: cartItemId, cart: { userId, brandSlug } }, include: variant })
+        IF item IS NULL:
+            THROW ApiError(404, "CART_ITEM_NOT_FOUND", "Không tìm thấy sản phẩm trong giỏ")
         END IF
 
-        // Cập nhật số lượng mới
-        tx.CartItem.update({ where: { id: cartItemId }, data: { quantity: newQuantity } })
+        // Ghi đè số lượng (không cộng dồn, để retry không nhân đôi)
+        updated = tx.CartItem.update({ where: { id: item.id }, data: { quantity: newQuantity } })
     COMMIT tx
 
-    RETURN getCartDetails(userId, brandSlug)
+    // KHÔNG chặn khi vượt tồn kho: chỉ cảnh báo; checkout mới là nơi kiểm tra thật
+    available = item.variant.stockQuantity - item.variant.reservedQuantity
+    RETURN { id, quantity: updated.quantity, available,
+             warning: updated.quantity > available ? "INSUFFICIENT_STOCK" : null }
 END FUNCTION
 ```
 
@@ -299,7 +328,8 @@ Bạn ra quầy thu ngân với chiếc giỏ hàng đầy đồ.
 | **Bản chất tồn kho** | Hàng được đóng gói gửi đi ngay. | Khách chưa trả tiền, chỉ hứa trả. |
 | **Thao tác DB** | Giảm trực tiếp `stockQuantity` (`claimForSale`). | Tăng `reservedQuantity` (Giữ chỗ). |
 | **Ghi sổ cái kho** | Ghi dòng xuất kho `SALE` vào `InventoryMovement` ngay. | Chưa ghi sổ cái (vì hàng vẫn chưa rời kho). |
-| **Thời hạn giữ** | Không giới hạn thời gian giữ chỗ. | Giữ tối đa 24 giờ (`expiresAt`). Sau 24h có worker tự động nhả. |
+| **Trạng thái ban đầu** | `CONFIRMED` / `UNPAID` (thu tiền khi giao). | `PENDING_PAYMENT` / `PENDING`. |
+| **Thời hạn giữ** | Không giới hạn thời gian giữ chỗ. | Giữ tối đa `PAYMENT_WINDOW_HOURS = 24` giờ (`expiresAt`, `backend/constants/order.ts`). Worker `releaseExpiredOrders` quét mỗi 15 phút, huỷ đơn quá hạn và nhả giữ chỗ. |
 
 ### 3. Sơ đồ xử lý (Sequence Diagram)
 
@@ -311,7 +341,7 @@ sequenceDiagram
     participant Inv as Inventory Service
     participant DB as PostgreSQL Database
 
-    Client->>API: POST /api/v1/orders (Kèm Idempotency-Key & Thông tin nhận hàng)
+    Client->>API: CheckoutView → POST /api/orders (BFF) → POST /api/v1/orders<br/>(Kèm Idempotency-Key & Thông tin nhận hàng)
     Note over API: BẮT ĐẦU TRANSACTION NGUYÊN TỬ (tx)
     
     API->>DB: 1. Khóa giỏ hàng của User:<br/>SELECT id FROM "Cart" WHERE userId = ... FOR UPDATE
@@ -323,9 +353,9 @@ sequenceDiagram
     end
 
     API->>DB: 3. Lấy toàn bộ CartItem trong giỏ
-    Note over API: Nếu giỏ rỗng -> THROW CART_EMPTY (422)
+    Note over API: Nếu giỏ rỗng -> THROW CART_EMPTY (422)<br/>Sản phẩm bị xoá / không active -> PRODUCT_UNAVAILABLE (409)<br/>Tổng tiền vượt Int -> ORDER_TOO_LARGE (422)
 
-    Note over API: 4. DETERMINISTIC ORDERING:<br/>Sắp xếp các variantId tăng dần để triệt tiêu Deadlock 100%!
+    Note over API: 4. DETERMINISTIC ORDERING (inLockOrder):<br/>Sắp xếp các variantId tăng dần để triệt tiêu Deadlock 100%!
 
     alt Phương thức COD
         loop Từng mặt hàng theo thứ tự đã sort
@@ -344,14 +374,14 @@ sequenceDiagram
     API->>DB: 6. Tạo OrderItem (Snapshot giá gốc từ DB, SKU, tên sản phẩm)
     
     opt Nếu là đơn COD
-        API->>Inv: recordSale(variantId, -qty, reason: 'SALE')
+        API->>Inv: recordSale(tx, variantId, qty, orderId) (reason 'SALE')
         Inv->>DB: INSERT INTO InventoryMovement (...)
     end
 
     API->>DB: 7. Xóa sạch CartItem trong giỏ hàng
     Note over API: COMMIT TRANSACTION THÀNH CÔNG!
     
-    API-->>Client: HTTP 201 Created (Chi tiết đơn hàng mới)
+    API-->>Client: HTTP 201 Created (Chi tiết đơn hàng mới)<br/>Trùng mã đơn (P2002) → withFreshCode chạy lại cả transaction
 ```
 
 ### 4. Mã giả (Pseudocode)
@@ -360,7 +390,7 @@ sequenceDiagram
 FUNCTION createOrder(request):
     userId = request.user.id
     brandSlug = request.brand.slug
-    idempotencyKey = request.headers["Idempotency-Key"]
+    idempotencyKey = request.headers["Idempotency-Key"]   // 8-100 ký tự [A-Za-z0-9_-], CheckoutView sinh bằng newIdempotencyKey()
     paymentMethod = request.body.paymentMethod // "COD" hoặc "BANK_TRANSFER"
     rawAddress = request.body.shippingAddress
     
@@ -396,22 +426,26 @@ FUNCTION createOrder(request):
         IF cartItems.length == 0:
             THROW ApiError(422, "CART_EMPTY", "Giỏ hàng đang trống")
         END IF
+        IF có dòng mà sản phẩm đã bị xoá HOẶC status != "active":
+            THROW ApiError(409, "PRODUCT_UNAVAILABLE", ...)
+        END IF
 
-        // BƯỚC 4: Sắp xếp theo ID biến thể để triệt tiêu DEADLOCK
-        cartItems.sort((a, b) => a.variantId.localeCompare(b.variantId))
+        // BƯỚC 4: Sắp xếp theo ID biến thể để triệt tiêu DEADLOCK (backend/utils/orderItems.ts)
+        cartItems = inLockOrder(cartItems)
 
-        totalAmount = 0
+        // Kiểm tra trước khi giữ kho: tổng phải vừa cột INTEGER
+        subtotal = SUM(item.variant.price * item.quantity)
+        IF subtotal > MAX_DB_INT: THROW ApiError(422, "ORDER_TOO_LARGE", ...)
+
         orderLines = []
 
         // BƯỚC 5: Khấu trừ tồn kho
         FOR EACH item IN cartItems:
             // Giá bán lấy trực tiếp từ Database, tuyệt đối không tin giá Client gửi lên
             currentPrice = item.variant.price
-            subtotal = currentPrice * item.quantity
-            totalAmount += subtotal
 
             IF paymentMethod == "COD":
-                // Trừ thẳng vào kho vật lý nếu đủ số lượng khả dụng
+                // claimForSale (inventory.service.ts): trừ thẳng vào kho vật lý nếu đủ số lượng khả dụng
                 updatedRows = tx.executeRaw(`
                     UPDATE "ProductVariant"
                     SET "stockQuantity" = "stockQuantity" - ${item.quantity}
@@ -419,7 +453,7 @@ FUNCTION createOrder(request):
                       AND ("stockQuantity" - "reservedQuantity") >= ${item.quantity}
                 `)
                 IF updatedRows == 0:
-                    THROW ApiError(409, "OUT_OF_STOCK", "Sản phẩm " + item.variant.sku + " vừa hết hàng")
+                    THROW ApiError(409, "OUT_OF_STOCK", "Sản phẩm \"" + item.variant.product.name + "\" không đủ hàng")
                 END IF
             ELSE IF paymentMethod == "BANK_TRANSFER":
                 // Tăng số lượng giữ chỗ tạm thời trong 24 giờ
@@ -430,23 +464,24 @@ FUNCTION createOrder(request):
                       AND ("stockQuantity" - "reservedQuantity") >= ${item.quantity}
                 `)
                 IF updatedRows == 0:
-                    THROW ApiError(409, "OUT_OF_STOCK", "Sản phẩm " + item.variant.sku + " không đủ hàng để giữ chỗ")
+                    THROW ApiError(409, "OUT_OF_STOCK", "Sản phẩm \"" + item.variant.product.name + "\" không đủ hàng")
                 END IF
             END IF
 
+            // Snapshot, không tham chiếu: sau này sản phẩm đổi tên / giá / bị xoá, đơn vẫn đúng
             orderLines.push({
                 variantId: item.variantId,
+                productName: item.variant.product.name,
                 sku: item.variant.sku,
-                title: item.variant.title,
-                price: currentPrice,
+                unitPrice: currentPrice,
                 quantity: item.quantity,
-                subtotal: subtotal
+                lineTotal: currentPrice * item.quantity
             })
         END FOR
 
         // BƯỚC 6: Sinh mã đơn hàng và ghi nhận đơn hàng
         orderCode = generateOrderCode() // Ví dụ: NP-261118-A7K9X2
-        expiresAt = (paymentMethod == "BANK_TRANSFER") ? NOW() + 24_HOURS : NULL
+        expiresAt = (paymentMethod == "BANK_TRANSFER") ? NOW() + PAYMENT_WINDOW_HOURS (24h) : NULL
         initialStatus = (paymentMethod == "COD") ? "CONFIRMED" : "PENDING_PAYMENT"
 
         newOrder = tx.Order.create({
@@ -456,9 +491,12 @@ FUNCTION createOrder(request):
                 brandSlug: brandSlug,
                 orderStatus: initialStatus,
                 paymentMethod: paymentMethod,
-                paymentStatus: "PENDING",
-                totalAmount: totalAmount,
+                paymentStatus: (paymentMethod == "COD") ? "UNPAID" : "PENDING",
+                subtotal: subtotal,
+                shippingFee: SHIPPING_FEE_NOT_CALCULATED,   // 0: chưa tính phí ship (chưa làm)
+                grandTotal: subtotal + SHIPPING_FEE_NOT_CALCULATED,
                 shippingAddress: shippingAddress,
+                note: request.body.note || null,
                 idempotencyKey: idempotencyKey,
                 expiresAt: expiresAt,
                 items: { create: orderLines }
@@ -468,12 +506,8 @@ FUNCTION createOrder(request):
         // BƯỚC 7: Ghi sổ cái kế toán kho nếu là đơn COD
         IF paymentMethod == "COD":
             FOR EACH line IN orderLines:
-                tx.executeRaw(`
-                    INSERT INTO "InventoryMovement" 
-                    ("id", "variantId", "sku", "delta", "quantityAfter", "reason", "orderId")
-                    SELECT gen_random_uuid(), v."id", v."sku", ${-line.quantity}, v."stockQuantity", 'SALE', ${newOrder.id}
-                    FROM "ProductVariant" v WHERE v."id" = ${line.variantId}
-                `)
+                // recordSale(tx, variantId, quantity, orderId): ghi dòng delta = -quantity, reason 'SALE'
+                recordSale(tx, line.variantId, line.quantity, newOrder.id)
             END FOR
         END IF
 
@@ -502,13 +536,15 @@ Lỗ hổng xảy ra khi lập trình viên chỉ viết:
 // NGUY HIỂM CHẾT NGƯỜI:
 const order = await prisma.order.findUnique({ where: { code: req.params.code } });
 ```
-Nếu viết như trên, một kẻ xấu chỉ cần sửa mã đơn `NP-261118-000001` thành `NP-261118-000002` là có thể xem trộm toàn bộ họ tên, số điện thoại, địa chỉ nhà riêng và món hàng người khác đã mua!
+Nếu viết như trên, một kẻ xấu chỉ cần đoán được mã đơn của người khác (mã thật có đuôi ngẫu nhiên 6 ký tự base-36, ví dụ `NP-261118-K3F9A2`, nên rất khó đoán — nhưng không được dựa vào điều đó) là có thể xem trộm toàn bộ họ tên, số điện thoại, địa chỉ nhà riêng và món hàng người khác đã mua!
 
 ### 3. Giải pháp kỹ thuật chuẩn xác
 Mọi truy vấn xem chi tiết đơn hàng của khách BẮT BUỘC phải kèm cả 2 điều kiện:
 ```sql
 WHERE "code" = req.params.code AND "userId" = req.user.id
 ```
+- Danh sách "Đơn của tôi" (`listMyOrders`, `GET /api/v1/orders`): `WHERE "userId" = req.user.id AND "brandSlug" = req.brand.slug`, sắp xếp `createdAt DESC, id DESC`, phân trang `parsePagination(query, 10, 50)`.
+- Trình duyệt gọi qua BFF: `GET /api/orders` và `GET /api/orders/[code]` (`frontend-petshop/app/api/orders/**`), token lấy từ cookie httpOnly.
 
 ### 4. Mã giả (Pseudocode)
 
@@ -519,9 +555,7 @@ FUNCTION getMyOrderDetail(orderCode, currentUserId):
             code: orderCode,
             userId: currentUserId // Chốt chặn bảo mật BOLA
         },
-        include: {
-            items: true
-        }
+        include: { items: { include: { variant: { select: { product: { select: { id, slug } } } } } } }
     })
 
     IF order IS NULL:
@@ -529,13 +563,17 @@ FUNCTION getMyOrderDetail(orderCode, currentUserId):
         THROW ApiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng")
     END IF
 
-    RETURN ApiResponse.success(order)
+    // Mỗi dòng kèm product { id, slug } (cho nút "Viết đánh giá", ADR-027); null nếu biến thể đã bị xoá
+    RETURN sendSuccess({ ...order, items })
 END FUNCTION
 ```
 
 ---
 
 ## FLOW 6: KHÁCH HÀNG TỰ HỦY ĐƠN HÀNG
+
+> [!WARNING]
+> **(chưa làm)** Backend hiện **không có** route `POST /api/v1/orders/{code}/cancel` cho khách (`backend/routes/order.route.ts` chỉ có `POST /`, `GET /`, `GET /:code` cho khách). Đơn chỉ bị huỷ bởi **admin** (`PATCH /api/v1/orders/admin/:id/cancel` → `cancelOrder`, xem [Tập 05](./05-ADMIN-DON-HANG-VA-KHO.md)) hoặc bởi worker `releaseExpiredOrders` khi đơn chuyển khoản quá hạn 24h. Phần dưới đây là **thiết kế đề xuất**, chưa có trong code.
 
 ### 1. Bối cảnh đời thực
 Sau khi đặt hàng xong, bạn đổi ý không muốn mua nữa.

@@ -62,12 +62,12 @@ flowchart TD
 ### 3.1. Module Caching Cây Danh mục (In-Memory Category Cache)
 
 #### Vấn đề
-Mỗi request đi qua middleware [`resolveBrand`](backend/middlewares/resolveBrand.ts) hoặc gọi hàm [`categoryScopeIds`](backend/services/categoryScope.service.ts) đều chạy 2 truy vấn DB:
+Mỗi request đi qua middleware [`resolveBrand`](../../backend/middlewares/resolveBrand.ts) hoặc gọi hàm [`categoryScopeIds`](../../backend/services/categoryScope.service.ts) đều chạy 2 truy vấn DB:
 1. `findUnique({ where: { slug } })`
 2. `findMany({ select: { id: true, parentId: true } })` (quét toàn bộ bảng danh mục)
 
 #### Thiết kế giải pháp
-Tạo singleton module [`backend/services/categoryCache.service.ts`](backend/services/categoryCache.service.ts) lưu trữ cây danh mục trong bộ nhớ RAM của tiến trình với cơ chế:
+Tạo singleton module [`backend/services/categoryCache.service.ts`](../../backend/services/categoryCache.service.ts) lưu trữ cây danh mục trong bộ nhớ RAM của tiến trình với cơ chế:
 - **TTL mặc định:** 10 phút (tự động làm mới khi hết hạn).
 - **Event Invalidation:** Xóa cache ngay lập tức khi có thao tác ghi trên danh mục (`POST /categories`, `PATCH /categories/:id`, `DELETE /categories/:id`, `PUT /categories/reorder`).
 
@@ -130,9 +130,9 @@ export function invalidateCategoryCache(): void {
 ```
 
 #### Áp dụng vào hệ thống:
-1. Sửa [`resolveBrand.ts`](backend/middlewares/resolveBrand.ts): gọi `getBrandScopeCached(slug)`.
-2. Sửa [`categoryScope.service.ts`](backend/services/categoryScope.service.ts): gọi `getCategoryScopeIdsCached(slug)`.
-3. Gắn `invalidateCategoryCache()` vào [`category.controller.ts`](backend/controllers/category.controller.ts) sau mỗi thao tác tạo/sửa/xóa/đổi vị trí danh mục.
+1. Sửa [`resolveBrand.ts`](../../backend/middlewares/resolveBrand.ts): gọi `getBrandScopeCached(slug)`.
+2. Sửa [`categoryScope.service.ts`](../../backend/services/categoryScope.service.ts): gọi `getCategoryScopeIdsCached(slug)`.
+3. Gắn `invalidateCategoryCache()` vào [`category.controller.ts`](../../backend/controllers/category.controller.ts) sau mỗi thao tác tạo/sửa/xóa/đổi vị trí danh mục.
 
 ---
 
@@ -172,7 +172,7 @@ WHERE "status" = 'active' AND "searchName" LIKE '%pate%';
 ### 3.3. Graceful Shutdown & Healthcheck Hai Tầng (Liveness & Readiness)
 
 #### Vấn đề
-[`bin/www.ts`](backend/bin/www.ts) không lắng nghe tín hiệu `SIGTERM`/`SIGINT`. Khi deploy hoặc restart, container tắt đột ngột làm đứt ngang các transaction. Endpoint `/health` tĩnh không phản ánh được trạng thái sống của cơ sở dữ liệu.
+[`bin/www.ts`](../../backend/bin/www.ts) không lắng nghe tín hiệu `SIGTERM`/`SIGINT`. Khi deploy hoặc restart, container tắt đột ngột làm đứt ngang các transaction. Endpoint `/health` tĩnh không phản ánh được trạng thái sống của cơ sở dữ liệu.
 
 #### Thiết kế giải pháp
 1. Thêm endpoint `/health/live` (kiểm tra tiến trình còn chạy) và `/health/ready` (kiểm tra kết nối DB phản hồi).
@@ -261,10 +261,10 @@ app.get('/health/ready', async (_req: Request, res: Response) => {
 ### 3.4. Dọn Dẹp Nợ Kỹ Thuật (Dead Code & Redundant Dependencies)
 
 1. **Gỡ bỏ gói `bcrypt` (C++ native binding):**
-   - Trong [`package.json`](backend/package.json): Gỡ bỏ `"bcrypt": "^6.0.0"`.
+   - Trong [`package.json`](../../backend/package.json): Gỡ bỏ `"bcrypt": "^6.0.0"`.
    - Giữ lại `"bcryptjs": "^3.0.3"` và `"@types/bcryptjs": "^2.4.6"` (vốn đang được toàn bộ mã nguồn sử dụng ổn định).
    - Lợi ích: Loại bỏ hoàn toàn công đoạn biên dịch C++ (`node-gyp-build`) trong Docker/CI, giảm kích thước image và tốc độ cài đặt `npm install`.
-2. **Dọn dẹp mã chết trong [`jwt.service.ts`](backend/services/jwt.service.ts):**
+2. **Dọn dẹp mã chết trong [`jwt.service.ts`](../../backend/services/jwt.service.ts):**
    - Xóa bỏ 2 hàm `signRefreshToken` (dòng 29-32) và `verifyRefreshToken` (dòng 34-37).
    - Loại bỏ export tương ứng tại dòng 39.
 
@@ -275,11 +275,11 @@ app.get('/health/ready', async (_req: Request, res: Response) => {
 ### 4.1. Chuẩn Hóa Kiến Trúc: Controller -> Service Layer
 
 #### Vấn đề
-[`order.controller.ts`](backend/controllers/order.controller.ts) và [`cart.controller.ts`](backend/controllers/cart.controller.ts) đang trực tiếp thực hiện transaction, raw lock, logic tính tiền và tạo snapshot. Điều này khiến mã nguồn khó tái sử dụng và khó viết unit test độc lập.
+[`order.controller.ts`](../../backend/controllers/order.controller.ts) và [`cart.controller.ts`](../../backend/controllers/cart.controller.ts) đang trực tiếp thực hiện transaction, raw lock, logic tính tiền và tạo snapshot. Điều này khiến mã nguồn khó tái sử dụng và khó viết unit test độc lập.
 
 #### Thiết kế giải pháp
-1. Trích xuất logic nghiệp vụ của đơn hàng sang [`backend/services/order.service.ts`](backend/services/order.service.ts).
-2. Trích xuất logic giỏ hàng sang [`backend/services/cart.service.ts`](backend/services/cart.service.ts).
+1. Trích xuất logic nghiệp vụ của đơn hàng sang [`backend/services/order.service.ts`](../../backend/services/order.service.ts).
+2. Trích xuất logic giỏ hàng sang [`backend/services/cart.service.ts`](../../backend/services/cart.service.ts).
 3. Controller chỉ đóng vai trò Adapter: Validate request -> Gọi Service -> Trả về `sendSuccess`.
 
 #### Kiến trúc `order.service.ts`
@@ -447,7 +447,7 @@ export function requestId(req: Request, res: Response, next: NextFunction) {
 ### 4.3. Cấu hình Connection Pool cho Prisma 7 & pg.Pool
 
 #### Vấn đề
-[`services/prisma.ts`](backend/services/prisma.ts) khởi tạo `new PrismaPg({ connectionString: databaseUrl })`. Mặc định của `pg` driver mở pool 10 kết nối mà không có các cấu hình timeout an toàn. Khi deploy lên Supabase / Neon hoặc chạy nhiều replicas, dễ dẫn tới lỗi `sorry, too many clients already`.
+[`services/prisma.ts`](../../backend/services/prisma.ts) khởi tạo `new PrismaPg({ connectionString: databaseUrl })`. Mặc định của `pg` driver mở pool 10 kết nối mà không có các cấu hình timeout an toàn. Khi deploy lên Supabase / Neon hoặc chạy nhiều replicas, dễ dẫn tới lỗi `sorry, too many clients already`.
 
 #### Thiết kế giải pháp
 Chủ động khởi tạo instance `pg.Pool` có cấu hình tường minh, rồi truyền vào `PrismaPg`:
@@ -487,8 +487,8 @@ export default prisma;
 ### 5.1. Tách Background Worker Thành Tiến Trình Độc Lập
 
 #### Thiết kế giải pháp
-1. Tạo entrypoint độc lập: [`backend/workers/sweeper.ts`](backend/workers/sweeper.ts).
-2. Xóa lệnh gọi `startExpiredOrderSweeper()` khỏi tiến trình web [`bin/www.ts`](backend/bin/www.ts).
+1. Tạo entrypoint độc lập: [`backend/workers/sweeper.ts`](../../backend/workers/sweeper.ts).
+2. Xóa lệnh gọi `startExpiredOrderSweeper()` khỏi tiến trình web [`bin/www.ts`](../../backend/bin/www.ts).
 3. Thêm script trong `package.json`: `"worker:sweeper": "tsx workers/sweeper.ts"`.
 4. Trong môi trường Docker / Cloud (Render/Heroku/Kubernetes):
    - Service Web: Chạy `npm start` (chỉ xử lý HTTP traffic).
@@ -562,7 +562,7 @@ sequenceDiagram
 
 ### 5.4. Chuẩn Hóa Email Notification Service
 
-Tạo interface trừu tượng [`backend/services/email.service.ts`](backend/services/email.service.ts):
+Tạo interface trừu tượng [`backend/services/email.service.ts`](../../backend/services/email.service.ts):
 - `sendPasswordResetEmail(email: string, resetLink: string)`
 - `sendOrderConfirmationEmail(email: string, orderDetails: Order)`
 - Môi trường `development`: In log ra console định dạng đẹp.

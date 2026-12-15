@@ -1,6 +1,6 @@
 # 📘 Buổi 1 — Nhật ký: Setup Express + Docker Postgres + Prisma
 
-> Theo plan: [docs/superpowers/plans/2026-08-21-miniecom-month1-mvp.md](superpowers/plans/2026-08-21-miniecom-month1-mvp.md) — Task 1
+> Theo plan: [docs/superpowers/plans/2026-08-21-miniecom-month1-mvp.md](../superpowers/plans/2026-08-21-miniecom-month1-mvp.md) — Task 1
 
 ## 1. Mục tiêu buổi học
 
@@ -263,4 +263,4 @@ OK [ { ok: 1 } ]
    liên quan gì đến khái niệm "interactive shell" vs "script/non-interactive shell"?
 
 ---
-*Buổi tiếp theo: [Buổi 2 — Schema Prisma rút gọn & migrate](superpowers/plans/2026-08-21-miniecom-month1-mvp.md#task-2-buổi-2-schema-prisma-rút-gọn--migrate)*
+*Buổi tiếp theo: [Buổi 2 — Schema Prisma rút gọn & migrate](../superpowers/plans/2026-08-21-miniecom-month1-mvp.md#task-2-buổi-2-schema-prisma-rút-gọn--migrate)*

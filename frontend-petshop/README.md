@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# frontend-petshop
 
-## Getting Started
+Giao diện cửa hàng **Woofle & Meowcaron** và trang quản trị `/admin`, viết bằng Next.js 16 (App Router), React 19, Tailwind CSS 4. Hướng dẫn chung của dự án: [../README.md](../README.md).
 
-First, run the development server:
+## Chạy local
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # mỗi biến có chú thích trong file
+npm run dev                  # http://localhost:3000, cần backend chạy ở :4000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Kiểm tra
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build && npm start   # bản production (đo SEO / Lighthouse)
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Cách gọi backend
 
-## Learn More
+- **Trang public** (sản phẩm, danh mục, blog...) là Server Component, gọi Express từ server qua [lib/apiClient.ts](lib/apiClient.ts) kèm header `X-Internal-Secret`, nên không bị rate limit chung.
+- **Thao tác cần đăng nhập** (đăng nhập, giỏ hàng, đặt hàng, tài khoản, admin): trình duyệt gọi route handler trong [app/api/](app/api/) (BFF). Route handler giữ access / refresh token trong cookie `httpOnly` và chuyển tiếp request sang Express. Mã dùng chung ở [lib/bff/](lib/bff/) và [lib/server/bff.ts](lib/server/bff.ts).
+- [proxy.ts](proxy.ts): người chưa đăng nhập mở `/tai-khoan`, `/dat-hang` hoặc `/admin` sẽ được chuyển sang trang đăng nhập.
 
-To learn more about Next.js, take a look at the following resources:
+## Thư mục
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Thư mục | Nội dung |
+|---|---|
+| `app/` | Trang (đường dẫn tiếng Việt: `san-pham`, `danh-muc`, `gio-hang`...), `sitemap.ts`, `robots.ts` |
+| `app/api/` | BFF |
+| `components/` | UI theo tính năng; `ui/` dùng chung, `seo/` cho JSON-LD |
+| `lib/` | Gọi API, SEO, định dạng, tiện ích |
+| `design/` | Wireframe và palette tĩnh (xem [design/README.md](design/README.md)) |
+| `test/` | Vitest |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next 16 khác các bản trước ở nhiều chỗ: đọc [AGENTS.md](AGENTS.md) trước khi sửa code.

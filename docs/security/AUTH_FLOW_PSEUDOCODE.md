@@ -1,24 +1,25 @@
 # Toàn Bộ Luồng Authentication Bằng Pseudo-Code (Dễ Đọc Hiểu)
 
-> **Dự án:** Petshop E-Commerce (Next.js 14 App Router + Express 5 + PostgreSQL 15 / Prisma 7)  
+> **Dự án:** Petshop E-Commerce (Next.js 16 App Router + Express 5 + PostgreSQL 15 / Prisma 7.9)  
+> **Cập nhật:** 2026-12-15 — đối chiếu với code hiện tại. Giải thích chi tiết xem [`AUTHENTICATION.md`](AUTHENTICATION.md).  
 > **Mô hình kiến trúc:** Hybrid Token (Stateless Access Token JWT + Stateful Opaque Refresh Token băm SHA-256), Next.js BFF trung gian Cookie HttpOnly, Web Locks API khử trùng lặp đa tab, Refresh Token Rotation (RTR) và Tự động phát hiện tái sử dụng (Reuse Detection).
 
 ---
 
 ## Mục Lục
 1. [Mô Hình Kiến Trúc Tổng Thể](#1-mô-hình-kiến-trúc-tổng-thể)
-2. [Luồng 1: Đăng Ký Tài Khoản (Register)](#luồng-1-đăng-ký-tài-khoản-register)
-3. [Luồng 2: Đăng Nhập (Login)](#luồng-2-đăng-nhập-login)
-4. [Luồng 3: Gửi Request Cần Xác Thực & Middleware (Access Verification)](#luồng-3-gửi-request-cần-xác-thực--middleware-access-verification)
-5. [Luồng 4: Tự Động Làm Mới Token & Xoay Vòng (Silent Refresh & RTR)](#luồng-4-tự-động-làm-mới-token--xoay-vòng-silent-refresh--rtr)
-   - [4.1. Phía Client: Khử trùng lặp đa tab với Web Locks API](#41-phía-client-khử-trùng-lặp-đa-tab-với-web-locks-api)
-   - [4.2. Phía Next.js BFF: Kiểm tra phiên song song](#42-phía-nextjs-bff-kiểm-tra-phiên-song-song)
-   - [4.3. Phía Express Backend: Xoay vòng RTR & Phát hiện tái sử dụng](#43-phía-express-backend-xoay-vòng-rtr--phát-hiện-tái-sử-dụng)
-6. [Luồng 5: Đăng Xuất (Logout)](#luồng-5-đăng-xuất-logout)
-7. [Luồng 6: Quên Mật Khẩu & Đặt Lại Mật Khẩu (Password Reset Flow)](#luồng-6-quên-mật-khẩu--đặt-lại-mật-khẩu-password-reset-flow)
-   - [6.1. Yêu cầu link đặt lại mật khẩu (Phòng chống Timing Attack)](#61-yêu-cầu-link-đặt-lại-mật-khẩu-phòng-chống-timing-attack)
-   - [6.2. Xác nhận đổi mật khẩu (Transaction nguyên tử & Hủy phiên cũ)](#62-xác-nhận-đổi-mật-khẩu-transaction-nguyên-tử--hủy-phiên-cũ)
-8. [Luồng 7: Xác Thực Tùy Chọn (Optional Authentication)](#luồng-7-xác-thực-tùy-chọn-optional-authentication)
+2. [Luồng 1: Đăng Ký Tài Khoản (Register)](#2-luồng-1-đăng-ký-tài-khoản-register)
+3. [Luồng 2: Đăng Nhập (Login)](#3-luồng-2-đăng-nhập-login)
+4. [Luồng 3: Gửi Request Cần Xác Thực & Middleware (Access Verification)](#4-luồng-3-gửi-request-cần-xác-thực--middleware-access-verification)
+5. [Luồng 4: Tự Động Làm Mới Token & Xoay Vòng (Silent Refresh & RTR)](#5-luồng-4-tự-động-làm-mới-token--xoay-vòng-silent-refresh--rtr)
+   - [4.1. Phía Client: Khử trùng lặp đa tab với Web Locks API](#51-phía-client-khử-trùng-lặp-đa-tab-với-web-locks-api)
+   - [4.2. Phía Next.js BFF: Kiểm tra phiên song song](#52-phía-nextjs-bff-kiểm-tra-phiên-song-song)
+   - [4.3. Phía Express Backend: Xoay vòng RTR & Phát hiện tái sử dụng](#53-phía-express-backend-xoay-vòng-rtr--phát-hiện-tái-sử-dụng)
+6. [Luồng 5: Đăng Xuất (Logout)](#6-luồng-5-đăng-xuất-logout)
+7. [Luồng 6: Quên Mật Khẩu & Đặt Lại Mật Khẩu (Password Reset Flow)](#7-luồng-6-quên-mật-khẩu--đặt-lại-mật-khẩu-password-reset-flow)
+   - [6.1. Yêu cầu link đặt lại mật khẩu (Phòng chống Timing Attack)](#71-yêu-cầu-link-đặt-lại-mật-khẩu-phòng-chống-timing-attack)
+   - [6.2. Xác nhận đổi mật khẩu (Transaction nguyên tử & Hủy phiên cũ)](#72-xác-nhận-đổi-mật-khẩu-transaction-nguyên-tử--hủy-phiên-cũ)
+8. [Luồng 7: Xác Thực Tùy Chọn (Optional Authentication)](#8-luồng-7-xác-thực-tùy-chọn-optional-authentication)
 
 ---
 
@@ -28,13 +29,15 @@
 +-----------------------------------------------------------------------------------+
 | TRÌNH DUYỆT (BROWSER CLIENT)                                                      |
 | - JavaScript KHÔNG BAO GIỜ chạm trực tiếp vào Access Token & Refresh Token        |
-| - Tự động đính kèm Cookie an toàn: `__Host-sc_at` (15m), `__Host-sc_rt` (7d)      |
+| - Tự động đính kèm Cookie an toàn: `__Host-sc_at` (14m), `__Host-sc_rt` (7d)      |
+| - (Development không có tiền tố `__Host-`: `sc_at`, `sc_rt`)                      |
+| - Khách hàng VÀ admin dùng chung phiên cookie này (ADR-029)                       |
 +-----------------------------------------+-----------------------------------------+
                                           |
                       (HTTP Cookie HttpOnly, SameSite=Lax)
                                           v
 +-----------------------------------------------------------------------------------+
-| NEXT.JS BFF (Backend-For-Frontend) - `/api/auth/*`                                |
+| NEXT.JS BFF (Backend-For-Frontend) - `/api/auth/*`, `/api/*`, `/api/admin/*`      |
 | - Bóc tách Cookie từ Client                                                       |
 | - Chuyển tiếp tới Express Core với Header: `Authorization: Bearer <accessToken>`   |
 | - Gắn Header định danh nội bộ: `X-Internal-Secret`, `X-Client-IP`, `X-Request-Id` |
@@ -64,17 +67,22 @@ FUNCTION handleRegister(request):
     GỬI POST tới "/api/auth/register" với { email, password, fullName }
 
     # --- BƯỚC 2: NEXT.JS BFF CHUYỂN TIẾP CHO EXPRESS BACKEND ---
-    BFF gửi POST tới "EXPRESS_API/auth/register" kèm Header nội bộ
+    BFF kiểm tra Origin (rejectCrossOrigin) rồi gửi POST tới "EXPRESS_API/auth/register" kèm Header nội bộ
 
     # --- BƯỚC 3: EXPRESS BACKEND XỬ LÝ DỮ LIỆU ---
+    RATE LIMIT: tối đa 10 lần / 15 phút / IP khách (authLimiter)
+    VALIDATE: email hợp lệ; password 8–128 ký tự, có hoa, thường, số, ký tự đặc biệt;
+              confirmPassword khớp; fullName 1–100 ký tự (tùy chọn)  -> sai: 422 VALIDATION_ERROR
+
     KIỂM TRA email đã tồn tại trong Database chưa:
         NẾU đã tồn tại:
-            TRẢ VỀ LỖI 409 ("Email này đã được đăng ký")
+            TRẢ VỀ LỖI 409 EMAIL_TAKEN ("Email này đã được đăng ký")
 
-    BĂM MẬT KHẨU bằng bcrypt với salt rounds = 10:
+    BĂM MẬT KHẨU bằng bcryptjs với cost = 10 (BCRYPT_COST):
         passwordHash = bcrypt.hash(password, 10)
 
-    TẠO USER MỚI trong Database:
+    TRONG MỘT TRANSACTION (tài khoản và phiên đầu tiên tạo cùng lúc):
+      TẠO USER MỚI trong Database:
         user = DB.User.create({
             email: email,
             passwordHash: passwordHash,
@@ -94,19 +102,20 @@ FUNCTION handleRegister(request):
     rawRefreshToken = crypto.randomBytes(40).toHex()
     tokenHash = sha256(rawRefreshToken)
 
-    DB.RefreshToken.create({
+    DB.RefreshToken.create({          # cùng transaction với User.create (issueRefreshToken(user.id, tx))
         userId: user.id,
         tokenHash: tokenHash,
         expiresAt: NOW + 7_NGÀY,
         revokedAt: NULL
     })
 
-    TRẢ VỀ CHO BFF: { user, accessToken, rawRefreshToken }
+    TRẢ VỀ CHO BFF (HTTP 201): { user, accessToken, refreshToken: rawRefreshToken }
 
     # --- BƯỚC 5: BFF GẮN COOKIE VÀ TRẢ VỀ CHO TRÌNH DUYỆT ---
     BFF thiết lập 2 Cookie bảo mật cao vào HTTP Response:
-        Set-Cookie: __Host-sc_at = accessToken; Max-Age = 15m; HttpOnly; Secure; SameSite=Lax
-        Set-Cookie: __Host-sc_rt = rawRefreshToken; Max-Age = 7d; HttpOnly; Secure; SameSite=Lax
+        Set-Cookie: __Host-sc_at = accessToken; Max-Age = 14m; HttpOnly; Secure; SameSite=Lax; Path=/
+        Set-Cookie: __Host-sc_rt = rawRefreshToken; Max-Age = 7d; HttpOnly; Secure; SameSite=Lax; Path=/
+        # Access cookie sống 14 phút (< JWT 15 phút): hết cookie = biết token đã hết hạn mà không cần gọi backend
 
     BFF chỉ trả về thông tin User cho React (KHÔNG trả token):
         TRẢ VỀ HTTP 201: { data: { user: { id, email, fullName, role } } }
@@ -127,13 +136,18 @@ FUNCTION handleLogin(request):
     GỬI POST tới "/api/auth/login" với { email, password }
 
     # --- BƯỚC 2: EXPRESS BACKEND XÁC THỰC THÔNG TIN ---
-    user = DB.User.findByEmail(email)
-    NẾU KHÔNG TÌM THẤY user:
-        TRẢ VỀ LỖI 401 ("Email hoặc mật khẩu không đúng")  # Thông báo chung để chống dò email
+    RATE LIMIT 1: tối đa 10 lần / 15 phút / IP khách (authLimiter)
+    RATE LIMIT 2: tối đa 50 lần đăng nhập SAI / 15 phút / email (loginEmailLimiter, ADR-034)
+                  -> vượt: 429 RATE_LIMITED
 
-    isPasswordMatch = bcrypt.compare(password, user.passwordHash)
-    NẾU isPasswordMatch == FALSE:
-        TRẢ VỀ LỖI 401 ("Email hoặc mật khẩu không đúng")
+    user = DB.User.findByEmail(email)
+
+    # Luôn chạy bcrypt.compare, kể cả khi không có user: so với một hash giả (NO_USER_HASH)
+    # cùng cost, để thời gian phản hồi không lộ email nào có tài khoản (chống timing attack)
+    isPasswordMatch = bcrypt.compare(password, user?.passwordHash ?? NO_USER_HASH)
+
+    NẾU KHÔNG CÓ user HOẶC isPasswordMatch == FALSE:
+        TRẢ VỀ LỖI 401 INVALID_CREDENTIALS ("Email hoặc mật khẩu không đúng")  # Thông báo chung để chống dò email
 
     # --- BƯỚC 3: CẤP TOKEN PHIÊN MỚI ---
     accessToken = JWT.sign(
@@ -184,8 +198,16 @@ FUNCTION handleAuthenticatedRequest(request):
 
     CHUYỂN TIẾP request sang Express Backend kèm Header:
         Header: "Authorization: Bearer " + accessToken
+        Header: "X-Brand-Slug: " + BRAND_SLUG
         Header: "X-Client-IP: " + IP_Người_Dùng
         Header: "X-Internal-Secret: " + SECRET_NỘI_BỘ
+        Header: "X-Request-Id: " + UUID_mới
+
+    NẾU backend trả 401 (token bị từ chối dù cookie còn):
+        XÓA cookie access (ghi đè Max-Age = 0)
+        TRẢ VỀ 401 ACCESS_EXPIRED nếu còn refresh cookie, ngược lại 401 UNAUTHENTICATED
+    # Lưu ý: proxy() KHÔNG BAO GIỜ tự refresh — chỉ /api/auth/refresh được xoay token.
+    # Admin đi qua relay /api/admin/<path> -> EXPRESS_API/<path> với cùng cơ chế này (ADR-029).
 
     # =========================================================================
     # TẦNG 3: EXPRESS MIDDLEWARE (authenticate.ts)
@@ -206,14 +228,17 @@ FUNCTION handleAuthenticatedRequest(request):
             GỌI next() # Cho phép đi tiếp vào Controller
         BẮT LỖI (CATCH):
             # Dù token hết hạn hay bị giả mạo đều trả cùng 1 mã lỗi để bảo mật
-            TRẢ VỀ LỖI 401 ("Access token is invalid or expired")
+            # (JWT.verify chỉ chấp nhận thuật toán HS256)
+            TRẢ VỀ LỖI 401 UNAUTHENTICATED ("Access token is invalid or expired")
 
     # =========================================================================
     # TẦNG 4: PHÂN QUYỀN VAI TRÒ (requireRole.ts - Nếu là route Admin)
     # =========================================================================
     FUNCTION requireRoleMiddleware("admin"):
+        NẾU KHÔNG CÓ req.user:
+            TRẢ VỀ LỖI 401 UNAUTHENTICATED ("Chưa đăng nhập")
         NẾU req.user.role != "admin":
-            TRẢ VỀ LỖI 403 ("Không đủ quyền truy cập")
+            TRẢ VỀ LỖI 403 FORBIDDEN ("Không đủ quyền truy cập")
         GỌI next()
 ```
 
@@ -276,12 +301,15 @@ FUNCTION bffHandleRefresh(request):
     # GỌI SANG EXPRESS CORE ĐỂ XOAY VÒNG TOKEN
     res = POST "EXPRESS_API/auth/refresh" với { refreshToken }
 
-    NẾU res.thấtBại:
+    NẾU res.status >= 500:
+        TRẢ VỀ nguyên lỗi (GIỮ cookie: backend chỉ tạm lỗi, client có thể thử lại)
+
+    NẾU res.thấtBại (401 INVALID_REFRESH_TOKEN, ...):
         XÓA TOÀN BỘ COOKIE (__Host-sc_at, __Host-sc_rt)
         TRẢ VỀ LỖI 401 ("UNAUTHENTICATED")
 
     # LƯU CẶP TOKEN MỚI VÀO COOKIE
-    Cookie.set("__Host-sc_at", res.accessToken, maxAge = 15m)
+    Cookie.set("__Host-sc_at", res.accessToken, maxAge = 14m)
     Cookie.set("__Host-sc_rt", res.refreshToken, maxAge = 7d)
 
     TRẢ VỀ HTTP 200: { refreshed: true }
@@ -290,61 +318,61 @@ FUNCTION bffHandleRefresh(request):
 ### 5.3. Phía Express Backend: Xoay vòng RTR & Phát hiện tái sử dụng
 
 ```python
-FUNCTION expressRotateRefreshToken(rawToken):
+FUNCTION expressRotateRefreshToken(rawToken):      # token.service.ts → rotateRefreshToken
     tokenHash = sha256(rawToken)
 
-    # BƯỚC 1: TÌM BẢN GHI THEO HASH
+    # BƯỚC 1: TÌM BẢN GHI THEO HASH (ảnh chụp, chưa khoá)
     record = DB.RefreshToken.findFirst(where: { tokenHash: tokenHash })
     NẾU KHÔNG TÌM THẤY record:
         TRẢ VỀ NULL # Token ma, không hợp lệ
 
     # =========================================================================
-    # BƯỚC 2: PHÁT HIỆN TÁI SỬ DỤNG TRÁI PHÉP (AUTOMATIC REUSE DETECTION)
+    # MỌI BƯỚC SAU CHẠY TRONG MỘT TRANSACTION, SAU KHI KHOÁ DÒNG USER
+    # (lockUser: SELECT 1 FROM "User" WHERE id = userId FOR NO KEY UPDATE — ADR-031)
+    # -> mọi thao tác đổi token của cùng một tài khoản chạy lần lượt
     # =========================================================================
-    # NẾU TOKEN NÀY ĐÃ TỪNG BỊ THU HỒI TRƯỚC ĐÂY (revokedAt != NULL)
-    # Nghĩa là: Có kẻ gian đã giữ lại 1 bản copy của token cũ để sử dụng lại!
-    NẾU record.revokedAt != NULL:
-        GHI LOG CẢNH BÁO: "Phát hiện tấn công Replay Attack!"
-        # KÍCH HOẠT CÔNG TẮC HỦY DIỆT: Thu hồi TOÀN BỘ phiên của user này trên mọi thiết bị
-        DB.RefreshToken.updateMany(
-            where: { userId: record.userId, revokedAt: NULL },
+    DB.transaction(async (tx) => {
+        lockUser(tx, record.userId)
+
+        # BƯỚC 2: THU HỒI TOKEN CŨ BẰNG CẬP NHẬT CÓ ĐIỀU KIỆN
+        # Điều kiện gộp luôn "chưa thu hồi" và "chưa hết hạn (TTL 7 ngày)"
+        affectedRows = tx.RefreshToken.updateMany(
+            where: { id: record.id, revokedAt: NULL, expiresAt > NOW },
             data: { revokedAt: NOW }
         )
-        TRẢ VỀ NULL
 
-    # BƯỚC 3: KIỂM TRA HẾT HẠN (TTL 7 NGÀY)
-    NẾU NOW > record.expiresAt:
-        TRẢ VỀ NULL
+        NẾU affectedRows.count != 1:
+            # Token đã bị tiêu (thua cuộc đua, hoặc kẻ gian giữ bản copy cũ) HOẶC đã hết hạn
+            spent = tx.RefreshToken.count(where: { id: record.id, revokedAt != NULL })
 
-    # =========================================================================
-    # BƯỚC 4: THU HỒI TOKEN CŨ BẰNG CẬP NHẬT CÓ ĐIỀU KIỆN (CHỐNG RACE CONDITION)
-    # =========================================================================
-    # Đảm bảo chỉ duy nhất 1 request đổi được trạng thái từ NULL -> NOW
-    affectedRows = DB.RefreshToken.updateMany(
-        where: { id: record.id, revokedAt: NULL },
-        data: { revokedAt: NOW }
-    )
+            # =================================================================
+            # BƯỚC 3: PHÁT HIỆN TÁI SỬ DỤNG TRÁI PHÉP (AUTOMATIC REUSE DETECTION)
+            # =================================================================
+            NẾU spent > 0:
+                # KÍCH HOẠT CÔNG TẮC HỦY DIỆT: Thu hồi TOÀN BỘ phiên của user trên mọi thiết bị
+                tx.RefreshToken.updateMany(
+                    where: { userId: record.userId, revokedAt: NULL },
+                    data: { revokedAt: NOW }
+                )
+            TRẢ VỀ NULL     # controller trả 401 INVALID_REFRESH_TOKEN
 
-    # NẾU có 2 request ập vào cùng tích tắc và request này thua cuộc:
-    NẾU affectedRows.count != 1:
-        # Xử lý như hành vi Replay Attack: Thu hồi toàn bộ session
-        DB.RefreshToken.updateMany(
-            where: { userId: record.userId, revokedAt: NULL },
-            data: { revokedAt: NOW }
-        )
-        TRẢ VỀ NULL
+        # =====================================================================
+        # BƯỚC 4: CẤP PHÁT REFRESH TOKEN MỚI TRONG CÙNG TRANSACTION
+        # =====================================================================
+        newRawToken = crypto.randomBytes(40).toHex()
+        tx.RefreshToken.create({
+            userId: record.userId,
+            tokenHash: sha256(newRawToken),
+            expiresAt: NOW + 7_NGÀY
+        })
 
-    # =========================================================================
-    # BƯỚC 5: CẤP PHÁT REFRESH TOKEN MỚI (XOAY VÒNG THÀNH CÔNG)
-    # =========================================================================
-    newRawToken = crypto.randomBytes(40).toHex()
-    DB.RefreshToken.create({
-        userId: record.userId,
-        tokenHash: sha256(newRawToken),
-        expiresAt: NOW + 7_NGÀY
+        TRẢ VỀ { userId: record.userId, rawToken: newRawToken }
     })
 
-    TRẢ VỀ { userId: record.userId, rawToken: newRawToken }
+# Controller (auth.controller.ts → refresh): ký access token mới từ role hiện tại của user
+# và trả { accessToken, refreshToken }. User đã bị xoá -> 404 USER_NOT_FOUND.
+# Dọn dẹp: worker pruneRefreshTokens.ts xoá mỗi 24h các token đã hết hạn quá 30 ngày
+# (giữ lại 30 ngày để token đã tiêu xuất hiện lại vẫn kích hoạt được Reuse Detection).
 ```
 
 ---
@@ -373,6 +401,10 @@ FUNCTION handleLogout(request):
             data: { revokedAt: NOW }
         )
 
+    # Backend /auth/logout KHÔNG yêu cầu access token (vẫn đăng xuất được khi token đã hết hạn)
+    # và luôn trả 200, kể cả với token lạ.
+    # BFF luôn xóa cookie, kể cả khi gọi backend lỗi.
+
     # --- BƯỚC 4: BFF XÓA COOKIE TRÊN TRÌNH DUYỆT AN TOÀN ---
     # Lưu ý: Không dùng cookies().delete() vì Next.js thiếu cờ Secure,
     # thay vào đó dùng set rỗng với Max-Age = 0:
@@ -391,6 +423,8 @@ FUNCTION handleLogout(request):
 ```python
 FUNCTION handleRequestPasswordReset(request):
     INPUT: email
+    # Trình duyệt gọi BFF POST /api/auth/forgot-password -> EXPRESS_API/auth/request-password-reset
+    RATE LIMIT: 10 lần / 15 phút / IP (authLimiter) VÀ 5 lần / 1 giờ / email (resetEmailLimiter, ADR-034)
 
     user = DB.User.findByEmail(email)
 
@@ -403,25 +437,29 @@ FUNCTION handleRequestPasswordReset(request):
     NẾU KHÔNG TÌM THẤY user:
         TRẢ VỀ HTTP 200: { message: MESSAGE_CHUẨN }
 
-    # Xóa các token reset cũ chưa dùng của user này
-    DB.PasswordResetToken.deleteMany(where: { userId: user.id })
-
     # Tạo token ngẫu nhiên bảo mật 32 bytes (64 hex characters)
     rawResetToken = crypto.randomBytes(32).toHex()
     resetTokenHash = sha256(rawResetToken)
 
-    # Lưu token có thời hạn 1 giờ
-    DB.PasswordResetToken.create({
-        userId: user.id,
-        tokenHash: resetTokenHash,
-        expiresAt: NOW + 1_GIỜ
+    # Thay token cũ bằng token mới trong MỘT transaction có lockUser:
+    # bấm nhiều lần cùng lúc vẫn chỉ còn đúng 1 link dùng được (link mới nhất)
+    DB.transaction(async (tx) => {
+        lockUser(tx, user.id)
+        tx.PasswordResetToken.deleteMany(where: { userId: user.id })
+        tx.PasswordResetToken.create({
+            userId: user.id,
+            tokenHash: resetTokenHash,
+            expiresAt: NOW + 1_GIỜ
+        })
     })
 
-    resetLink = "https://shop.vn/dat-lai-mat-khau?token=" + rawResetToken + "&email=" + email
+    # siteUrl lấy từ env PUBLIC_SITE_URL (backend/config/env.ts), không hardcode domain
+    resetLink = siteUrl + "/dat-lai-mat-khau?token=" + rawResetToken + "&email=" + encodeURIComponent(email)
 
-    # Gửi email bất đồng bộ (không chờ kết quả để tránh chênh lệch thời gian phản hồi)
+    # Gửi email qua SMTP (sendPasswordReset, email.service.ts) bất đồng bộ — không chờ kết quả
+    # để tránh chênh lệch thời gian phản hồi. Lỗi gửi chỉ ghi TÊN lỗi, link không bao giờ vào log.
     CHẠY_NGẦM_KHÔNG_CHỜ:
-        sendEmailResetPassword(to: email, link: resetLink)
+        sendPasswordReset(to: email, link: resetLink)
 
     TRẢ VỀ HTTP 200: { message: MESSAGE_CHUẨN }
 ```
@@ -431,19 +469,20 @@ FUNCTION handleRequestPasswordReset(request):
 ```python
 FUNCTION handleResetPassword(request):
     INPUT: email, token, newPassword
+    # Trình duyệt gọi BFF POST /api/auth/reset-password -> EXPRESS_API/auth/reset-password
+    RATE LIMIT: 10 lần / 15 phút / IP (authLimiter)
+    VALIDATE newPassword: 8–128 ký tự, có hoa, thường, số, ký tự đặc biệt
 
     user = DB.User.findByEmail(email)
-    NẾU KHÔNG CÓ user:
-        TRẢ VỀ LỖI 400 ("Email không hợp lệ")
-
     tokenHash = sha256(token)
     resetToken = DB.PasswordResetToken.findUnique(where: { tokenHash })
 
-    NẾU KHÔNG CÓ resetToken HOẶC resetToken.userId != user.id:
-        TRẢ VỀ LỖI 400 ("Token reset không hợp lệ")
+    # Email lạ và token sai trả CÙNG một lỗi (ADR-030), để endpoint không tiết lộ email nào có tài khoản
+    NẾU KHÔNG CÓ user HOẶC KHÔNG CÓ resetToken HOẶC resetToken.userId != user.id:
+        TRẢ VỀ LỖI 400 INVALID_TOKEN ("Token reset không hợp lệ")
 
     NẾU NOW > resetToken.expiresAt:
-        TRẢ VỀ LỖI 400 ("Token reset đã hết hạn")
+        TRẢ VỀ LỖI 400 EXPIRED_TOKEN ("Token reset đã hết hạn")
 
     newPasswordHash = bcrypt.hash(newPassword, 10)
 
@@ -451,6 +490,9 @@ FUNCTION handleResetPassword(request):
     # THỰC THI TRONG TRANSACTION NGUYÊN TỬ (PRISMA $TRANSACTION)
     # =========================================================================
     DB.transaction(async (tx) => {
+        # BƯỚC 0: KHOÁ USER TRƯỚC (cùng thứ tự với requestPasswordReset, tránh deadlock)
+        lockUser(tx, user.id)
+
         # BƯỚC 1: TIÊU DÙNG TOKEN NGAY LẬP TỨC VỚI ĐIỀU KIỆN COUNT == 1
         # Chống tình huống bấm liên tiếp nhiều lần cùng 1 link
         deleted = tx.PasswordResetToken.deleteMany(where: { id: resetToken.id })
@@ -512,4 +554,8 @@ FUNCTION optionalAuthenticateMiddleware(req, res, next):
 | `FORBIDDEN` | `403` | Người dùng đã đăng nhập nhưng không đủ quyền (Role mismatch). | Hiển thị thông báo "Không đủ quyền truy cập" (không logout). |
 | `INVALID_CREDENTIALS`| `401` | Sai email hoặc mật khẩu khi đăng nhập. | Báo lỗi màu đỏ trên form đăng nhập. |
 | `EMAIL_TAKEN` | `409` | Email đã có người khác đăng ký. | Yêu cầu đổi email hoặc dùng chức năng quên mật khẩu. |
-| `INVALID_TOKEN` | `400` | Token reset password sai hoặc đã bị dùng rồi. | Yêu cầu người dùng yêu cầu lại link mới. |
+| `INVALID_TOKEN` | `400` | Token reset password sai, đã bị dùng rồi, hoặc email không có tài khoản. | Yêu cầu người dùng yêu cầu lại link mới. |
+| `EXPIRED_TOKEN` | `400` | Token reset password quá 1 giờ. | Yêu cầu người dùng yêu cầu lại link mới. |
+| `INVALID_REFRESH_TOKEN` | `401` | (Backend → BFF) Refresh token sai, đã thu hồi hoặc hết hạn. | BFF xóa cookie và trả `UNAUTHENTICATED` cho trình duyệt. |
+| `RATE_LIMITED` | `429` | Vượt giới hạn đăng nhập / đăng ký / đặt lại mật khẩu (theo IP hoặc theo email). | Báo người dùng thử lại sau. |
+| `CROSS_ORIGIN` | `403` | (BFF) Request ghi có header `Origin` khác `NEXT_PUBLIC_SITE_URL`. | Không xảy ra với trang của chính site. |

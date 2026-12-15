@@ -1,6 +1,6 @@
 # 📘 Buổi 2 — Nhật ký: Schema Prisma rút gọn & migrate
 
-> Theo plan: [docs/superpowers/plans/2026-08-21-miniecom-month1-mvp.md](superpowers/plans/2026-08-21-miniecom-month1-mvp.md) — Task 2
+> Theo plan: [docs/superpowers/plans/2026-08-21-miniecom-month1-mvp.md](../superpowers/plans/2026-08-21-miniecom-month1-mvp.md) — Task 2
 
 ## 1. Mục tiêu buổi học
 
@@ -200,4 +200,4 @@ $ docker compose exec -T postgres psql -U miniecom -d miniecom -c "\dt"
    daemon không chạy không có nghĩa là data trong volume bị mất?
 
 ---
-*Buổi tiếp theo: [Buổi 3 — Middleware chuẩn](superpowers/plans/2026-08-21-miniecom-month1-mvp.md#task-3-buổi-3-middleware-chuẩn--error-handler-response-format-validation)*
+*Buổi tiếp theo: [Buổi 3 — Middleware chuẩn](../superpowers/plans/2026-08-21-miniecom-month1-mvp.md#task-3-buổi-3-middleware-chuẩn--error-handler-response-format-validation)*

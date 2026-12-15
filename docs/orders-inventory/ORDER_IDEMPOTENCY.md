@@ -1,6 +1,7 @@
 # Cơ Chế Idempotency Key Chống Tạo Đơn Trùng Đa Tầng (End-to-End Order Idempotency)
 
-> **Dự án:** Petshop E-Commerce (Express 5 + Next.js 14 App Router + PostgreSQL 15+ / Prisma 7)  
+> **Dự án:** Petshop E-Commerce (Express 5 + Next.js 16 App Router + PostgreSQL 15+ / Prisma 7.9)  
+> **Cập nhật:** 2026-12-15 — đối chiếu với code hiện tại.  
 > **Trụ Cột 2:** Chống tạo đơn hàng trùng lặp (Anti-duplicate Order Creation) & Kiểm soát tranh chấp đồng thời (Concurrency Control).
 
 ---
@@ -84,13 +85,13 @@ flowchart TD
 
 ### Tầng 1: Khởi Tạo Idempotency-Key Duy Nhất Theo Phiên Đặt Hàng (Client)
 
-Tại trang thanh toán [`CheckoutView.tsx`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/components/checkout/CheckoutView.tsx#L28):
+Tại trang thanh toán [`CheckoutView.tsx`](../../frontend-petshop/components/checkout/CheckoutView.tsx):
 ```typescript
 // Một key duy nhất đại diện cho nỗ lực checkout này, giữ nguyên khi bấm lại hoặc retry
 const [idempotencyKey] = useState(newIdempotencyKey);
 ```
 
-Hàm tạo key tại [`frontend-petshop/lib/orders.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/lib/orders.ts#L30-L34):
+Hàm tạo key tại [`frontend-petshop/lib/orders.ts`](../../frontend-petshop/lib/orders.ts):
 ```typescript
 export function newIdempotencyKey(): string {
   // Ưu tiên crypto.randomUUID() chuẩn của trình duyệt hiện đại
@@ -110,7 +111,7 @@ export function newIdempotencyKey(): string {
 
 ### Tầng 2: Xác Thực & Chuyển Tiếp Tại Next.js BFF
 
-Tại Next.js Route Handler [`frontend-petshop/app/api/orders/route.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/app/api/orders/route.ts#L5-L21):
+Tại Next.js Route Handler [`frontend-petshop/app/api/orders/route.ts`](../../frontend-petshop/app/api/orders/route.ts) (rút gọn):
 
 ```typescript
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,100}$/;
@@ -119,12 +120,14 @@ export async function POST(request: Request) {
   const blocked = rejectCrossOrigin(request);
   if (blocked) return blocked;
 
+  const body = (await readJson(request)) as { paymentMethod?: unknown; shippingAddress?: unknown; note?: unknown } | null;
   const key = request.headers.get('Idempotency-Key') ?? undefined;
-  
-  // Từ chối ngay nếu định dạng key không hợp lệ (ngăn header injection / rác dữ liệu)
-  if (key !== undefined && !IDEMPOTENCY_KEY.test(key)) {
-    return badRequest();
-  }
+
+  // Từ chối ngay nếu body không phải JSON object hoặc key sai định dạng (400 BAD_REQUEST)
+  if (body === null || typeof body !== 'object' || (key !== undefined && !IDEMPOTENCY_KEY.test(key))) return badRequest();
+
+  // Chỉ chuyển tiếp paymentMethod, 4 trường shippingAddress và note
+  const payload = { ... };
 
   return toResponse(
     await proxy(await sessionJar(), { 
@@ -139,18 +142,19 @@ export async function POST(request: Request) {
 
 BFF đóng vai trò là một reverse proxy thông minh:
 1. Chống CSRF qua hàm `rejectCrossOrigin(request)`.
-2. Kiểm tra độ dài (8 – 100 ký tự) và bảng ký tự an toàn trước khi forward header sang Express backend.
+2. Kiểm tra độ dài (8 – 100 ký tự) và bảng ký tự an toàn trước khi forward header sang Express backend (sai → `400 BAD_REQUEST` từ BFF). Backend vẫn tự kiểm tra lại cùng quy tắc bằng `header('Idempotency-Key')` trong [`backend/routes/order.route.ts`](../../backend/routes/order.route.ts) (sai → `422 VALIDATION_ERROR`).
+3. `proxy()` trong [`frontend-petshop/lib/bff/session.ts`](../../frontend-petshop/lib/bff/session.ts) gắn lại header `Idempotency-Key` khi gọi backend.
 
 ---
 
 ### Tầng 3: Khóa Bi Quan Giỏ Hàng & Xử Lý Tái Bản (Express API)
 
-Đây là **trọng tâm kiến trúc** của toàn bộ cơ chế, nằm trong [`backend/controllers/order.controller.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/order.controller.ts#L82-L103).
+Đây là **trọng tâm kiến trúc** của toàn bộ cơ chế, nằm trong hàm `createOrder` của [`backend/controllers/order.controller.ts`](../../backend/controllers/order.controller.ts) (rút gọn).
 
 ```typescript
 const idempotencyKey = req.get('Idempotency-Key') || null;
 
-const { order, replayed } = await prisma.$transaction(
+const { order, replayed } = await withFreshCode(() => prisma.$transaction(
   async (tx) => {
     // BƯỚC 1: KHÓA BI QUAN DÒNG GIỎ HÀNG CỦA USER
     const locked = await tx.$queryRaw<{ id: string }[]>`
@@ -184,11 +188,13 @@ const { order, replayed } = await prisma.$transaction(
     return { order: created, replayed: false };
   },
   { timeout: 15000 }
-);
+));
 
 // BƯỚC 4: TRẢ MÃ TRẠNG THÁI HTTP PHÙ HỢP
 sendSuccess(res, order, null, replayed ? 200 : 201);
 ```
+
+`withFreshCode()` ([`backend/utils/orderCode.ts`](../../backend/utils/orderCode.ts)) chạy lại toàn bộ transaction khi mã đơn (`code`, dạng `NP-...`) sinh ngẫu nhiên bị trùng (`P2002` trên cột `code`); nó không liên quan tới Idempotency-Key.
 
 #### ❓ Câu hỏi kỹ thuật then chốt: Vì sao BẮT BUỘC phải thực hiện `SELECT ... FOR UPDATE` trên Cart trước khi tra cứu Idempotency Key?
 
@@ -209,11 +215,11 @@ Hãy hình dung nếu **không** khóa dòng `Cart`:
 
 ### Tầng 4: Định Danh Phức Hợp Độc Nhất Tại CSDL (PostgreSQL Engine)
 
-Tại [`backend/prisma/schema.prisma`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/prisma/schema.prisma#L249-L251):
+Tại [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) (rút gọn, migration `20261016120000_add_order_idempotency_key`):
 
 ```prisma
 model Order {
-  id              String      @id @default(cuid())
+  id              String      @id @default(uuid())
   code            String      @unique
   userId          String
   idempotencyKey  String?
@@ -227,7 +233,7 @@ model Order {
    Hệ thống dùng chỉ mục phức hợp `@@unique([userId, idempotencyKey])` thay vì chỉ `@@unique([idempotencyKey])`.  
    *Ý nghĩa an ninh:* Ngăn ngừa kẻ tấn công cố tình gửi đoán trước key của người dùng khác để xem lén thông tin đơn hàng. Ngay cả khi Khách hàng B sử dụng trùng UUID với Khách hàng A, khóa vẫn không bị đụng độ vì thuộc 2 `userId` khác nhau.
 2. **Hỗ trợ giá trị `NULL` trong PostgreSQL:**  
-   PostgreSQL tuân thủ chuẩn SQL: **Nhiều dòng có `idempotencyKey = NULL` vẫn không vi phạm ràng buộc Unique constraint**. Nhờ đó, các đơn hàng tạo bởi Admin hoặc các kênh không truyền key vẫn hoạt động trơn tru.
+   PostgreSQL tuân thủ chuẩn SQL: **Nhiều dòng có `idempotencyKey = NULL` vẫn không vi phạm ràng buộc Unique constraint**. Nhờ đó, các request không gửi header `Idempotency-Key` (key lưu `NULL`) vẫn hoạt động trơn tru.
 
 ---
 
@@ -271,7 +277,7 @@ sequenceDiagram
         Note over PG: Request 1 commit xong -> Request 2 unblock!
         API->>PG: SELECT Order WHERE userId = ... AND idempotencyKey = "key_abc123"
         Note over PG: ĐÃ TÌM THẤY Order do Request 1 vừa tạo!
-        API->>PG: ROLLBACK Transaction (không làm gì thêm)
+        API->>PG: COMMIT Transaction (không ghi gì thêm)
         deactivate PG
         API-->>FE: HTTP 200 OK (Đơn hàng cũ, replayed = true)
         Note over FE: Trả về cùng dữ liệu đơn -> Điều hướng êm đẹp!
@@ -299,7 +305,7 @@ Nếu khách hàng mở 2 tab khác nhau, mỗi tab sẽ mang một `idempotency
 ## 5. Chi Tiết Triển Khai Mã Nguồn (Code Walkthrough)
 
 ### Mã nguồn Client & BFF
-Tại [`frontend-petshop/components/checkout/CheckoutView.tsx`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/components/checkout/CheckoutView.tsx#L73-L92):
+Tại [`frontend-petshop/components/checkout/CheckoutView.tsx`](../../frontend-petshop/components/checkout/CheckoutView.tsx):
 ```typescript
 setSubmitting(true);
 const res = await bffFetch<Order>('/api/orders', {
@@ -313,17 +319,19 @@ const res = await bffFetch<Order>('/api/orders', {
 });
 
 if (res.ok) {
-  await reload(); // Tải lại giỏ hàng (đã được làm rỗng)
+  setPlaced(true);
+  setCheckoutDraft(null);
   router.replace(`/tai-khoan/don-hang/${encodeURIComponent(res.data.code)}?moi=1`);
+  void reload(); // giỏ đã bị backend làm rỗng; không chờ để trang đơn hàng mở nhanh
   return;
 }
 setSubmitting(false);
 ```
 
 ### Mã nguồn Transaction & Row Lock
-Tại [`backend/controllers/order.controller.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/order.controller.ts#L82-L208):
+Tại [`backend/controllers/order.controller.ts`](../../backend/controllers/order.controller.ts) (`createOrder`):
 ```typescript
-const { order, replayed } = await prisma.$transaction(
+const { order, replayed } = await withFreshCode(() => prisma.$transaction(
   async (tx) => {
     const locked = await tx.$queryRaw<{ id: string }[]>`
       SELECT "id" FROM "Cart" WHERE "userId" = ${userId} AND "brandSlug" = ${brandSlug} FOR UPDATE`;
@@ -341,7 +349,7 @@ const { order, replayed } = await prisma.$transaction(
     return { order: created, replayed: false };
   },
   { timeout: 15000 }
-);
+));
 
 sendSuccess(res, order, null, replayed ? 200 : 201);
 ```
@@ -351,9 +359,10 @@ sendSuccess(res, order, null, replayed ? 200 : 201);
 ## 6. Minh Chứng Thực Nghiệm Từ Bộ Kiểm Thử (Automated Test Verification)
 
 ### 1. Test Double-click (2 request đồng thời từ 1 giỏ hàng)
-File [`backend/test/db/order.race.test.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/test/db/order.race.test.ts#L456-L472):
+File [`backend/test/db/order.race.test.ts`](../../backend/test/db/order.race.test.ts) (rút gọn; test này **không** gửi `Idempotency-Key`, nên nó kiểm chứng riêng khoá dòng `Cart`):
 ```typescript
 it('the same customer double-clicking "Đặt hàng" gets ONE order, not two (I5)', async () => {
+  const failures: unknown[] = [];
   for (let i = 0; i < ITER; i += 1) {
     const { variant } = await setupShop(10);
     const [u] = await customersWithCart(1, variant.id, 1);
@@ -365,14 +374,14 @@ it('the same customer double-clicking "Đặt hàng" gets ONE order, not two (I5
     const { stock } = await variantStock(variant.id);
 
     // Bất biến: Đúng 1 đơn hàng và tồn kho chỉ giảm đúng 1
-    expect(orders).toBe(1);
-    expect(stock).toBe(9);
+    if (orders !== 1 || stock !== 9) failures.push({ iteration: i, orders, stock, statuses: statusHistogram(responses) });
   }
+  expect(failures, 'duplicate orders created from one cart').toEqual([]);
 });
 ```
 
 ### 2. Test Retry Storm (5 request giống hệt nhau gửi tới khi request đầu đang chạy)
-File [`backend/test/db/order.race.test.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/test/db/order.race.test.ts#L474-L483):
+File [`backend/test/db/order.race.test.ts`](../../backend/test/db/order.race.test.ts):
 ```typescript
 it('a retry storm (5 identical submits while the first is still running) still yields one order', async () => {
   const { variant } = await setupShop(10);
@@ -388,7 +397,7 @@ it('a retry storm (5 identical submits while the first is still running) still y
 ```
 
 ### 3. Bảng tổng hợp các kịch bản kiểm thử trong bộ test
-Tại [`backend/test/db/order.idempotency.test.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/test/db/order.idempotency.test.ts):
+Tại [`backend/test/db/order.idempotency.test.ts`](../../backend/test/db/order.idempotency.test.ts):
 
 | Kịch bản kiểm thử | Mô tả chi tiết | Kết quả thực tế |
 | :--- | :--- | :---: |
@@ -399,7 +408,7 @@ Tại [`backend/test/db/order.idempotency.test.ts`](file:///Users/tanghuynhtuant
 | **New Key with Empty Cart** | Gửi một key mới sau khi giỏ hàng đã được thanh toán xong. | Trả về `422 CART_EMPTY`. |
 | **Reusing Key on Refilled Cart** | Thêm đồ mới vào giỏ nhưng gửi lại key cũ của đơn trước. | Trả về `200 OK` của đơn hàng cũ, giỏ hàng mới còn nguyên vẹn không bị xóa. |
 | **Multi-User Isolation** | Hai khách hàng A và B ngẫu nhiên dùng cùng một key `shared-key-123`. | Tạo thành công 2 đơn hàng khác nhau (`201`), thuộc về 2 `userId` khác nhau, bảo mật tuyệt đối. |
-| **Input Validation** | Gửi key quá ngắn (<8 ký tự), quá dài (>100 ký tự), hoặc ký tự lạ. | Bị từ chối ngay lập tức với mã `422`, không ghi nhận dữ liệu thừa. |
+| **Input Validation** | Gửi thẳng backend key quá ngắn (<8 ký tự), quá dài (>100 ký tự), có khoảng trắng hoặc chuỗi SQL. | Bị từ chối ngay lập tức với mã `422`, không ghi nhận dữ liệu thừa (qua BFF thì bị chặn sớm hơn với `400`). |
 | **No-Key Fallback** | Không gửi header `Idempotency-Key` (chế độ thường). | Request 1 tạo đơn `201`, request 2 gửi lại khi giỏ rỗng trả về `422 CART_EMPTY`. |
 
 ---

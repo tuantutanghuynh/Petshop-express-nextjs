@@ -1,6 +1,8 @@
 # TẬP 00: GIẢI NGỐ CÁC KHÁI NIỆM & TRỤ CỘT KIẾN TRÚC CỐT LÕI
 ## (System Architecture & E-Commerce Engineering Fundamentals)
 
+> **Cập nhật:** 2026-12-15 (đối chiếu code hiện tại)  
+>
 > **Mục tiêu bài học:**  
 > Dành cho người chưa từng làm việc với hệ thống lớn. Bài viết này sẽ "bình dân học vụ" hóa toàn bộ các khái niệm hóc búa nhất của một hệ thống bán hàng thực chiến: Concurrency (Xử lý đồng thời), Bán khống, Khóa dòng (Row Locking), Deadlock, Sổ cái kế toán kép, Tính lũy linh (Idempotency), Máy trạng thái (State Machine), SEO 308 và Bộ nhớ đệm On-Demand ISR.
 
@@ -12,24 +14,22 @@
 Hãy tưởng tượng một tòa nhà trung tâm thương mại cao tầng. Hệ thống móng nhà, thang máy, đường điện và nước được dùng chung. Nhưng mỗi tầng hoặc mỗi ki-ốt lại là một thương hiệu độc lập (ví dụ: ki-ốt thời trang A và ki-ốt bánh kẹo B). Khách bước vào ki-ốt nào thì chỉ thấy hàng hóa, nhân viên và hóa đơn của ki-ốt đó, không thể nào cầm hóa đơn ki-ốt B sang ki-ốt A để đòi đồ.
 
 ### 1.2. Vấn đề trong phần mềm
-Dự án Petshop quản lý đồng thời nhiều cửa hàng/nhãn hàng khác nhau (ví dụ: chuỗi bánh kẹo thú cưng Woofle và Meowcaron).
+Backend của dự án phục vụ chung nhiều storefront trên cùng một database: shop thú cưng **Woofle & Meowcaron** (slug `petshop`, `BRAND_SLUG` trong `frontend-petshop/lib/site.ts`) và một shop gốm cũ (`gomsu`, di sản đa thương hiệu).
 - Nếu mỗi cửa hàng dựng một Server và một Database riêng: Chi phí duy trì cực kỳ tốn kém, khó nâng cấp mã nguồn đồng loạt.
 - Nếu gộp chung: Làm sao bảo đảm nhân viên cửa hàng này không nhìn thấy đơn hàng của cửa hàng kia? Làm sao bảo đảm khách đặt hàng bên web A thì sản phẩm không bị hiển thị nhầm sang web B?
 
 ### 1.3. Giải pháp kỹ thuật trong hệ thống
 Hệ thống sử dụng mô hình **Shared Database, Shared Schema with Discriminator Column**:
-1. Tất cả các bảng dữ liệu (Sản phẩm, Danh mục, Giỏ hàng, Đơn hàng) đều có một cột tên là `brandSlug` (ví dụ: `'woofle'`, `'meowcaron'`).
-2. Mọi Request từ người dùng gửi lên đều phải kèm một Header HTTP có tên là:
+1. Mỗi thương hiệu là một **danh mục gốc** (`Category` có `parentId = null`, ví dụ `petshop`); sản phẩm thuộc thương hiệu nào là do danh mục của nó nằm trong cây con của gốc đó. Các bảng giao dịch `Cart`, `Order`, `QuoteRequest` có thêm cột `brandSlug`.
+2. Request giỏ hàng / đơn hàng / báo giá / admin gửi lên Express phải kèm Header HTTP:
    ```http
-   X-Brand-Slug: woofle
+   X-Brand-Slug: petshop
    ```
-3. Một Middleware chặn ở cổng Backend (`resolveBrand.ts`) sẽ đọc Header này:
-   - Tra cứu xem thương hiệu có tồn tại và đang hoạt động (`active`) hay không.
-   - Gắn đối tượng `req.brand` vào ngữ cảnh của request.
-   - Bất kỳ câu truy vấn cơ sở dữ liệu nào sau đó đều tự động được chèn thêm điều kiện:
-     ```sql
-     WHERE "brandSlug" = req.brand.slug
-     ```
+   Trình duyệt không tự gửi header này: Next.js BFF gắn nó khi chuyển tiếp (`frontend-petshop/lib/bff/session.ts`).
+3. Middleware `backend/middlewares/resolveBrand.ts` đọc Header này:
+   - Thiếu header → `400 BRAND_REQUIRED`; slug không phải danh mục gốc → `404 BRAND_NOT_FOUND`.
+   - Gắn `req.brand = { slug, categoryIds }` (`categoryIds` = toàn bộ cây danh mục của thương hiệu).
+   - Controller tự thêm điều kiện: `WHERE "brandSlug" = req.brand.slug` cho giỏ / đơn / báo giá, hoặc `categoryId IN req.brand.categoryIds` khi admin đụng sản phẩm, danh mục (ngoài cây → 404).
 $\rightarrow$ Kết quả: Toàn bộ dữ liệu của từng thương hiệu được ngăn cách an toàn tuyệt đối, dùng chung tài nguyên máy chủ nhưng không bao giờ "chạm mặt" nhau.
 
 ---
@@ -130,8 +130,10 @@ Hậu quả: PostgreSQL sẽ phát hiện ra vòng tròn chờ đợi này và b
 Quy tắc vàng: **Mọi giao dịch trong toàn hệ thống, khi cần khóa nhiều mặt hàng, BẮT BUỘC phải sắp xếp danh sách các mặt hàng theo thứ tự ID tăng dần trước khi thực thi!**
 
 ```typescript
-// Trước khi chạy vòng lặp trừ kho, luôn luôn sắp xếp:
-const sortedItems = [...cartItems].sort((a, b) => a.variantId.localeCompare(b.variantId));
+// backend/utils/orderItems.ts — mọi luồng đụng kho đều đi qua hàm này trước khi khóa:
+export function inLockOrder<T extends { variantId: string | null }>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => ((a.variantId ?? '') < (b.variantId ?? '') ? -1 : 1));
+}
 ```
 Bây giờ:
 - Cả Khách 1 và Khách 2 đều bắt buộc phải xin khóa X trước, rồi mới được xin khóa Y.
@@ -164,12 +166,15 @@ Hệ thống Petshop sử dụng **Kiến trúc Sổ cái biến động kho (`I
      - `variantId`: Sản phẩm nào?
      - `delta`: Thay đổi bao nhiêu? (Ví dụ: `-2` khi bán hàng, `+10` khi nhập kho, `-1` do chuột cắn hỏng).
      - `quantityAfter`: Tồn kho ngay sau khi thay đổi là bao nhiêu?
-     - `reason`: Lý do (`SALE` - Bán, `PURCHASE` - Nhập, `DAMAGED` - Hỏng, `RETURN` - Khách trả, `CANCEL_RESTOCK` - Hủy đơn hoàn kho).
+     - `reason`: Lý do (`OPENING` - Tồn đầu khi tạo biến thể, `PURCHASE` - Nhập, `DAMAGED` - Hỏng, `RETURN` - Khách trả, `OTHER` - Khác, `STOCKTAKE` - Kiểm kê, `SALE` - Bán (COD / chuyển khoản đã xác nhận), `CANCEL_RESTOCK` - Hủy đơn hoàn kho).
+     - `sku`, `note`: SKU chụp lại tại thời điểm ghi (sổ vẫn còn khi biến thể bị xoá), ghi chú.
      - `userId` / `orderId`: Ai làm? Liên quan đơn hàng nào?
      - `seq`: Số thứ tự tăng dần tự động (để biết thứ tự chính xác từng sự kiện).
 
 **Bất biến kế toán (Accounting Invariant):**
 $$\sum \text{delta} \text{ (tổng toàn bộ lịch sử)} \equiv \text{stockQuantity hiện tại}$$
+Lưu ý: lượng **giữ chỗ** cho đơn chuyển khoản (`reservedQuantity`) không phải biến động kho vật lý nên không ghi sổ. Các hàm ghi sổ nằm ở `backend/services/inventory.service.ts` (`claimForSale`, `recordSale`, `sellReserved`, `restockCancelled`, `adjustStockByAdmin`, `recordOpening`).
+
 Bất kỳ lúc nào kiểm toán viên bấm nút đối chiếu, tổng các số cộng/trừ trong sổ cái phải bằng y xì con số đang hiển thị trên kệ. Nếu lệch dù chỉ 1 đơn vị, hệ thống sẽ báo động đỏ ngay lập tức!
 
 ---
@@ -194,21 +199,21 @@ Nếu Backend không có cơ chế chặn: **3 đơn hàng sẽ được tạo r
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Trình duyệt (Frontend)
-    participant API as Backend Express
+    actor Client as Trình duyệt (CheckoutView)
+    participant API as Next.js BFF (/api/orders) → Backend Express
     participant DB as PostgreSQL
 
-    Note over Client: Frontend tự sinh mã ngẫu nhiên: UUID v4<br/>Idempotency-Key: "order_req_abc123"
-    Client->>API: Lần 1: POST /api/v1/orders (Kèm Key)
-    API->>DB: Kiểm tra xem đã có đơn nào với Key này chưa?
+    Note over Client: CheckoutView sinh 1 key cho mỗi lần mở trang checkout<br/>Idempotency-Key: "order_req_abc123"
+    Client->>API: Lần 1: POST /api/orders → POST /api/v1/orders (Kèm Key)
+    API->>DB: Khóa dòng Cart (FOR UPDATE), rồi kiểm tra (userId, idempotencyKey) đã có đơn chưa?
     DB-->>API: Chưa có!
     API->>DB: Trừ kho, tạo đơn hàng mới, lưu Key vào bảng Order
-    DB-->>API: Tạo thành công đơn mã NP-261118-X9Z8Y1
+    DB-->>API: Tạo thành công đơn mã NP-261118-X9Z8Y1 (HTTP 201)
     Note over API,Client: Giả sử mạng bị đứt, gói tin phản hồi bị rơi trên đường đi!
 
     Note over Client: Khách bấm lại nút Đặt hàng lần 2<br/>Vẫn gửi kèm Idempotency-Key: "order_req_abc123"
     Client->>API: Lần 2: POST /api/v1/orders (Cùng Key)
-    API->>DB: Kiểm tra xem đã có đơn nào với Key này chưa?
+    API->>DB: Khóa Cart, kiểm tra (userId, idempotencyKey)
     DB-->>API: ĐÃ TỒN TẠI đơn mã NP-261118-X9Z8Y1!
     API-->>Client: Trả về ngay lập tức kết quả của đơn cũ (HTTP 200)
     Note over Client: KHÔNG trừ kho thêm lần nào! Không tạo đơn trùng!
@@ -232,18 +237,20 @@ stateDiagram-v2
     [*] --> CONFIRMED: Khách chọn COD (Trừ kho ngay)
     
     PENDING_PAYMENT --> CONFIRMED: Admin xác nhận đã nhận tiền (sellReserved)
-    PENDING_PAYMENT --> CANCELLED: Khách tự hủy HOẶC Hết hạn 24h (Nhả giữ chỗ)
+    PENDING_PAYMENT --> CANCELLED: Admin hủy HOẶC Hết hạn 24h - worker releaseExpiredOrders (Nhả giữ chỗ)
     
     CONFIRMED --> PROCESSING: Admin đóng gói giao cho Shipper
-    CONFIRMED --> CANCELLED: Admin hủy đơn (Hoàn lại kho vật lý)
+    CONFIRMED --> CANCELLED: Admin hủy đơn (Hoàn lại kho vật lý; đã trả tiền → REFUND_PENDING)
     
-    PROCESSING --> COMPLETED: Shipper giao thành công (Tự động thu tiền COD)
+    PROCESSING --> COMPLETED: Admin đánh dấu giao thành công (COD chuyển sang PAID)
     
     COMPLETED --> [*]
     CANCELLED --> [*]
 ```
 
-**Nguyên tắc cốt tử:** Bất kỳ hàm nào muốn đổi trạng thái đơn hàng đều phải chạy qua hàm kiểm tra nghiêm ngặt `assertTransition(from, to)`. Nếu ai đó cố tình gửi lệnh chuyển từ `CANCELLED` sang `PROCESSING`, hệ thống sẽ ném lỗi ngay: `409 INVALID_STATE_TRANSITION` để bảo vệ sự trong sạch của dữ liệu.
+Khách hàng hiện **không** tự hủy đơn được (chưa có route). Thời hạn giữ hàng là `PAYMENT_WINDOW_HOURS = 24` (`backend/constants/order.ts`), bảng chuyển trạng thái là `ORDER_TRANSITIONS` cùng file.
+
+**Nguyên tắc cốt tử:** Bất kỳ hàm nào muốn đổi trạng thái đơn hàng đều phải chạy qua hàm kiểm tra nghiêm ngặt `assertTransition(from, to)`, **và** câu UPDATE còn kèm điều kiện trạng thái cũ (đơn vừa bị đổi bởi thao tác khác → `409 ORDER_STATE_CHANGED`). Nếu ai đó cố tình gửi lệnh chuyển từ `CANCELLED` sang `PROCESSING`, hệ thống sẽ ném lỗi ngay: `409 INVALID_STATE_TRANSITION` để bảo vệ sự trong sạch của dữ liệu.
 
 ---
 
@@ -258,15 +265,15 @@ Nếu làm theo cách thông thường:
 - Ai click vào link cũ trên Google sẽ gặp ngay trang trắng bệch: `404 Not Found`.
 - Google bot quét thấy lỗi 404 sẽ lập tức xóa bay bài viết khỏi bảng xếp hạng tìm kiếm! Thiệt hại doanh thu vô cùng lớn.
 
-### 7.2. Giải pháp kỹ thuật: Bảng lưu vết Redirect & Mã HTTP 308 (ADR-018)
+### 7.2. Giải pháp kỹ thuật: Bảng lưu vết Redirect & Mã HTTP 308 (ADR-017, ADR-018)
 Hệ thống tạo ra 2 bảng chuyên dụng: `ProductSlugRedirect` và `CategorySlugRedirect`.
 1. Khi admin đổi slug từ `A` sang `B`:
    - Slug mới trong bảng `Product` đổi thành `B`.
-   - Một dòng mới được chèn vào `ProductSlugRedirect`: `oldSlug = A`, `newSlug = B`.
+   - Một dòng mới được chèn vào `ProductSlugRedirect`: `oldSlug = A`, `productId = <id sản phẩm>` (slug hiện tại luôn đọc từ `Product`, nên đổi tên nhiều lần vẫn trỏ đúng).
 2. Khi khách hàng hoặc Google bot truy cập vào link `A`:
-   - Backend tìm trong bảng `Product` không thấy `A`.
-   - Backend liền tra cứu trong bảng `ProductSlugRedirect`.
-   - Thấy `A` trỏ tới `B` $\rightarrow$ Trả về mã phản hồi:
+   - Trang `app/san-pham/[slug]/page.tsx` (Server Component) không tìm thấy sản phẩm `A`.
+   - Next.js gọi `resolveProductSlug(A)` → `GET /api/v1/products/resolve/A`; backend tra `ProductSlugRedirect` và trả slug hiện tại (danh mục: `GET /api/v1/categories/resolve/:slug`).
+   - Thấy `A` trỏ tới `B` $\rightarrow$ Next.js gọi `permanentRedirect()`, trả về mã phản hồi:
      ```http
      HTTP/1.1 308 Permanent Redirect
      Location: /san-pham/pate-royal-canin-cho-cho-con
@@ -284,18 +291,18 @@ Hệ thống tạo ra 2 bảng chuyên dụng: `ProductSlugRedirect` và `Catego
 - **Nếu dùng Static Site Generation (SSG thuần):** Trang web chạy siêu nhanh như chớp vì đã sinh sẵn file HTML. Nhưng khổ nỗi: Admin vừa đổi giá sản phẩm từ 100k thành 80k, khách vào web vẫn thấy giá cũ 100k! Phải chờ build lại cả trang web 15 phút sau mới thấy giá mới!
 
 ### 8.2. Giải pháp On-Demand ISR (Incremental Static Regeneration)
-Next.js 14 cung cấp cơ chế **Gắn thẻ bộ nhớ đệm (Cache Tags)**:
-1. Khi trang web tải danh sách sản phẩm, nó đính kèm thẻ nhận diện:
+Next.js 16 cung cấp cơ chế **Gắn thẻ bộ nhớ đệm (Cache Tags)**:
+1. Khi trang web tải danh sách sản phẩm (`frontend-petshop/services/catalog.ts` → `apiFetch` trong `lib/apiClient.ts`), nó đính kèm thẻ nhận diện:
    ```typescript
-   fetch('/api/v1/products', { next: { tags: ['products'] } });
+   apiFetch(`/products?${params}`, { next: { revalidate: 300, tags: ['products'] } });
    ```
    Next.js lưu kết quả này thành file HTML tĩnh siêu nhẹ. Khách hàng truy cập sẽ nhận được trang web trong 0.05 giây.
 2. Khi Admin vào trang quản trị bấm nút "Lưu thay đổi sản phẩm":
-   - Ngay sau khi Database lưu xong, Backend gọi một tín hiệu ngầm sang Next.js:
+   - Ngay sau khi API lưu thành công, trang admin gọi `revalidateStorefront(['products'])` (`frontend-petshop/lib/adminRevalidate.ts`) → `POST /api/revalidate` (route handler của Next.js, kiểm tra với backend rằng cookie phiên là của admin):
      ```typescript
-     revalidateTag('products');
+     revalidateTag(tag, { expire: 0 });
      ```
-   - Next.js lập tức xóa file cache tĩnh cũ và nạp dữ liệu mới vào đúng thẻ `'products'` trong tích tắc.
+   - Next.js lập tức đánh dấu cache của thẻ `'products'` hết hạn; khách tiếp theo nhận dữ liệu mới. Nếu bước này lỗi, cache vẫn tự hết hạn sau tối đa 5 phút (`revalidate: 300`).
 $\rightarrow$ **Khách hàng vừa được trải nghiệm tốc độ tên lửa của trang tĩnh, vừa nhìn thấy dữ liệu mới nhất của admin ngay trong lần tải trang tiếp theo!**
 
 ---

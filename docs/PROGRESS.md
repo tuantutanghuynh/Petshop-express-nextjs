@@ -1,5 +1,11 @@
 # Progress Log
 
+## 2026-12-15 — Cập nhật và sắp xếp lại tài liệu
+**Đã làm:** đối chiếu các tài liệu với code và sửa chỗ sai: Next.js 16, BFF với cookie httpOnly, giữ hàng 24 giờ, 5 worker, ADR-029 → 034, tên route / hàm / hằng số. Bỏ link `file:///` riêng của máy, sửa link tương đối và mục lục trong trang. Thêm mục lục `docs/README.md`. Viết lại `README.md` và `frontend-petshop/README.md`; cập nhật các thông tin đã cũ trong `CLAUDE.md` (không đổi quy tắc làm việc).
+**Sắp xếp:** `backend-alternatives/` → `guides/` (thêm `MOBILE_FLUTTER_GUIDE.md`); `BACKEND_IMPROVEMENT_SPEC*.md`, `schema.sql` → `archive/`; xoá `security/SESSION_SECURITY_AND_RTR.md` (trùng hệt `AUTHENTICATION.md`). `FULL_PROJECT_AUDIT_REPORT.md` chuyển vào `project-docs/` (chỉ ở máy local, không lên git).
+**Giữ nguyên nội dung:** `superpowers/`, `learning/` (chỉ sửa link), các mục cũ của nhật ký và ADR.
+**Kiểm chứng:** script dò link: 495 link trong 96 file `.md`, chỉ còn 4 link hỏng trong `archive/` (trỏ tới file chỉ có trong đề xuất cũ). Không đổi code.
+
 ## 2026-12-14 — Bốn điểm nhỏ từ lần rà ngoài
 **Đã làm:** chiến dịch bản tin đã huỷ giữ nguyên số người nhận khi có người huỷ nhận tin sau đó; link ảnh biến thể lúc tạo sản phẩm theo cùng luật với ảnh sản phẩm; `GET /quote-requests/mine` kiểm tra đăng nhập trước khi đọc database; CSP (vẫn Report-Only) thêm `frame-ancestors 'none'`.
 **Không làm, có chủ đích:** thoát sớm trong `patchVariant()` khi không có gì đổi. `ProductVariant` không có `updatedAt` nên chưa có vấn đề, và API sửa biến thể cần kết quả trả về của hàm này.

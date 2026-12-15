@@ -1,6 +1,7 @@
 # Kiểm Soát Tranh Chấp Đồng Thời & Chống Bán Khống Tuyệt Đối (Concurrency Control & Anti-Overselling)
 
-> **Dự án:** Petshop E-Commerce (Express 5 + PostgreSQL 15+ / Prisma 7 + Next.js 14)  
+> **Dự án:** Petshop E-Commerce (Express 5 + PostgreSQL 15+ / Prisma 7.9 + Next.js 16)  
+> **Cập nhật:** 2026-12-15 — đối chiếu với code hiện tại (ADR-004, ADR-007, ADR-031).  
 > **Phạm vi kỹ thuật:** Quản lý kho hàng cấp độ vi giây, ngăn chặn bán khống (Flash Sale Race Conditions), phòng chống Deadlock và toàn vẹn dữ liệu kế toán kho.
 
 ---
@@ -68,7 +69,7 @@ Hệ thống Petshop triển khai mô hình phòng thủ 3 tầng khép kín nh�
 ```mermaid
 graph TD
     subgraph T2 ["Tầng 2: Phòng Ngừa Deadlock (Client Side / Controller)"]
-        Sort["Deterministic ID Ordering\nitems.sort((a,b) => a.variantId < b.variantId ? -1 : 1)"]
+        Sort["Deterministic ID Ordering\ninLockOrder(items): sắp theo variantId"]
     end
 
     subgraph T1 ["Tầng 1: Cập Nhật Nguyên Tử Có Điều Kiện (Database Engine)"]
@@ -89,7 +90,7 @@ graph TD
 
 Thay vì đọc dữ liệu lên RAM rồi mới ghi, dự án **đẩy toàn bộ biểu thức điều kiện và phép tính xuống một câu lệnh SQL duy nhất** được thực thi nguyên tử (atomic) bên trong transaction của PostgreSQL.
 
-Mã nguồn tại [`backend/services/inventory.service.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/services/inventory.service.ts#L48-L53):
+Mã nguồn tại [`backend/services/inventory.service.ts`](../../backend/services/inventory.service.ts) (hàm `claimForSale`):
 
 ```typescript
 export async function claimForSale(tx: Tx, variantId: string, quantity: number): Promise<boolean> {
@@ -125,15 +126,19 @@ Khi một đơn hàng có nhiều sản phẩm, nếu hai khách hàng cùng đ�
 - **Hậu quả:** Khách A đợi Khách B nhả SP 2, Khách B đợi Khách A nhả SP 1 $\rightarrow$ **PostgreSQL phát hiện chu kỳ bế tắc (Deadlock detected)** sau `deadlock_timeout` (mặc định 1s) và chủ động ngắt kết nối (abort/kill) một trong hai transaction, gây lỗi HTTP 500 cho người dùng.
 
 #### Giải pháp trong dự án:
-Tại [`backend/controllers/order.controller.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/order.controller.ts#L121-L126):
+Thứ tự khoá dùng chung nằm ở hàm `inLockOrder()` trong [`backend/utils/orderItems.ts`](../../backend/utils/orderItems.ts), được gọi ở mọi luồng đụng biến thể của đơn: `createOrder`, `confirmPayment`, `cancelOrder` ([`order.controller.ts`](../../backend/controllers/order.controller.ts)) và worker [`releaseExpiredOrders.ts`](../../backend/workers/releaseExpiredOrders.ts):
 
 ```typescript
-// Claim stock in a fixed order (by variant id) so two orders containing the same products
-// always lock rows in the same sequence. Without this, order A holding variant 1 while order B
-// holds variant 2 — each waiting for the other — is a deadlock the database can only resolve by
-// killing one of them.
-const items = [...cartItems].sort((a, b) => (a.variantId < b.variantId ? -1 : 1));
+// The one order in which every order flow (checkout, confirm, cancel, expiry) takes variant rows.
+// Compared in JavaScript on purpose: the database may sort text by other rules (its collation).
+export function inLockOrder<T extends { variantId: string | null }>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => ((a.variantId ?? '') < (b.variantId ?? '') ? -1 : 1));
+}
 ```
+
+Trong `createOrder`, trước khi trừ kho còn có một khoá nữa: `SELECT "id" FROM "Cart" ... FOR UPDATE` trên dòng giỏ hàng của khách, để hai lần bấm "Đặt hàng" cùng lúc phải xếp hàng (xem `ORDER_IDEMPOTENCY.md`).
+
+Quy ước thứ tự khoá toàn hệ thống (ADR-031): **`Product` trước `ProductVariant`**; các biến thể theo `variantId` tăng dần. Luồng admin đổi biến thể gọi `lockProduct()` ([`backend/services/catalog.service.ts`](../../backend/services/catalog.service.ts)) trước, rồi mới khoá các dòng `ProductVariant` (ví dụ `assertNothingHeld()` trong [`backend/services/productAdmin.service.ts`](../../backend/services/productAdmin.service.ts) khoá biến thể `ORDER BY "id" FOR UPDATE`).
 
 Bằng cách luôn sắp xếp danh sách sản phẩm theo thứ tự tăng dần của `variantId` trước khi thực thi bất kỳ câu lệnh SQL khóa dòng nào, mọi giao dịch trong hệ thống luôn xin khóa tài nguyên theo cùng một chiều duy nhất. Điều này **loại bỏ điều kiện "Chờ đợi vòng tròn" (Circular Wait)**, triệt tiêu 100% rủi ro Deadlock giữa các phiên mua hàng đồng thời.
 
@@ -143,7 +148,7 @@ Bằng cách luôn sắp xếp danh sách sản phẩm theo thứ tự tăng d�
 
 Tranh chấp không chỉ xảy ra giữa các khách hàng mua hàng, mà còn xảy ra giữa **khách hàng đang checkout** và **nhân viên kho (Admin) đang thực hiện kiểm kê hoặc điều chỉnh kho thực tế**.
 
-Mã nguồn tại [`backend/services/inventory.service.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/services/inventory.service.ts#L80-L100):
+Mã nguồn tại [`backend/services/inventory.service.ts`](../../backend/services/inventory.service.ts) (hàm `adjustStockByAdmin`, comment tiếng Việt thêm cho tài liệu):
 
 ```typescript
 export async function adjustStockByAdmin(tx: Tx, variantId: string, input: AdminMovement, userId: string) {
@@ -164,6 +169,9 @@ export async function adjustStockByAdmin(tx: Tx, variantId: string, input: Admin
       `Không thể đặt tồn kho thấp hơn ${row.reservedQuantity} đang giữ cho đơn chờ thanh toán`
     );
   }
+  if (newStock > MAX_DB_INT) {
+    throw new ApiError(422, 'VALIDATION_ERROR', 'Tồn kho vượt giới hạn cho phép');
+  }
 
   // 3. Cập nhật tồn kho và ghi sổ cái kiểm toán
   await tx.productVariant.update({ where: { id: variantId }, data: { stockQuantity: newStock } });
@@ -174,6 +182,8 @@ export async function adjustStockByAdmin(tx: Tx, variantId: string, input: Admin
     note: input.note ?? null,
     userId,
   });
+
+  return tx.productVariant.findUniqueOrThrow({ where: { id: variantId } });
 }
 ```
 
@@ -184,7 +194,7 @@ export async function adjustStockByAdmin(tx: Tx, variantId: string, input: Admin
 
 ## 3. Mô Hình Quản Lý Tồn Kho Kép: `stockQuantity` vs `reservedQuantity`
 
-Hệ thống thiết kế bảng [`ProductVariant`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/prisma/schema.prisma#L112-L113) với 2 cột quản lý tồn kho độc lập:
+Hệ thống thiết kế bảng `ProductVariant` ([`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma)) với 2 cột quản lý tồn kho độc lập:
 - `stockQuantity`: Số lượng hàng hóa vật lý thực tế đang hiện diện trong kho.
 - `reservedQuantity`: Số lượng hàng hóa đang được **tạm giữ** cho các đơn chuyển khoản ngân hàng chưa thanh toán.
 
@@ -202,10 +212,11 @@ stateDiagram-v2
     OnShelf --> CodSold: Checkout COD\n(claimForSale: stock - 1)
     OnShelf --> Reserved: Checkout Chuyển Khoản\n(reserved + 1)
     
-    Reserved --> OnShelf: Hết hạn thanh toán / Hủy đơn\n(releaseExpiredOrders: reserved - 1)
+    Reserved --> OnShelf: Hết hạn thanh toán / Hủy đơn\n(releaseExpiredOrders / cancelOrder: reserved - 1)
     Reserved --> TransferSold: Admin xác nhận nhận tiền\n(sellReserved: stock - 1 & reserved - 1)
     
     CodSold --> OnShelf: Hủy đơn COD trước khi giao\n(restockCancelled: stock + 1)
+    TransferSold --> OnShelf: Hủy đơn đã trả tiền (CONFIRMED)\n(restockCancelled: stock + 1, paymentStatus REFUND_PENDING)
 ```
 
 ---
@@ -217,8 +228,9 @@ stateDiagram-v2
    SET "stockQuantity" = "stockQuantity" - ${quantity}
    WHERE "id" = ${variantId} AND "stockQuantity" - "reservedQuantity" >= ${quantity}
    ```
-2. **Ghi sổ cái:** Ghi ngay dòng `SALE` vào bảng `InventoryMovement` với delta âm (`-quantity`).
-3. **Nếu Hủy Đơn:** Gọi hàm [`restockCancelled()`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/services/inventory.service.ts#L70-L74) để cộng ngược lại `stockQuantity` và ghi nhận biến động `CANCEL_RESTOCK`.
+   (hàm `claimForSale()`); đơn được tạo luôn ở trạng thái `CONFIRMED`, `paymentStatus = UNPAID`.
+2. **Ghi sổ cái:** Sau khi tạo `Order`, `recordSale()` ghi dòng `SALE` vào bảng `InventoryMovement` với delta âm (`-quantity`), cùng transaction.
+3. **Nếu Hủy Đơn:** `cancelOrder` gọi hàm `restockCancelled()` ([`inventory.service.ts`](../../backend/services/inventory.service.ts)) để cộng ngược lại `stockQuantity` và ghi nhận biến động `CANCEL_RESTOCK`. Đơn COD giữ `paymentStatus = UNPAID`.
 
 ---
 
@@ -229,8 +241,8 @@ stateDiagram-v2
    SET "reservedQuantity" = "reservedQuantity" + ${item.quantity}
    WHERE "id" = ${item.variantId} AND "stockQuantity" - "reservedQuantity" >= ${item.quantity}
    ```
-2. **Gắn hạn thanh toán (TTL):** Đơn hàng được gắn mốc thời gian hết hạn [`expiresAt`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/order.controller.ts#L177) (mặc định sau 2 giờ).
-3. **Khi Khách Chuyển Khoản Thành Công:** Admin hoặc Webhook xác nhận thanh toán qua hàm [`sellReserved()`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/services/inventory.service.ts#L61-L67):
+2. **Gắn hạn thanh toán (TTL):** Đơn hàng (`PENDING_PAYMENT`, `paymentStatus = PENDING`) được gắn mốc `expiresAt = now + PAYMENT_WINDOW_HOURS` — hằng số `PAYMENT_WINDOW_HOURS = 24` trong [`backend/constants/order.ts`](../../backend/constants/order.ts), tức **giữ hàng 24 giờ**.
+3. **Khi Khách Chuyển Khoản Thành Công:** Admin xác nhận thanh toán (`confirmPayment`; webhook cổng thanh toán **chưa làm**) qua hàm `sellReserved()` ([`inventory.service.ts`](../../backend/services/inventory.service.ts)):
    ```sql
    UPDATE "ProductVariant"
    SET "stockQuantity" = "stockQuantity" - ${quantity},
@@ -238,7 +250,7 @@ stateDiagram-v2
    WHERE "id" = ${variantId}
    ```
    Cả tồn kho vật lý và số lượng giữ chỗ đều giảm cùng lúc, chuyển đổi trạng thái giữ chỗ thành doanh số bán hàng thực tế (`SALE`).
-4. **Khi Quá Hạn Thanh Toán (Worker xử lý):** Tiến trình ngầm [`releaseExpiredOrders.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/workers/releaseExpiredOrders.ts) quét định kỳ các đơn hàng quá hạn chưa thanh toán và thực hiện nhả hàng giữ chỗ có điều kiện:
+4. **Khi Quá Hạn Thanh Toán (Worker xử lý):** Tiến trình ngầm [`releaseExpiredOrders.ts`](../../backend/workers/releaseExpiredOrders.ts) quét mỗi `SWEEP_INTERVAL_MINUTES = 15` phút (từng lô `SWEEP_BATCH_SIZE = 100` đơn). Với mỗi đơn, trong một transaction riêng, nó "nhận" đơn bằng UPDATE có điều kiện (`SET orderStatus = 'CANCELLED', paymentStatus = 'EXPIRED' ... WHERE orderStatus = 'PENDING_PAYMENT'`) — 0 dòng thì bỏ qua (instance khác hoặc admin đã xử lý) — rồi mới nhả hàng giữ chỗ theo `inLockOrder`:
    ```sql
    UPDATE "ProductVariant"
    SET "reservedQuantity" = "reservedQuantity" - ${item.quantity}
@@ -250,22 +262,22 @@ stateDiagram-v2
 
 ### Sổ Cái Biến Động Kho Bất Biến (Immutable Inventory Movement Ledger)
 
-Mọi thay đổi trên cột `stockQuantity` đều bắt buộc phải ghi kèm một bản ghi kiểm toán tương ứng vào bảng `InventoryMovement`:
+Mọi thay đổi trên cột `stockQuantity` đều bắt buộc phải ghi kèm một bản ghi kiểm toán tương ứng vào bảng `InventoryMovement` (ADR-007; giữ / nhả `reservedQuantity` **không** ghi sổ). Rút gọn từ `schema.prisma`:
 
 ```prisma
 model InventoryMovement {
-  id          String   @id @default(cuid())
-  variantId   String
-  delta       Int      // Số lượng thay đổi (dương hoặc âm)
-  reason      String   // OPENING, SALE, CANCEL_RESTOCK, RETURN, DAMAGE, STOCKTAKE, OTHER
-  note        String?
-  orderId     String?
-  userId      String?
-  createdAt   DateTime @default(now())
-
-  variant     ProductVariant @relation(...)
-  order       Order?         @relation(...)
-  user        User?          @relation(...)
+  id            String          @id @default(uuid())
+  seq           Int             @unique @default(autoincrement()) // thứ tự thật của các thay đổi
+  variantId     String?         // SET NULL khi xoá biến thể
+  sku           String          // snapshot SKU
+  delta         Int             // Số lượng thay đổi (dương hoặc âm)
+  quantityAfter Int             // stockQuantity ngay sau thay đổi
+  reason        String          // OPENING, PURCHASE, DAMAGED, RETURN, OTHER, STOCKTAKE, SALE, CANCEL_RESTOCK
+  note          String?
+  userId        String?
+  orderId       String?
+  createdAt     DateTime        @default(now())
+  // relation tới ProductVariant / User / Order đều onDelete: SetNull
 }
 ```
 
@@ -339,17 +351,17 @@ sequenceDiagram
 ### Phòng chống lỗi tràn số nguyên (Integer Overflow)
 Trong các trường hợp khách hàng mua giỏ hàng có giá trị rất lớn (ví dụ: sản phẩm đắt tiền nhân số lượng tối đa 99), tổng tiền có thể vượt ngưỡng giới hạn của kiểu dữ liệu `INTEGER` (2.147.483.647) trong PostgreSQL.
 
-Tại [`backend/controllers/order.controller.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/order.controller.ts#L130-L133):
+Tại [`backend/controllers/order.controller.ts`](../../backend/controllers/order.controller.ts) (`createOrder`):
 ```typescript
 const subtotal = items.reduce((sum, i) => sum + i.variant.price * i.quantity, 0);
 if (subtotal + SHIPPING_FEE_NOT_CALCULATED > MAX_DB_INT) {
-  throw new ApiError(422, 'ORDER_TOO_LARGE', 'Giá trị đơn hàng vượt giới hạn, vui lòng tách thành nhiều đơn');
+  throw new ApiError(422, 'ORDER_TOO_LARGE', 'Giá trị đơn hàng vượt giới hạn, vui lòng tách thành nhiều đơn hoặc liên hệ shop');
 }
 ```
 Hệ thống **kiểm tra tràn số TRƯỚC KHI thực hiện bất kỳ lệnh trừ kho nào**. Điều này tránh trường hợp trừ kho thành công rồi sau đó lệnh `INSERT INTO "Order"` bị lỗi tràn số khiến transaction phải rollback vô ích.
 
 ### Khả năng chịu tải vượt ngưỡng Connection Pool
-PostgreSQL connection pool trong hệ thống được cấu hình mặc định là 10 connections. Khi có đợt Flash Sale với hàng trăm request ập đến cùng lúc:
+PostgreSQL connection pool (`pg` qua `@prisma/adapter-pg`, cấu hình ở [`backend/services/prisma.ts`](../../backend/services/prisma.ts)) mặc định 10 connections (`DB_POOL_MAX`), `connectionTimeoutMillis` 5 giây, `statement_timeout` 10 giây. Khi có đợt Flash Sale với hàng trăm request ập đến cùng lúc:
 - Driver `pg` sẽ đưa các request vượt ngưỡng vào hàng đợi chờ connection sẵn sàng (`connection queue`).
 - Khi kết hợp với cơ chế `timeout: 15000` của transaction và thứ tự khóa ID nhất quán, các request lần lượt được phục vụ tuần tự mà không gây ra lỗi sập pool hoặc trả về lỗi `500 Internal Server Error`.
 
@@ -360,7 +372,7 @@ PostgreSQL connection pool trong hệ thống được cấu hình mặc định
 Toàn bộ các luận điểm kỹ thuật trên được chứng minh thông qua bộ kiểm thử tự động chuyên sâu chạy trực tiếp trên PostgreSQL thật (thư mục `backend/test/db/`).
 
 ### Test L2: Điều khiển 2 kết nối PostgreSQL bằng tay (`stock.isolation.test.ts`)
-Tệp [`backend/test/db/stock.isolation.test.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/test/db/stock.isolation.test.ts) tạo ra 2 kết nối `PoolClient` độc lập và điều khiển từng câu lệnh SQL xen kẽ nhau từng bước (step-by-step deterministic interleaving):
+Tệp [`backend/test/db/stock.isolation.test.ts`](../../backend/test/db/stock.isolation.test.ts) tạo ra 2 kết nối `PoolClient` độc lập và điều khiển từng câu lệnh SQL xen kẽ nhau từng bước (step-by-step deterministic interleaving):
 
 1. **Chứng minh Read-Modify-Write gây Lost Update (Dòng 45 - 65):**
    - Client A đọc kho: 10
@@ -381,7 +393,7 @@ Tệp [`backend/test/db/stock.isolation.test.ts`](file:///Users/tanghuynhtuantu/
 ---
 
 ### Test L4/L5: Tải Flash Sale & Bão Request (`order.race.test.ts`)
-Tệp [`backend/test/db/order.race.test.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/test/db/order.race.test.ts) thực hiện các kịch bản hỗn loạn mức độ cao:
+Tệp [`backend/test/db/order.race.test.ts`](../../backend/test/db/order.race.test.ts) thực hiện các kịch bản hỗn loạn mức độ cao:
 
 1. **Flash Sale 30 người tranh mua 10 món hàng (COD & Bank Transfer):**
    - 30 người dùng với token và giỏ hàng riêng biệt cùng bắn request POST `/api/v1/orders` qua `Promise.all`.
@@ -403,27 +415,24 @@ Sau mỗi bài test tải, hệ thống kiểm tra trực tiếp các bất bi�
 | **I4** | Khớp đơn chờ thanh toán | $\text{reservedQuantity} = \sum (\text{items của các đơn PENDING\_PAYMENT})$ | Đạt |
 | **I5** | Đơn nhất giỏ hàng | Mỗi giỏ hàng chỉ biến thành tối đa 1 đơn hàng | Đạt |
 | **I6** | Tính nhất quán trạng thái | Trạng thái đơn (`CONFIRMED`/`CANCELLED`) khớp chính xác với luồng di chuyển của tồn kho | Đạt |
-| **I7** | Không phát sinh lỗi lạ | Mọi request chỉ trả về `201`, `409` hoặc `422`, tuyệt đối không có `500` | Đạt |
+| **I7** | Không phát sinh lỗi lạ | Một loạt request chỉ trả về `201`, `409` hoặc `200` (replay), tuyệt đối không có `500` | Đạt |
 
 ---
 
 ## 7. Khuyến Nghị Củng Cố Hạ Tầng Bổ Sung (Production Hardening)
 
-Mặc dù logic ở tầng ứng dụng và câu lệnh SQL hiện tại đã bảo vệ 100% tính toàn vẹn dữ liệu, để đạt mức **phòng thủ chiều sâu (Defense-in-Depth)** tối đa ở cấp độ kiến trúc hệ thống, dự án có thể bổ sung các ràng buộc sau:
+Ngoài logic ở tầng ứng dụng và câu lệnh SQL, dự án áp dụng thêm các lớp **phòng thủ chiều sâu (Defense-in-Depth)** sau ở cấp độ hạ tầng:
 
-### 1. Ràng Buộc CHECK Constraint ở Cấp CSDL (Database-level Safety Net)
-Hiện tại, Prisma schema chưa có ràng buộc `CHECK` ở cấp DDL PostgreSQL. Nếu trong tương lai có lập trình viên mới vô tình viết một câu lệnh `UPDATE` trực tiếp mà quên kiểm tra điều kiện, kho vẫn có thể bị âm.
-
-Giải pháp bổ sung Migration SQL:
+### 1. Ràng Buộc CHECK Constraint ở Cấp CSDL (Database-level Safety Net) — đã làm (ADR-004)
+Lưới an toàn này **đã có** từ migration [`20261012120100_add_stock_check_constraints`](../../backend/prisma/migrations/20261012120100_add_stock_check_constraints/migration.sql) (Prisma schema không biểu diễn được CHECK nên nó chỉ nằm trong file migration):
 ```sql
 ALTER TABLE "ProductVariant"
-  ADD CONSTRAINT "check_stock_non_negative" CHECK ("stockQuantity" >= 0),
-  ADD CONSTRAINT "check_reserved_non_negative" CHECK ("reservedQuantity" >= 0),
-  ADD CONSTRAINT "check_stock_ge_reserved" CHECK ("stockQuantity" >= "reservedQuantity");
+  ADD CONSTRAINT "ProductVariant_stock_non_negative" CHECK ("stockQuantity" >= 0),
+  ADD CONSTRAINT "ProductVariant_reserved_non_negative" CHECK ("reservedQuantity" >= 0),
+  ADD CONSTRAINT "ProductVariant_reserved_within_stock" CHECK ("reservedQuantity" <= "stockQuantity");
 ```
-Với ràng buộc này, ngay cả khi có bug trong code, PostgreSQL sẽ lập tức từ chối và bắn mã lỗi `23514 (check_violation)`, không bao giờ cho phép một giá trị âm xuất hiện trong bảng.
+Nếu có bug viết `UPDATE` trực tiếp mà quên điều kiện, PostgreSQL từ chối với mã lỗi `23514 (check_violation)` (kiểm chứng bởi test cuối của khối L2 trong `stock.isolation.test.ts`).
 
 ### 2. Tinh Chỉnh Tham Số Timeout Trong PostgreSQL
-Để tối ưu hóa thời gian nhả khóa khi tải cực lớn:
-- Đặt `statement_timeout = '5s'` cho các transaction bán lẻ để ngắt các câu lệnh bị treo quá lâu.
-- Đặt `lock_timeout = '3s'` để nếu một transaction phải xếp hàng đợi khóa quá 3 giây, nó sẽ tự động hủy và trả lỗi thân thiện về cho client thay vì làm nghẽn connection pool.
+Hiện trạng: [`backend/services/prisma.ts`](../../backend/services/prisma.ts) đặt `statement_timeout` 10 giây cho mọi câu lệnh (thấp hơn `timeout: 15000` của transaction checkout), nên một câu lệnh bị treo — kể cả khi đang chờ khoá — sẽ bị huỷ thay vì giữ connection mãi.
+- `lock_timeout` riêng (ví dụ `'3s'`) để trả lỗi sớm hơn khi phải chờ khoá: **chưa làm** — ADR-031 đã cân nhắc và loại vì `statement_timeout` 10 giây đã giới hạn cả thời gian chờ khoá.

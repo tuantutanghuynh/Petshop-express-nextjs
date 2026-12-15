@@ -1,19 +1,25 @@
 # TẬP 04: BẢN TIN EMAIL & TIẾP THỊ (NEWSLETTER DOUBLE OPT-IN)
 ## (Deep-Dive Flows 15 - 17: Tiếp Thị Chuẩn Quốc Tế & Tuân Thủ Pháp Luật)
 
-> **Phân hệ:** Newsletter Subscription & Email Marketing  
+> **Cập nhật:** 2026-12-15 (đối chiếu code hiện tại)  
+> **Phân hệ:** Newsletter Subscription & Email Marketing (ADR-021, ADR-025, ADR-033)  
 > **Các luồng đảm nhiệm:** Flow 15 $\rightarrow$ Flow 17  
 > **Thành phần phụ trách chính:**  
 > - `backend/services/newsletter.service.ts`  
 > - `backend/controllers/newsletter.controller.ts`  
-> - `backend/services/email.service.ts` (Tích hợp Brevo SMTP)
+> - `backend/services/email.service.ts` (`sendNewsletterConfirm`, `sendNewsletterWelcome` qua SMTP — Brevo theo ADR-025)  
+> - `backend/constants/newsletter.ts` (`NEWSLETTER_CONSENT_TEXT`, `CONFIRM_LINK_VALID_HOURS`, `RESEND_AFTER_MINUTES`, `PENDING_KEPT_DAYS`)  
+> - Frontend: `frontend-petshop/components/layout/NewsletterForm.tsx`, `components/newsletter/ConfirmSubscription.tsx`, `components/newsletter/UnsubscribeButton.tsx`, BFF `frontend-petshop/app/api/newsletter/{subscribe,confirm,unsubscribe}/route.ts`
+
+> [!NOTE]
+> Trình duyệt gọi BFF `/api/newsletter/...`; route handler Next.js dùng `relayPublic()` chuyển tiếp sang `/api/v1/newsletter/...` kèm IP thật của khách, để rate limit theo từng khách: subscribe 5 lượt / 15 phút / IP, confirm và unsubscribe 10 lượt (`429 RATE_LIMITED`). Gửi **chiến dịch** bản tin (campaign) nằm ở [Tập 09](./09-ADMIN-CHIEN-DICH-EMAIL.md).
 
 ---
 
 ## 📑 MỤC LỤC TẬP 04
-1. [Flow 15: Đăng ký nhận tin xác thực 2 bước (Double Opt-in & Nghị định 13/2023)](#flow-15-đăng-ký-nhận-tin-xác-thực-2-bước-double-opt-in--nghị-định-132023)
-2. [Flow 16: Xác nhận đăng ký nhận tin (Single-use Token & Welcome Email)](#flow-16-xác-nhận-đăng-ký-nhận-tin-single-use-token--welcome-email)
-3. [Flow 17: Hủy đăng ký nhận tin (1-Click Unsubscribe RFC 8058 & Campaign Metrics)](#flow-17-hủy-đăng-ký-nhận-tin-1-click-unsubscribe-rfc-8058--campaign-metrics)
+1. [Flow 15: Đăng ký nhận tin xác thực 2 bước (Double Opt-in & Nghị định 13/2023)](#flow-15-đăng-ký-nhận-tin-xác-thực-2-bước-double-opt-in)
+2. [Flow 16: Xác nhận đăng ký nhận tin (Single-use Token & Welcome Email)](#flow-16-xác-nhận-đăng-ký-nhận-tin-confirm-subscription)
+3. [Flow 17: Hủy đăng ký nhận tin (1-Click Unsubscribe RFC 8058 & Campaign Metrics)](#flow-17-hủy-đăng-ký-nhận-tin-unsubscribe-flow)
 
 ---
 
@@ -27,7 +33,7 @@ Nếu trang web Petshop chỉ cần ai đó gõ email vào là tự động gử
 - **Rủi ro pháp lý:** Theo **Nghị định 13/2023/NĐ-CP** của Chính phủ Việt Nam về bảo vệ dữ liệu cá nhân, doanh nghiệp bắt buộc phải có bằng chứng chứng minh người sở hữu email đã tự nguyện đồng thuận (Consent) trước khi gửi thông điệp tiếp thị.
 
 ### 2. Giải pháp: Cơ chế Xác nhận 2 bước (Double Opt-in)
-1. **Bước 1 (Single Opt-in):** Khách gõ email và bấm "Đăng ký". Hệ thống chỉ ghi nhận trạng thái là `PENDING` (Chờ xác nhận) và lưu bằng chứng câu chữ đồng thuận (`consentText`).
+1. **Bước 1 (Single Opt-in):** Khách gõ email và bấm "Đăng ký" (câu đồng ý `NEWSLETTER_CONSENT_TEXT` hiện ngay dưới ô nhập; bấm gửi = đồng ý, BFF gửi kèm `consent: true`). Hệ thống chỉ ghi nhận trạng thái là `PENDING` (Chờ xác nhận) và lưu bằng chứng câu chữ đồng thuận (`consentText`, `consentAt`).
 2. **Bước 2 (Double Opt-in):** Hệ thống gửi một email chứa đường link xác nhận duy nhất đến hòm thư đó. Chỉ khi người đó đăng nhập vào hòm thư và bấm vào link, địa chỉ email đó mới chính thức trở thành `CONFIRMED`.
 
 ### 3. Bí mật bảo mật: Không bao giờ lưu Token thô vào Cơ sở dữ liệu!
@@ -53,26 +59,27 @@ sequenceDiagram
     participant DB as PostgreSQL
     participant Mail as Brevo SMTP Service
 
-    Visitor->>FE: Nhập email "khach@gmail.com", tích đồng ý điều khoản
-    FE->>BE: POST /api/v1/newsletter/subscribe { email }
+    Visitor->>FE: Nhập email "khach@gmail.com" (câu đồng ý hiện dưới ô nhập)
+    FE->>BE: POST /api/newsletter/subscribe (BFF) → POST /api/v1/newsletter/subscribe { email, consent: true }
+    Note over BE: Route: email trim + lower-case, ≤ 254 ký tự, isEmail; consent === true (sai → 422)
     
     Note over BE: 1. Sinh Token ngẫu nhiên (rawToken)<br/>2. Băm SHA-256 (tokenHash)
     Note over BE: 3. Kiểm tra trạng thái hiện tại của email trong DB:
     
     alt Nếu là email mới hoàn toàn
-        BE->>DB: INSERT INTO NewsletterSubscriber (email, status: 'PENDING', confirmTokenHash, consentText, expiresAt: now + 7 days)
-    else Nếu email đã từng hủy đăng ký (UNSUBSCRIBED)
-        BE->>DB: UPDATE NewsletterSubscriber SET status = 'PENDING', confirmTokenHash = ... WHERE email = ...
-    else Nếu email đã CONFIRMED rồi
+        BE->>DB: INSERT INTO NewsletterSubscriber (email, status: 'PENDING', confirmTokenHash, consentText, confirmExpiresAt: now + 48h)
+    else Nếu email đã hủy (UNSUBSCRIBED) hoặc PENDING mà thư trước đã gửi quá 10 phút
+        BE->>DB: UPDATE NewsletterSubscriber SET status = 'PENDING', confirmTokenHash = ... WHERE email = ... AND (điều kiện trên)
+    else Nếu email đã CONFIRMED, hoặc PENDING trong 10 phút
         Note over BE: Không làm gì cả (Chống spam email kích hoạt)
     end
 
     opt Nếu cần gửi email xác nhận (send == true)
-        BE->>Mail: Gửi email kích hoạt chứa link: https://shop.com/xac-nhan-dang-ky?token={rawToken}
+        BE->>Mail: Gửi email (không chờ kết quả SMTP) chứa link: {PUBLIC_SITE_URL}/xac-nhan-dang-ky?token={rawToken}
         Mail-->>Visitor: Hộp thư khách nhận email mời xác nhận
     end
 
-    BE-->>FE: HTTP 200 OK ("Vui lòng kiểm tra email để hoàn tất đăng ký")
+    BE-->>FE: HTTP 200 OK ("Kiểm tra hộp thư để xác nhận đăng ký.") — giống hệt nhau cho mọi email
     FE-->>Visitor: Thông báo hướng dẫn mở hòm thư
 ```
 
@@ -80,15 +87,13 @@ sequenceDiagram
 
 ```typescript
 FUNCTION handleNewsletterSubscribe(email):
-    // 1. Kiểm tra cấu trúc Email
-    IF NOT isValidEmail(email):
-        THROW ApiError(400, "INVALID_EMAIL", "Địa chỉ email không hợp lệ")
-    END IF
+    // 1. Route đã kiểm tra email (isEmail, ≤ 254, lower-case) và consent === true → sai thì 422 VALIDATION_ERROR
 
     now = NOW()
     rawToken = crypto.randomBytes(32).toString("hex")
     tokenHash = sha256(rawToken)
-    expiresAt = now + 7_DAYS // Link có hạn trong 7 ngày
+    expiresAt = now + CONFIRM_LINK_VALID_HOURS // Link có hạn trong 48 giờ
+    // Người không xác nhận: worker purgePendingSubscribers xoá dòng PENDING sau PENDING_KEPT_DAYS (7 ngày, tính từ consentAt)
 
     // 2. Thử cập nhật nếu email đã tồn tại và đang ở trạng thái UNSUBSCRIBED
     // hoặc PENDING nhưng đã quá thời gian giới hạn gửi lại (RESEND_AFTER_MINUTES)
@@ -99,7 +104,7 @@ FUNCTION handleNewsletterSubscribe(email):
                 { status: "UNSUBSCRIBED" },
                 { 
                     status: "PENDING", 
-                    confirmSentAt: { lt: now - 5_MINUTES } // Chống bấm gửi lại liên tục
+                    confirmSentAt: { lt: now - RESEND_AFTER_MINUTES } // 10 phút, chống bấm gửi lại liên tục
                 }
             ]
         },
@@ -108,7 +113,7 @@ FUNCTION handleNewsletterSubscribe(email):
             confirmTokenHash: tokenHash,
             confirmExpiresAt: expiresAt,
             confirmSentAt: now,
-            consentText: "Tôi đồng ý nhận thông tin khuyến mãi từ Petshop theo Nghị định 13/2023",
+            consentText: NEWSLETTER_CONSENT_TEXT,
             consentAt: now,
             unsubscribedAt: NULL
         }
@@ -127,7 +132,7 @@ FUNCTION handleNewsletterSubscribe(email):
                     confirmTokenHash: tokenHash,
                     confirmExpiresAt: expiresAt,
                     confirmSentAt: now,
-                    consentText: "Tôi đồng ý nhận thông tin khuyến mãi từ Petshop theo Nghị định 13/2023",
+                    consentText: NEWSLETTER_CONSENT_TEXT,
                     consentAt: now
                 }
             })
@@ -138,14 +143,14 @@ FUNCTION handleNewsletterSubscribe(email):
         END TRY
     END IF
 
-    // 3. Bắn email qua Brevo SMTP
+    // 3. Bắn email qua SMTP — không await: chờ SMTP sẽ làm email mới trả lời chậm hơn email cũ (lộ thông tin)
     IF shouldSendEmail:
-        confirmUrl = "https://petshop.vn/xac-nhan-dang-ky?token=" + rawToken
-        EmailService.sendDoubleOptInVerification(email, confirmUrl)
+        confirmUrl = siteUrl + "/xac-nhan-dang-ky?token=" + rawToken   // siteUrl từ env PUBLIC_SITE_URL (config/env.ts)
+        void sendNewsletterConfirm(email, confirmUrl).catch(logMailFailure)
     END IF
 
     // Luôn trả về thông điệp thành công chung để kẻ xấu không dò quét được email nào đã đăng ký
-    RETURN ApiResponse.success({ message: "Vui lòng kiểm tra hộp thư email của bạn để xác nhận đăng ký." })
+    RETURN sendSuccess({ message: SUBSCRIBE_MESSAGE })   // 'Kiểm tra hộp thư để xác nhận đăng ký.'
 END FUNCTION
 ```
 
@@ -172,26 +177,26 @@ sequenceDiagram
     participant DB as PostgreSQL
     participant Mail as Brevo SMTP
 
-    User->>Browser: Bấm link xác nhận trong email (?token=abc...)
-    Browser->>BE: POST /api/v1/newsletter/confirm { token: "abc..." }
+    User->>Browser: Bấm link xác nhận trong email (/xac-nhan-dang-ky?token=abc...)
+    Browser->>BE: ConfirmSubscription tự gửi khi trang mở:<br/>POST /api/newsletter/confirm (BFF) → POST /api/v1/newsletter/confirm { token: "abc..." }
     
     Note over BE: 1. Băm token: tokenHash = sha256("abc...")
     BE->>DB: 2. Tra cứu: SELECT * FROM NewsletterSubscriber<br/>WHERE confirmTokenHash = tokenHash
     
     alt Không tìm thấy HOẶC đã hết hạn
         DB-->>BE: Null
-        BE-->>Browser: HTTP 400 ("Link không hợp lệ hoặc đã hết hạn")
+        BE-->>Browser: HTTP 400 INVALID_TOKEN ("Link không hợp lệ hoặc đã hết hạn")
     end
 
     Note over BE: 3. Sinh token hủy đăng ký mới (rawUnsubToken)<br/>unsubHash = sha256(rawUnsubToken)
     
     BE->>DB: 4. CẬP NHẬT NGUYÊN TỬ (Atomic Update):<br/>SET status = 'CONFIRMED', confirmedAt = now(),<br/>confirmTokenHash = NULL (Xóa token kích hoạt),<br/>unsubscribeTokenHash = unsubHash<br/>WHERE id = ... AND status = 'PENDING' AND confirmExpiresAt > now()
 
-    BE->>Mail: 5. Gửi Welcome Email kèm link Hủy đăng ký cá nhân
-    Mail-->>User: Thư chào mừng chính thức: "Chào mừng bạn đến với Petshop!"
+    BE->>Mail: 5. Gửi Welcome Email (không chờ) kèm link Hủy đăng ký cá nhân /huy-dang-ky?token=...
+    Mail-->>User: Thư chào mừng từ Woofle & Meowcaron
     
-    BE-->>Browser: HTTP 200 OK ("Kích hoạt thành công!")
-    Browser-->>User: Hiển thị màn hình chúc mừng & Tặng mã giảm giá đầu tiên
+    BE-->>Browser: HTTP 200 OK { confirmed: true }
+    Browser-->>User: Hiển thị thông báo đã xác nhận (mã giảm giá đầu tiên: chưa làm)
 ```
 
 ### 3. Mã giả (Pseudocode)
@@ -206,7 +211,7 @@ FUNCTION confirmSubscription(rawToken):
         where: { confirmTokenHash: tokenHash }
     })
     IF subscriber IS NULL:
-        THROW ApiError(400, "INVALID_TOKEN", "Đường dẫn xác nhận không tồn tại hoặc đã hết hạn")
+        THROW ApiError(400, "INVALID_TOKEN", "Link không hợp lệ hoặc đã hết hạn")
     END IF
 
     // 2. Tạo mã hủy đăng ký bí mật (Single-use Unsubscribe Token)
@@ -231,14 +236,14 @@ FUNCTION confirmSubscription(rawToken):
     })
 
     IF updateResult.count != 1:
-        THROW ApiError(400, "INVALID_TOKEN", "Yêu cầu kích hoạt không hợp lệ")
+        THROW ApiError(400, "INVALID_TOKEN", "Link không hợp lệ hoặc đã hết hạn")
     END IF
 
-    // 4. Gửi email chào mừng kèm link hủy đăng ký
-    unsubUrl = "https://petshop.vn/huy-dang-ky?token=" + rawUnsubscribeToken
-    EmailService.sendWelcomeNewsletter(subscriber.email, unsubUrl)
+    // 4. Gửi email chào mừng kèm link hủy đăng ký (không await)
+    unsubUrl = siteUrl + "/huy-dang-ky?token=" + rawUnsubscribeToken
+    void sendNewsletterWelcome(subscriber.email, unsubUrl).catch(logMailFailure)
 
-    RETURN ApiResponse.success({ message: "Xác nhận đăng ký nhận tin thành công!" })
+    RETURN sendSuccess({ confirmed: true })
 END FUNCTION
 ```
 
@@ -269,7 +274,11 @@ sequenceDiagram
     participant BE as Newsletter Service
     participant DB as PostgreSQL
 
-    User->>BE: GET /api/v1/newsletter/unsubscribe?token={unsubToken}
+    alt Khách mở link trong email
+        User->>BE: Trang /huy-dang-ky?token=... → bấm UnsubscribeButton<br/>→ POST /api/newsletter/unsubscribe (BFF) → POST /api/v1/newsletter/unsubscribe { token }
+    else Gmail / Yahoo bấm nút "Unsubscribe" (RFC 8058, header List-Unsubscribe-Post)
+        User->>BE: POST /api/v1/newsletter/one-click?token=... (chỉ có khi cấu hình PUBLIC_API_URL)
+    end
     Note over BE: 1. Băm token: tokenHash = sha256(unsubToken)
     
     alt Trường hợp 1: Token hủy chung (Lưu trên bảng Subscriber)
@@ -280,12 +289,12 @@ sequenceDiagram
         BE->>DB: Tra cứu NewsletterDelivery WHERE unsubscribeTokenHash = tokenHash
         DB-->>BE: Tìm thấy bản ghi Delivery (kèm campaignId, subscriberId)
         Note over BE: CHẠY TRANSACTION:
-        BE->>DB: 1. UPDATE NewsletterSubscriber SET status = 'UNSUBSCRIBED' WHERE id = subscriberId
-        BE->>DB: 2. UPDATE NewsletterDelivery SET unsubscribedAt = now()
-        BE->>DB: 3. UPDATE NewsletterCampaign SET unsubscribeCount = unsubscribeCount + 1 WHERE id = campaignId
+        BE->>DB: 1. UPDATE NewsletterSubscriber SET status = 'UNSUBSCRIBED'<br/>WHERE id = subscriberId AND status = 'CONFIRMED' AND confirmedAt <= delivery.createdAt
+        BE->>DB: 2. (nếu bước 1 đổi được 1 dòng) UPDATE NewsletterDelivery SET unsubscribedAt = now() WHERE unsubscribedAt IS NULL
+        BE->>DB: 3. (nếu bước 2 đổi được 1 dòng) UPDATE NewsletterCampaign SET unsubscribeCount = unsubscribeCount + 1
     end
 
-    BE-->>User: HTTP 200 HTML ("Bạn đã hủy đăng ký thành công. Chúng tôi rất tiếc khi chia tay bạn!")
+    BE-->>User: HTTP 200 JSON { unsubscribed: true } (bấm lại link vẫn 200; token lạ → 400 INVALID_TOKEN)
 ```
 
 ### 4. Mã giả (Pseudocode)
@@ -304,7 +313,7 @@ FUNCTION handleUnsubscribe(rawToken):
             where: { id: subscriber.id, status: "CONFIRMED" },
             data: { status: "UNSUBSCRIBED", unsubscribedAt: now }
         })
-        RETURN ApiResponse.success({ message: "Đã hủy đăng ký nhận tin thành công" })
+        RETURN   // controller trả { unsubscribed: true }; gọi lại vẫn 200
     END IF
 
     // 2. Nếu không, kiểm tra xem có phải Token của chiến dịch cụ thể không
@@ -313,7 +322,7 @@ FUNCTION handleUnsubscribe(rawToken):
         include: { subscriber: true }
     })
     IF delivery IS NULL:
-        THROW ApiError(400, "INVALID_TOKEN", "Đường dẫn hủy đăng ký không hợp lệ")
+        THROW ApiError(400, "INVALID_TOKEN", "Link không hợp lệ hoặc đã hết hạn")
     END IF
 
     // 3. Chạy Transaction cập nhật cả người dùng và chỉ số chiến dịch
@@ -329,13 +338,15 @@ FUNCTION handleUnsubscribe(rawToken):
         })
 
         // Nếu thực sự có hủy người dùng
-        IF subUpdate.count == 1:
-            // Đánh dấu dòng delivery này là nguyên nhân khiến khách hủy
-            tx.NewsletterDelivery.update({
-                where: { id: delivery.id },
-                data: { unsubscribedAt: now }
-            })
-            // Tăng bộ đếm trên chiến dịch để Marketing xem báo cáo
+        IF subUpdate.count != 1: RETURN
+
+        // Đánh dấu dòng delivery này là nguyên nhân khiến khách hủy (mỗi delivery chỉ đếm 1 lần)
+        marked = tx.NewsletterDelivery.updateMany({
+            where: { id: delivery.id, unsubscribedAt: NULL },
+            data: { unsubscribedAt: now }
+        })
+        // Tăng bộ đếm trên chiến dịch để Marketing xem báo cáo
+        IF marked.count == 1:
             tx.NewsletterCampaign.update({
                 where: { id: delivery.campaignId },
                 data: { unsubscribeCount: { increment: 1 } }
@@ -343,7 +354,7 @@ FUNCTION handleUnsubscribe(rawToken):
         END IF
     })
 
-    RETURN ApiResponse.success({ message: "Bạn đã hủy đăng ký nhận thông báo từ chiến dịch này thành công" })
+    RETURN   // controller trả { unsubscribed: true }
 END FUNCTION
 ```
 

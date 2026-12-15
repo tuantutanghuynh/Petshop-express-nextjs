@@ -1,6 +1,6 @@
 # Danh Mục Toàn Bộ Các Luồng Nghiệp Vụ & Chức Năng Trong Dự Án (System Flows Catalog - Excluding Authentication)
 
-> **Dự án:** Petshop E-Commerce (Next.js 14 App Router + Express 5 + PostgreSQL 15+ / Prisma 7)  
+> **Dự án:** Petshop E-Commerce (Next.js 16 App Router + Express 5 + PostgreSQL 15+ / Prisma 7)  
 > **Phạm vi tài liệu:** Toàn bộ các luồng chức năng, nghiệp vụ và tiến trình ngầm trong hệ thống, ngoại trừ phân hệ Xác thực (Authentication).  
 > **Tổng số luồng:** **47 Flows** được chia thành **10 nhóm nghiệp vụ**.  
 > **📖 Serie Mổ Xẻ Chi Tiết Dành Cho Người Mới:** Toàn bộ 47 flows đã được giải thích tường tận từ bối cảnh đời thực, sơ đồ sequence đến mã giả (pseudocode) tại thư mục [**`docs/system-flows/`**](../system-flows/README.md).
@@ -48,8 +48,8 @@
 * **Màn hình / Điểm vào:** `/san-pham`, `/danh-muc/[slug]`, `/tim-kiem`.
 * **Thành phần phụ trách:** `backend/controllers/product.controller.ts:list`.
 * **Quy trình hoạt động:**
-  1. Khách nhập từ khóa, chọn danh mục, khoảng giá, hoặc các thuộc tính lọc (kích thước, loại hạt, độ tuổi).
-  2. Frontend Next.js gọi `GET /api/v1/products` với các query params: `q`, `categoryId`, `minPrice`, `maxPrice`, `sort`, `page`.
+  1. Khách nhập từ khóa, chọn danh mục, thương hiệu sản phẩm (mega menu) hoặc cách sắp xếp (mới nhất, giá tăng / giảm). Lọc theo khoảng giá / thuộc tính *(chưa làm)*.
+  2. Server Component Next.js (`frontend-petshop/services/catalog.ts`) gọi `GET /api/v1/products` với các query params: `q`, `categorySlug`, `brand`, `sort` (whitelist `-createdAt`, `price`, `-price`), `page`, `pageSize`.
   3. Backend chuẩn hóa từ khóa thành tiếng Việt không dấu (`toSearchText`) và truy vấn trên cột dẫn xuất `searchName`.
   4. Lọc theo danh mục: Tự động gom toàn bộ các danh mục con trong cây phân cấp (`categoryScope.service.ts`).
   5. Sắp xếp tối ưu theo index composite `(status, minPrice, id)` hoặc `(status, createdAt, id)`.
@@ -74,7 +74,7 @@
 * **Màn hình / Điểm vào:** Icon giỏ hàng, Drawer giỏ hàng, trang `/gio-hang`.
 * **Thành phần phụ trách:** `backend/controllers/cart.controller.ts` (`addItem`, `updateItem`, `removeItem`, `getCart`).
 * **Quy trình hoạt động:**
-  1. **Thêm vào giỏ (`addItem`):** Dùng câu lệnh `INSERT ... ON CONFLICT ("userId", "brandSlug")` tạo giỏ và `INSERT ... ON CONFLICT ("cartId", "variantId")` cộng dồn số lượng mặt hàng (giới hạn tối đa 99 cái/dòng).
+  1. **Thêm vào giỏ (`addItem`):** Dùng câu lệnh `INSERT ... ON CONFLICT ("userId", "brandSlug")` tạo giỏ và `INSERT ... ON CONFLICT ("cartId", "variantId")` cộng dồn số lượng mặt hàng (giới hạn tối đa 99 cái/dòng, tối đa 50 sản phẩm khác nhau/giỏ — 409 `CART_FULL`).
   2. **Cập nhật số lượng (`updateItem`):** Khóa dòng giỏ hàng `SELECT id FROM "Cart" FOR UPDATE` để tránh xung đột với tiến trình checkout. Kiểm tra cảnh báo nếu số lượng yêu cầu vượt quá tồn kho khả dụng (`INSUFFICIENT_STOCK`).
   3. **Xóa khỏi giỏ (`removeItem`):** Khóa giỏ hàng `FOR UPDATE`, xóa dòng `CartItem` an toàn.
 
@@ -112,7 +112,9 @@
 
 ---
 
-### Flow 6: Khách hàng tự hủy đơn hàng
+### Flow 6: Khách hàng tự hủy đơn hàng *(chưa làm)*
+> Hiện backend chỉ có `PATCH /api/v1/orders/admin/:id/cancel` (yêu cầu `requireRole('admin')`); khách chưa tự huỷ được đơn. Luồng huỷ thực tế xem Flow 20.
+
 * **Tác nhân:** Khách mua hàng.
 * **Màn hình / Điểm vào:** Chi tiết đơn hàng trong trang cá nhân.
 * **Thành phần phụ trách:** `backend/controllers/order.controller.ts:cancelOrder`.
@@ -131,11 +133,11 @@
 ### Flow 7: Khách gửi Yêu cầu tư vấn / Báo giá (Quote Request)
 * **Tác nhân:** Khách vãng lai hoặc Khách có tài khoản.
 * **Màn hình / Điểm vào:** `/tu-van-bao-gia`, Pop-up "Nhờ tư vấn".
-* **Thành phần phụ trách:** `backend/controllers/quoteRequest.controller.ts:create`.
+* **Thành phần phụ trách:** `backend/controllers/quoteRequest.controller.ts:submit`.
 * **Quy trình hoạt động:**
   1. Khách chọn danh sách các sản phẩm quan tâm, điền họ tên, số điện thoại, địa chỉ, ghi chú.
   2. Middleware `optionalAuthenticate`: Khách chưa đăng nhập vẫn gửi thành công; nếu khách đang đăng nhập thì tự động gán `userId` vào bản ghi.
-  3. Snapshot toàn bộ thông tin sản phẩm vào trường JSON `items` (phục vụ nhân viên bán hàng gọi điện chốt đơn, không trừ kho).
+  3. Snapshot toàn bộ thông tin sản phẩm vào trường JSON `items` (phục vụ nhân viên bán hàng gọi điện chốt đơn, không trừ kho). Chỉ nhận sản phẩm đang bán của đúng shop (ADR-030).
   4. Lưu bản ghi trạng thái `NEW`.
 
 ---
@@ -153,7 +155,7 @@
 ### Flow 9: Gửi tin nhắn liên hệ
 * **Tác nhân:** Khách truy cập web.
 * **Màn hình / Điểm vào:** Trang `/lien-he`.
-* **Thành phần phụ trách:** `backend/controllers/contact.controller.ts:create`.
+* **Thành phần phụ trách:** `backend/controllers/contact.controller.ts:submitContact`.
 * **Quy trình hoạt động:**
   1. Khách điền form gồm tên, email, số điện thoại, tiêu đề và nội dung tin nhắn.
   2. Backend kiểm tra tính hợp lệ của email và độ dài văn bản.
@@ -176,11 +178,11 @@
 ### Flow 11: Tải ảnh đánh giá lên Cloudinary
 * **Tác nhân:** Khách có tài khoản hợp lệ.
 * **Màn hình / Điểm vào:** Form viết đánh giá.
-* **Thành phần phụ trách:** `backend/controllers/upload.controller.ts`.
+* **Thành phần phụ trách:** `backend/controllers/review.controller.ts:uploadImage` (`POST /api/v1/reviews/images`, qua BFF `/api/reviews/images`).
 * **Quy trình hoạt động:**
   1. Khách chọn tối đa 3 ảnh (hóa đơn hoặc sản phẩm trên tay).
-  2. Multer kiểm tra MIME type (chỉ nhận JPG, PNG, WEBP), kích thước tối đa 5MB.
-  3. Upload luồng stream trực tiếp lên Cloudinary và trả về danh sách URL ảnh bảo mật (HTTPS).
+  2. Kiểm tra kích thước tối đa 5MB (`REVIEW_IMAGE_MAX_BYTES`), định dạng thật bằng magic bytes (`detectImageType`: JPG, PNG, WEBP), tối đa 10 lần tải / giờ / tài khoản.
+  3. Upload luồng stream lên Cloudinary (thư mục con `reviews`, bỏ EXIF — ADR-030) và trả về URL ảnh HTTPS.
 
 ---
 
@@ -228,7 +230,7 @@
   1. Khách nhập email và tích chọn đồng ý điều khoản.
   2. Tạo bản ghi `NewsletterSubscriber` với trạng thái `PENDING`, lưu bằng chứng đồng thuận (`consentText`, `consentAt`).
   3. Tạo token ngẫu nhiên, băm SHA-256 lưu vào DB.
-  4. Gửi email kích hoạt chứa liên kết `/xac-nhan-dang-ky?token=...` (hạn dùng 7 ngày).
+  4. Gửi email kích hoạt chứa liên kết `/xac-nhan-dang-ky?token=...` (hạn dùng 48 giờ — `CONFIRM_LINK_VALID_HOURS`).
 
 ---
 
@@ -264,8 +266,8 @@
 * **Thành phần phụ trách:** `backend/controllers/order.controller.ts:adminList`.
 * **Quy trình hoạt động:**
   1. Lọc đơn theo thương hiệu (`brandSlug`), theo trạng thái đơn hàng (`PENDING_PAYMENT`, `CONFIRMED`, `PROCESSING`, `COMPLETED`, `CANCELLED`).
-  2. Lọc theo trạng thái thanh toán (`PENDING`, `UNPAID`, `PAID`, `FAILED`, `EXPIRED`).
-  3. Tìm kiếm theo mã đơn hoặc số điện thoại khách hàng.
+  2. Lọc theo trạng thái thanh toán (`PENDING`, `UNPAID`, `PAID`, `FAILED`, `EXPIRED`, `REFUND_PENDING`, `REFUNDED`).
+  3. Tìm kiếm theo mã đơn, số điện thoại, hoặc tên / email tài khoản khách hàng.
 
 ---
 
@@ -289,9 +291,10 @@
 * **Quy trình hoạt động:**
   1. Admin hủy đơn hàng do khách đổi ý hoặc thông tin sai.
   2. Chạy Transaction:
-     - Conditional UPDATE chuyển trạng thái sang `CANCELLED`.
+     - Conditional UPDATE chuyển trạng thái sang `CANCELLED`; trạng thái thanh toán đổi theo ADR-031: chưa trả tiền (`PENDING`) $\rightarrow$ `EXPIRED`, đã trả (`PAID`) $\rightarrow$ `REFUND_PENDING`, COD giữ `UNPAID`.
      - NẾU đơn ở trạng thái `PENDING_PAYMENT`: Giảm `reservedQuantity` (nhả hàng giữ chỗ).
      - NẾU đơn ở trạng thái `CONFIRMED`: Cộng lại số lượng vào `stockQuantity` trên kệ và ghi dòng sổ cái `CANCEL_RESTOCK`.
+  3. Đơn `REFUND_PENDING`: sau khi chuyển tiền hoàn trong app ngân hàng, admin bấm "Đã hoàn tiền" (`PATCH /orders/admin/:id/refunded`, `markRefunded`) $\rightarrow$ `REFUNDED`.
 
 ---
 
@@ -312,7 +315,7 @@
 * **Quy trình hoạt động:**
   1. Admin chọn loại biến động (`ADJUST`), nhập `delta` (âm hoặc dương), lý do (`PURCHASE` nhập thêm, `DAMAGED` hàng hỏng, `RETURN` hàng trả về, `OTHER`).
   2. Khóa dòng biến thể `SELECT ... FOR UPDATE`.
-  3. Kiểm tra số lượng tồn mới không được thấp hơn lượng hàng đang giữ cho khách (`reservedQuantity`).
+  3. Kiểm tra số lượng tồn mới không được thấp hơn lượng hàng đang giữ cho khách (`reservedQuantity`), nếu thấp hơn trả 409 `STOCK_BELOW_RESERVED`.
   4. Cập nhật `stockQuantity = stockQuantity + delta` và ghi nhận dòng sổ cái `InventoryMovement`.
 
 ---
@@ -380,9 +383,9 @@
 ### Flow 28: Admin cập nhật thông tin chung sản phẩm
 * **Tác nhân:** Quản trị viên (Admin).
 * **Màn hình / Điểm vào:** `/admin/san-pham/[id]`.
-* **Thành phần phụ trách:** `backend/controllers/product.controller.ts:update`.
+* **Thành phần phụ trách:** `backend/controllers/product.controller.ts:update`, `updateWithVariants`.
 * **Quy trình hoạt động:**
-  1. Cập nhật thông tin mô tả, trạng thái (`draft` / `active`), thuộc tính JSON.
+  1. Cập nhật thông tin mô tả, trạng thái (`draft` / `active` / `archived`), thuộc tính JSON. Màn hình admin lưu sản phẩm cùng biến thể bằng một request `PATCH /products/:id/with-variants` — lưu tất cả hoặc không lưu gì (ADR-031).
   2. NẾU đổi slug sản phẩm: Chạy transaction cập nhật slug mới và lưu slug cũ vào `ProductSlugRedirect` để giữ SEO 308.
 
 ---
@@ -394,17 +397,17 @@
 * **Quy trình hoạt động:**
   1. **Thêm biến thể:** Khóa sản phẩm `Product` cha `FOR UPDATE`, tạo biến thể mới, ghi sổ cái `OPENING`, tính lại `minPrice`.
   2. **Đổi giá biến thể:** Khóa `Product` cha, cập nhật giá biến thể, tính toán lại `minPrice`.
-  3. **Xóa biến thể:** Khóa `Product` cha, kiểm tra sản phẩm phải có ít nhất 1 biến thể (từ chối xóa nếu là biến thể cuối cùng), xóa biến thể và tính lại `minPrice`.
+  3. **Xóa biến thể:** Khóa `Product` cha, kiểm tra sản phẩm phải có ít nhất 1 biến thể (từ chối xóa nếu là biến thể cuối cùng — `LAST_VARIANT`) và biến thể không đang giữ hàng cho đơn chờ chuyển khoản (409 `VARIANT_HAS_PENDING_ORDERS`), xóa biến thể và tính lại `minPrice`.
 
 ---
 
 ### Flow 30: Quản trị hình ảnh sản phẩm
 * **Tác nhân:** Quản trị viên (Admin).
 * **Màn hình / Điểm vào:** Quản lý ảnh sản phẩm.
-* **Thành phần phụ trách:** `backend/controllers/product.controller.ts:updateImage`, `removeImage`.
+* **Thành phần phụ trách:** `backend/controllers/product.controller.ts:addImage`, `updateImage`, `updateImageOrder`, `removeImage`.
 * **Quy trình hoạt động:**
   1. Tải ảnh lên Cloudinary và gắn vào bảng `ProductImage`.
-  2. Điều chỉnh vị trí hiển thị (`position`) và văn bản thay thế (`altText`).
+  2. Điều chỉnh vị trí hiển thị (`position`, sắp xếp lại cả danh sách bằng `PUT /products/:id/images/order` trong một transaction) và văn bản thay thế (`altText`).
   3. Xóa ảnh khỏi sản phẩm.
 
 ---
@@ -425,7 +428,7 @@
 * **Thành phần phụ trách:** `backend/controllers/product.controller.ts:remove`.
 * **Quy trình hoạt động:**
   1. Admin xác nhận xóa vĩnh viễn sản phẩm.
-  2. Chạy Batch Transaction: Xóa hình ảnh `ProductImage`, xóa biến thể `ProductVariant` và xóa bản ghi `Product` cha.
+  2. Chạy Transaction: Khóa `Product` (`lockProduct`), từ chối nếu còn biến thể đang giữ hàng cho đơn chờ chuyển khoản (409 `VARIANT_HAS_PENDING_ORDERS`, `assertNothingHeld`), rồi xóa hình ảnh `ProductImage`, xóa biến thể `ProductVariant` và xóa bản ghi `Product` cha.
 
 ---
 
@@ -436,9 +439,9 @@
 * **Màn hình / Điểm vào:** `/admin/bao-gia`.
 * **Thành phần phụ trách:** `backend/controllers/quoteRequest.controller.ts:updateStatus`.
 * **Quy trình hoạt động:**
-  1. Admin lọc các yêu cầu mới `NEW`, gọi điện thoại tư vấn cho khách.
+  1. Admin lọc các yêu cầu mới `NEW`, gọi điện thoại tư vấn cho khách (đánh dấu `CONTACTED`).
   2. Khi chốt đơn: Nhập số tiền chốt thực tế (`finalAmount` - có thể khác giá niêm yết do thỏa thuận phí ship/giảm giá), ghi chú và đánh dấu hoàn thành (`closedAt = now()`, `status = CLOSED`).
-  3. Thống kê tổng doanh thu chốt được theo khoảng thời gian.
+  3. Thống kê tổng doanh thu chốt được theo khoảng thời gian (`stats`).
 
 ---
 
@@ -471,8 +474,8 @@
 * **Màn hình / Điểm vào:** `/admin/posts`, `/admin/posts/moi`, `/admin/posts/[id]`.
 * **Thành phần phụ trách:** `backend/controllers/blog.controller.ts`.
 * **Quy trình hoạt động:**
-  1. Admin viết bài qua trình soạn thảo Rich Text Tiptap.
-  2. Backend nhận nội dung HTML, chạy bộ lọc `sanitize-html` để loại bỏ mã độc XSS, và lưu dưới dạng Markdown an toàn.
+  1. Admin viết bài qua trình soạn thảo Rich Text Tiptap (ADR-024); editor xuất nội dung dạng Markdown (`editor.getMarkdown()`), có chế độ gõ Markdown trực tiếp.
+  2. Backend lưu nội dung Markdown. Khi hiển thị, trang public render bằng `marked` rồi lọc qua `sanitize-html` (`frontend-petshop/lib/markdown.ts`, `lib/sanitize.ts` — ADR-022) để loại bỏ mã độc XSS.
   3. Quản lý trạng thái xuất bản (`draft` / `published`), thời gian xuất bản (`publishedAt`), và ảnh bìa bài viết.
 
 ---
@@ -551,7 +554,7 @@
 * **Quy trình hoạt động:**
   1. Claim các chiến dịch `SCHEDULED` đã đến hạn sang trạng thái `SENDING`.
   2. Snapshot toàn bộ danh sách subscriber `CONFIRMED` vào bảng `NewsletterDelivery`.
-  3. Chia mảng theo batch size (tối đa 50 email/lần) và hạn mức quota ngày.
+  3. Chia theo lô `NEWSLETTER_BATCH_SIZE` (mặc định 20 email/phút) và hạn mức `NEWSLETTER_DAILY_LIMIT` (mặc định 300 email/24 giờ); trước mỗi lượt bỏ các thư còn chờ của người không còn `CONFIRMED` (ADR-033).
   4. Tạo token hủy đăng ký riêng cho từng email, kết xuất mã HTML từ template và gửi qua Brevo SMTP.
   5. Cập nhật trạng thái `SENT` hoặc `FAILED` kèm tăng bộ đếm trên chiến dịch.
   6. Khi gửi xong toàn bộ, tự động chuyển trạng thái chiến dịch sang `SENT`.
@@ -560,17 +563,17 @@
 
 ### Flow 44: Tự động giải cứu email bị kẹt (Stuck Deliveries Sweep)
 * **Tác nhân:** Hệ thống chạy trong worker gửi email.
-* **Thành phần phụ trách:** `backend/services/newsletterSend.service.ts:sweepStuckDeliveries`.
+* **Thành phần phụ trách:** `backend/services/newsletterSend.service.ts` (hàm nội bộ `releaseStuck`, chạy đầu mỗi lượt `runNewsletterTick`).
 * **Quy trình hoạt động:**
-  1. Quét các bản ghi `NewsletterDelivery` ở trạng thái `SENDING` bị kẹt quá 15 phút (do server bị crash hoặc SMTP timeout giữa chừng).
-  2. Nếu số lần thử chưa vượt quá giới hạn: Đưa về lại `PENDING` để retry.
+  1. Quét các bản ghi `NewsletterDelivery` ở trạng thái `SENDING` bị kẹt quá 10 phút (`DELIVERY_STUCK_MINUTES`, do server bị crash hoặc SMTP timeout giữa chừng).
+  2. Nếu số lần thử chưa vượt quá giới hạn (`DELIVERY_MAX_ATTEMPTS` = 3): Đưa về lại `PENDING` để retry.
   3. Nếu đã thử quá số lần quy định: Chuyển sang `FAILED` và tăng `failedCount` trên chiến dịch.
 
 ---
 
 ### Flow 45: Tự động xóa người đăng ký chưa xác nhận quá 7 ngày
-* **Tác nhân:** Hệ thống chạy định kỳ hằng ngày.
-* **Thành phần phụ trách:** `backend/workers/purgePendingSubscribers.ts`.
+* **Tác nhân:** Hệ thống chạy định kỳ (mỗi 60 phút).
+* **Thành phần phụ trách:** `backend/workers/purgePendingSubscribers.ts` (gọi `purgePending` trong `newsletter.service.ts`).
 * **Quy trình hoạt động:**
   1. Quét bảng `NewsletterSubscriber` tìm các bản ghi `PENDING` có `consentAt` quá 7 ngày.
   2. Xóa vĩnh viễn các dòng này khỏi database nhằm giữ sạch dữ liệu và tuân thủ quy định bảo vệ dữ liệu cá nhân (Decree 13/2023).
@@ -581,7 +584,7 @@
 * **Tác nhân:** Hệ thống chạy hằng ngày trên môi trường Production (ADR-028).
 * **Thành phần phụ trách:** `backend/workers/cleanupReviewImages.ts`.
 * **Quy trình hoạt động:**
-  1. Quét các hình ảnh được tải lên thư mục tạm của Cloudinary qua form đánh giá nhưng không gắn với bất kỳ bản ghi `ProductReview` nào sau 24 giờ.
+  1. Liệt kê ảnh trong thư mục `<CLOUDINARY_FOLDER>/reviews/` trên Cloudinary, tìm các ảnh cũ hơn 24 giờ mà không bản ghi `ProductReview` nào (mọi trạng thái) còn dùng; tối đa 500 ảnh mỗi lần.
   2. Gọi Cloudinary API xóa bỏ các file ảnh mồ côi này để tiết kiệm dung lượng lưu trữ.
 
 ---
@@ -590,8 +593,8 @@
 * **Tác nhân:** Hệ thống Next.js BFF.
 * **Thành phần phụ trách:** `frontend-petshop/lib/bff/revalidate.ts`, `frontend-petshop/app/api/revalidate/route.ts`.
 * **Quy trình hoạt động:**
-  1. Khi admin thực hiện lưu/sửa sản phẩm, danh mục hoặc bài viết trên trang quản trị.
-  2. Hệ thống tự động gửi yêu cầu nội bộ tới endpoint `/api/revalidate` kèm thẻ tag liên quan (ví dụ: `products`, `categories`, `posts`).
+  1. Khi admin thực hiện lưu/sửa sản phẩm, danh mục, bài viết, ảnh, cấu hình hoặc đánh giá trên trang quản trị.
+  2. Trang admin gửi `POST /api/revalidate` kèm thẻ tag liên quan (chỉ nhận `REVALIDATE_TAGS`: `blog`, `gallery`, `products`, `categories`, `settings`, `reviews`); BFF lấy access token từ cookie phiên và hỏi backend để xác nhận đúng là admin (ADR-029).
   3. Next.js làm mới lại bộ nhớ cache tĩnh (Incremental Static Regeneration) của các trang công khai để khách mua hàng nhìn thấy dữ liệu mới ngay lập tức mà không cần build lại web.
 
 ---
@@ -601,7 +604,7 @@
 Bên cạnh 47 luồng nghiệp vụ trên, hệ thống được vận hành trên 4 cơ chế bảo vệ cốt lõi:
 
 1. **Phân lập thương hiệu đa chi nhánh (Multi-Tenant Brand Isolation):**
-   - Middleware `resolveBrand.ts` bóc tách header `X-Brand-Slug`. Toàn bộ dữ liệu danh mục, sản phẩm, giỏ hàng và đơn hàng đều được gắn với một thương hiệu cụ thể, cô lập dữ liệu hoàn toàn giữa các storefront.
+   - Middleware `resolveBrand.ts` bóc tách header `X-Brand-Slug`. Toàn bộ dữ liệu danh mục, sản phẩm, giỏ hàng và đơn hàng đều được gắn với một thương hiệu cụ thể, cô lập dữ liệu hoàn toàn giữa các storefront. Chi tiết: [MULTI_TENANT_BRAND_ISOLATION.md](MULTI_TENANT_BRAND_ISOLATION.md).
 2. **Kiến trúc Sổ cái kế toán kho kép (ADR-007):**
    - Mọi thay đổi tồn kho vật lý (`stockQuantity`) trong Flow 4, Flow 19, Flow 20, Flow 22, Flow 23 đều được ràng buộc nguyên tử với bảng `InventoryMovement`, bảo đảm bất biến kế toán: `sum(delta) == stockQuantity` luôn đúng.
 3. **Bảo vệ toàn vẹn SEO bằng Chuyển hướng HTTP 308 (ADR-017 & ADR-018):**

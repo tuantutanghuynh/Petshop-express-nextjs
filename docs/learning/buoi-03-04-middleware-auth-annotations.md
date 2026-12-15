@@ -1,6 +1,6 @@
 # 📘 Buổi 3-4 (tiếp) — Nhật ký: Middleware, Auth JWT, chú thích chi tiết
 
-> Theo plan: [docs/superpowers/plans/2026-08-21-miniecom-month1-mvp.md](superpowers/plans/2026-08-21-miniecom-month1-mvp.md) — Task 3, Task 4
+> Theo plan: [docs/superpowers/plans/2026-08-21-miniecom-month1-mvp.md](../superpowers/plans/2026-08-21-miniecom-month1-mvp.md) — Task 3, Task 4
 
 ## 1. Mục tiêu
 
@@ -81,4 +81,4 @@ DEFINE FUNCTION (từng step) → EXPORT) cho các file sau, đúng format đã 
    thể minh hoạ tình huống request bị "treo" (không response, không lỗi).
 
 ---
-*Buổi tiếp theo: [Buổi 5 — RBAC role thô + review tuần 1](superpowers/plans/2026-08-21-miniecom-month1-mvp.md#task-5-buổi-5-rbac-role-thô--review-tuần-1)*
+*Buổi tiếp theo: [Buổi 5 — RBAC role thô + review tuần 1](../superpowers/plans/2026-08-21-miniecom-month1-mvp.md#task-5-buổi-5-rbac-role-thô--review-tuần-1)*

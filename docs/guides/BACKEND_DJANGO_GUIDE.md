@@ -1,5 +1,5 @@
 # HƯỚNG DẪN XÂY DỰNG LẠI BACKEND DỰ ÁN PETSHOP BẰNG DJANGO (PYTHON)
-> **Dành cho dự án:** Siêu thị của chó mèo (Petshop)  
+> **Dành cho dự án:** Woofle & Meowcaron — Siêu thị của chó mèo (tên tạm trong code: Petshop)  
 > **Tương thích:** Frontend Next.js 16 (App Router) hiện tại  
 > **Công nghệ sử dụng:** Python 3.11+, Django 5+, Django REST Framework (DRF), SimpleJWT, PostgreSQL (psycopg2), APScheduler / Celery
 
@@ -17,15 +17,17 @@
      "error": null hoặc { "code": "STRING_CODE", "message": "Thông báo lỗi", "details": [] }
    }
    ```
-3. **Mã lỗi validation:** Trả về HTTP `422 Unprocessable Entity` khi dữ liệu đầu vào không hợp lệ (mã lỗi `VALIDATION_ERROR`).
+3. **Mã lỗi validation:** Trả về HTTP `422 Unprocessable Entity` khi dữ liệu đầu vào không hợp lệ (mã lỗi `VALIDATION_ERROR`). Backend Express trả `details` là **mảng** lỗi từng field dạng `{ type, path, msg, location }` (`backend/middlewares/validate.ts`), không phải dict của DRF. Lỗi không lường trước: `500 INTERNAL_ERROR`; JSON hỏng: `400 MALFORMED_JSON`; body quá lớn: `413 PAYLOAD_TOO_LARGE` (`backend/middlewares/errorHandler.ts`).
 4. **Header đặc thù:**
-   - `X-Brand-Slug`: Bắt buộc cho Cart, Orders, Quote-requests (`petshop` hoặc `gomsu`).
-   - `X-Internal-Secret`: Bỏ qua Rate limit cho các request Server-side từ Next.js.
-   - `Idempotency-Key`: Khóa chống tạo trùng đơn hàng khi checkout.
+   - `X-Brand-Slug`: Bắt buộc cho `/cart`, `/orders`, `/quote-requests` — giá trị là slug của một category gốc (frontend gửi `NEXT_PUBLIC_BRAND_SLUG`, mặc định `petshop`). Thiếu → `400 BRAND_REQUIRED`; không phải category gốc → `404 BRAND_NOT_FOUND`.
+   - `X-Internal-Secret`: Request server-to-server từ Next.js. Chỉ được miễn rate-limit toàn cục khi **không** kèm `X-Client-IP` (Next.js render trang); khi có `X-Client-IP` (BFF chuyển tiếp thao tác của khách) thì bị đếm theo IP của khách (`backend/middlewares/rateLimitKeys.ts`).
+   - `Idempotency-Key` (tuỳ chọn, 8–100 ký tự `[A-Za-z0-9_-]`): Khóa chống tạo trùng đơn hàng ở `POST /api/v1/orders`, unique theo `(userId, idempotencyKey)`.
 5. **Cơ chế xác thực (Auth):**
-   - Access Token: JWT có thời hạn 15 phút (`sub` là `user_id`, `role`).
-   - Refresh Token: Thời hạn 7 ngày, lưu mã băm SHA-256 trong Database, hỗ trợ xoay vòng (Rotation) và phát hiện dùng lại token bị đánh cắp (Reuse Detection).
+   - Access Token: JWT có thời hạn 15 phút (`sub` là `user_id`, `role`), gửi qua header `Authorization: Bearer <token>`. Thiếu / sai / hết hạn → `401 UNAUTHENTICATED`.
+   - Refresh Token: Thời hạn 7 ngày, lưu mã băm SHA-256 trong Database, hỗ trợ xoay vòng (Rotation) và phát hiện dùng lại token bị đánh cắp (Reuse Detection). Hợp đồng hiện tại: `POST /api/v1/auth/login` / `register` trả `{ user, accessToken, refreshToken }`; `POST /api/v1/auth/refresh` nhận body `{ "refreshToken": "..." }` và trả `{ accessToken, refreshToken }` (token cũ bị thu hồi); `POST /api/v1/auth/logout` nhận `{ refreshToken }`. Lưu ý: view mặc định của SimpleJWT dùng tên field `refresh` / `access` và refresh token là JWT — muốn giữ nguyên hợp đồng thì phải viết view riêng (hoặc serializer đổi tên field) và tự lưu hash token vào `RefreshTokenRecord`. Web frontend giữ token trong cookie httpOnly ở BFF Next.js (ADR-010/029); Express không đọc cookie cho auth.
 6. **Nghiệp vụ kho hàng (Sổ cái Inventory Ledger):** Trừ kho vật lý bằng câu lệnh SQL nguyên tử (Atomic update), ghi nhận lịch sử vào bảng `InventoryMovement`.
+7. **Tiền & giữ hàng:** mọi cột tiền là số nguyên VND (`IntegerField`, không `DecimalField`/float). Đơn `BANK_TRANSFER` giữ hàng (`reserved_quantity`) trong 24 giờ (`PAYMENT_WINDOW_HOURS`), job dọn đơn quá hạn chạy mỗi 15 phút (`SWEEP_INTERVAL_MINUTES`, `backend/constants/order.ts`); đơn `COD` trừ kho ngay.
+8. **Rate limit hiện tại:** toàn cục 100 request / 15 phút (admin có token hợp lệ: 1 000), theo user khi có access token hợp lệ, ngược lại theo IP; các endpoint auth nhận mật khẩu / gửi email: 10 / 15 phút / IP; tạo đơn: 20 / giờ / tài khoản; `/contact`: 5 / 15 phút / IP; `POST /quote-requests`: 10 / 15 phút / IP. Vượt → `429` (`backend/constants/rateLimit.ts` và các file route).
 
 ---
 
@@ -238,7 +240,7 @@ def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
 
     if response is not None:
-        error_code = "SERVER_ERROR"
+        error_code = "INTERNAL_ERROR"
         message = "Đã có lỗi xảy ra"
         details = []
 
@@ -336,9 +338,14 @@ class BrandResolverMiddleware(MiddlewareMixin):
 
             try:
                 brand = Category.objects.get(slug=slug, parent__isnull=True)
-                children_ids = list(brand.children.values_list('id', flat=True))
+                # Sản phẩm nằm ở category lá sâu tới 3 cấp (ADR-016) → lấy CẢ cây con,
+                # không chỉ con trực tiếp (giống categorySubtreeIds trong backend/utils/categoryTree.ts)
+                links = list(Category.objects.values_list('id', 'parent_id'))
+                subtree = [brand.id]
+                for parent_id in subtree:
+                    subtree.extend(cid for cid, pid in links if pid == parent_id)
                 request.brand_slug = brand.slug
-                request.category_ids = [str(brand.id)] + [str(cid) for cid in children_ids]
+                request.category_ids = [str(cid) for cid in subtree]
             except Category.DoesNotExist:
                 return JsonResponse({
                     "data": None,
@@ -357,6 +364,8 @@ class BrandResolverMiddleware(MiddlewareMixin):
 ## 6. MÔ HÌNH DỮ LIỆU CHÍNH (MODELS)
 
 Ánh xạ từ `schema.prisma` sang Django ORM:
+
+> **Lưu ý tương thích database:** Database hiện tại do Prisma tạo (`backend/prisma/schema.prisma`): tên bảng PascalCase (`"ProductVariant"`, `"Order"`), **tên cột camelCase** (`"stockQuantity"`, `"orderStatus"`), id là chuỗi UUID (`text`). Django mặc định sinh bảng `catalog_productvariant` và cột snake_case. Nếu muốn dùng lại database đó, đặt `Meta.db_table = 'ProductVariant'`, `db_column='stockQuantity'` cho từng field và `managed = False`; các ví dụ dưới đây giả định tạo schema mới bằng `python manage.py migrate`.
 
 ### 6.1. Tài khoản & Token (`apps/accounts/models.py`):
 ```python

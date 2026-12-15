@@ -1,5 +1,5 @@
 # HƯỚNG DẪN XÂY DỰNG LẠI BACKEND DỰ ÁN PETSHOP BẰNG ASP.NET CORE (C#)
-> **Dành cho dự án:** Siêu thị của chó mèo (Petshop)  
+> **Dành cho dự án:** Woofle & Meowcaron — Siêu thị của chó mèo (tên tạm trong code: Petshop)  
 > **Tương thích:** Frontend Next.js 16 (App Router) hiện tại  
 > **Công nghệ sử dụng:** .NET 8 / .NET 9 LTS, C# 12/13, ASP.NET Core Web API, Entity Framework Core (EF Core), Npgsql (PostgreSQL), JWT Bearer Authentication, BackgroundService
 
@@ -18,17 +18,21 @@
      "error": null hoặc { "code": "STRING_CODE", "message": "Thông báo lỗi", "details": [] }
    }
    ```
-3. **Mã trạng thái Validation:** Trả về HTTP `422 Unprocessable Entity` với error code `VALIDATION_ERROR` khi ModelState không hợp lệ.
+3. **Mã trạng thái Validation:** Trả về HTTP `422 Unprocessable Entity` với error code `VALIDATION_ERROR` khi ModelState không hợp lệ (`details` là danh sách lỗi từng field `{ type, path, msg, location }`). Lỗi không lường trước trả `500` với code `INTERNAL_ERROR`, JSON hỏng trả `400 MALFORMED_JSON`, body quá lớn trả `413 PAYLOAD_TOO_LARGE` (xem `backend/middlewares/errorHandler.ts`).
 4. **Header bắt buộc:**
-   - `X-Brand-Slug`: Bắt buộc đối với `/cart`, `/orders`, `/quote-requests` (`petshop` hoặc `gomsu`).
-   - `X-Internal-Secret`: Miễn trừ giới hạn Rate-limit cho các request Server-side từ Next.js.
-   - `Idempotency-Key`: Khóa định danh chống đặt trùng đơn hàng.
+   - `X-Brand-Slug`: Bắt buộc đối với `/cart`, `/orders`, `/quote-requests` — giá trị là slug của một category gốc (frontend gửi `NEXT_PUBLIC_BRAND_SLUG`, mặc định `petshop`). Thiếu header → `400 BRAND_REQUIRED`; slug không phải category gốc → `404 BRAND_NOT_FOUND` (`backend/middlewares/resolveBrand.ts`).
+   - `X-Internal-Secret`: Request server-to-server từ Next.js. Khi đi kèm **không có** `X-Client-IP` (Next.js render trang) thì được miễn rate-limit toàn cục; khi có `X-Client-IP` (BFF chuyển tiếp thao tác của khách) thì vẫn bị đếm theo IP của khách (`backend/middlewares/rateLimitKeys.ts`).
+   - `Idempotency-Key` (tuỳ chọn, 8–100 ký tự `[A-Za-z0-9_-]`): Khóa định danh chống đặt trùng đơn hàng ở `POST /api/v1/orders`; unique theo cặp `(userId, idempotencyKey)`.
 5. **Xác thực JWT:**
-   - Access Token: JWT có hạn 15 phút, claim `sub` là UserId, claim `role` là vai trò tài khoản.
-   - Refresh Token: Thời hạn 7 ngày, lưu mã băm SHA-256 trong Database, hỗ trợ Rotation và Reuse Detection.
-6. **Quản lý kho hàng & Sổ cái (Inventory Ledger):**
+   - Access Token: JWT có hạn 15 phút, gửi qua header `Authorization: Bearer <token>`; claim `sub` là UserId, claim `role` là vai trò tài khoản. Thiếu / sai / hết hạn → `401 UNAUTHENTICATED`.
+   - Refresh Token: Thời hạn 7 ngày, lưu mã băm SHA-256 trong Database, hỗ trợ Rotation và Reuse Detection. Express nhận refresh token trong **body JSON** (`POST /api/v1/auth/refresh` với `{ "refreshToken": "..." }`), trả về cặp mới `{ accessToken, refreshToken }`; `POST /api/v1/auth/logout` nhận `{ refreshToken }` để thu hồi. (Web frontend giữ token trong cookie httpOnly ở tầng BFF Next.js — ADR-010/029 — nhưng Express không đọc cookie cho auth.)
+6. **Rate limit (giá trị hiện tại):** toàn cục 100 request / 15 phút (admin có token hợp lệ: 1 000), đếm theo user khi có access token hợp lệ, ngược lại theo IP; `/auth/register`, `/auth/login`, `/auth/request-password-reset`, `/auth/reset-password`: 10 / 15 phút / IP; tạo đơn: 20 đơn / giờ / tài khoản; `/contact`: 5 / 15 phút / IP; `POST /quote-requests`: 10 / 15 phút / IP. Vượt giới hạn → `429` (`backend/constants/rateLimit.ts` và các file route).
+7. **Quản lý kho hàng & Sổ cái (Inventory Ledger):**
    - Trừ kho bằng câu lệnh UPDATE SQL nguyên tử có điều kiện.
    - Ghi lại biến động kho vào bảng `InventoryMovement` trong cùng Transaction.
+
+8. **Tiền:** mọi cột tiền (`price`, `compareAtPrice`, `subtotal`, `shippingFee`, `grandTotal`, `unitPrice`, `lineTotal`) là số nguyên VND (`int`), không dùng `decimal`/float.
+9. **Giữ hàng chuyển khoản:** đơn `BANK_TRANSFER` giữ hàng (`reservedQuantity`) trong `PAYMENT_WINDOW_HOURS = 24` giờ; job dọn đơn quá hạn chạy mỗi `SWEEP_INTERVAL_MINUTES = 15` phút (`backend/constants/order.ts`). Đơn `COD` trừ kho ngay khi đặt.
 
 ---
 
@@ -202,9 +206,13 @@ public class ExceptionHandlingMiddleware
         }
         catch (BadHttpRequestException ex)
         {
-            context.Response.StatusCode = 422;
+            // Giống errorHandler.ts: body quá lớn → 413, JSON hỏng → 400 (không phải 422)
+            var tooLarge = ex.StatusCode == StatusCodes.Status413PayloadTooLarge;
+            context.Response.StatusCode = tooLarge ? 413 : 400;
             context.Response.ContentType = "application/json";
-            var response = ApiResponse<object>.Fail("VALIDATION_ERROR", ex.Message);
+            var response = tooLarge
+                ? ApiResponse<object>.Fail("PAYLOAD_TOO_LARGE", "Dữ liệu gửi lên quá lớn")
+                : ApiResponse<object>.Fail("MALFORMED_JSON", "Dữ liệu gửi lên không phải JSON hợp lệ");
             await context.Response.WriteAsync(JsonSerializer.Serialize(response));
         }
         catch (Exception ex)
@@ -212,7 +220,7 @@ public class ExceptionHandlingMiddleware
             _logger.LogError(ex, "Lỗi không xác định xảy ra");
             context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
             context.Response.ContentType = "application/json";
-            var response = ApiResponse<object>.Fail("SERVER_ERROR", "Đã xảy ra lỗi nội bộ máy chủ");
+            var response = ApiResponse<object>.Fail("INTERNAL_ERROR", "Đã có lỗi xảy ra");
             await context.Response.WriteAsync(JsonSerializer.Serialize(response));
         }
     }
@@ -249,7 +257,11 @@ public class BrandResolverMiddleware
             }
 
             var slug = slugValue.ToString();
-            var category = await db.Categories.AsNoTracking().FirstOrDefaultAsync(c => c.Slug == slug && c.ParentId == null);
+            // Đọc cả cây category trong MỘT query rồi tìm gốc trong bộ nhớ (giống resolveBrand.ts)
+            var all = await db.Categories.AsNoTracking()
+                .Select(c => new { c.Id, c.Slug, c.ParentId })
+                .ToListAsync();
+            var category = all.FirstOrDefault(c => c.Slug == slug && c.ParentId == null);
             if (category == null)
             {
                 context.Response.StatusCode = 404;
@@ -259,14 +271,17 @@ public class BrandResolverMiddleware
                 return;
             }
 
-            var childIds = await db.Categories.AsNoTracking()
-                .Where(c => c.ParentId == category.Id)
-                .Select(c => c.Id)
-                .ToListAsync();
+            // Sản phẩm nằm ở category lá sâu tới 3 cấp (ADR-016), nên phải lấy CẢ cây con,
+            // không chỉ con trực tiếp (xem categorySubtreeIds trong backend/utils/categoryTree.ts)
+            var subtreeIds = new List<Guid> { category.Id };
+            for (var i = 0; i < subtreeIds.Count; i++)
+            {
+                var parentId = subtreeIds[i];
+                subtreeIds.AddRange(all.Where(c => c.ParentId == parentId).Select(c => c.Id));
+            }
 
-            childIds.Add(category.Id);
             context.Items["BrandSlug"] = category.Slug;
-            context.Items["BrandCategoryIds"] = childIds;
+            context.Items["BrandCategoryIds"] = subtreeIds;
         }
 
         await _next(context);
@@ -277,6 +292,8 @@ public class BrandResolverMiddleware
 ---
 
 ## 5. MÔ HÌNH DỮ LIỆU & ENTITY FRAMEWORK CORE
+
+> **Lưu ý tương thích database:** Database hiện tại do Prisma tạo (`backend/prisma/schema.prisma`): tên bảng PascalCase (`"ProductVariant"`, `"Order"`) nhưng **tên cột camelCase** (`"stockQuantity"`, `"reservedQuantity"`, `"orderStatus"`), id là chuỗi UUID (`text`). Nếu ASP.NET Core dùng lại database đó thay vì tạo mới bằng `dotnet ef migrations`, cần map cột bằng `[Column("stockQuantity")]` (hoặc một naming convention camelCase) và viết raw SQL với tên cột camelCase, ví dụ `UPDATE "ProductVariant" SET "stockQuantity" = ...`. Các ví dụ dưới đây giả định tạo schema mới bằng EF Core (cột PascalCase).
 
 ### 5.1. Các Entities chính (`Models/`):
 
@@ -382,7 +399,7 @@ public class InventoryMovement
     public Guid Id { get; set; } = Guid.NewGuid();
 
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
-    public long Seq { get; set; }
+    public int Seq { get; set; } // Prisma: Int @unique @default(autoincrement())
 
     public Guid? VariantId { get; set; }
     public ProductVariant? Variant { get; set; }

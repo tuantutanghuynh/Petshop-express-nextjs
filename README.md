@@ -1,94 +1,125 @@
-# Petshop — E-commerce & Management Platform (Express & Next.js)
+# Woofle & Meowcaron — Siêu thị của chó mèo
 
-Dự án nền tảng thương mại điện tử chuyên biệt cho Petshop, được xây dựng với kiến trúc Decoupled gồm **Backend REST API (Express.js / TypeScript / PostgreSQL / Prisma)** và **Frontend Storefront & Admin (Next.js / React 19 / Tailwind CSS v4)**.
+Website bán hàng thú cưng: trang giới thiệu, blog kiến thức, danh mục sản phẩm, giỏ hàng, đặt hàng (COD / chuyển khoản), yêu cầu tư vấn báo giá, đánh giá sản phẩm, bản tin email và trang quản trị cho một admin.
+
+- **Frontend:** Next.js trên Vercel — https://petshop-express-nextjs.vercel.app
+- **Backend API:** Express trên Render, database PostgreSQL trên Supabase, ảnh trên Cloudinary.
 
 ---
 
-## 🛠️ Tech Stack
+## Tech stack
 
-| Layer | Technology |
+| Layer | Công nghệ |
 |---|---|
-| **Backend API** | Node.js, Express 5, TypeScript (CommonJS, chạy bằng tsx) |
-| **Database** | PostgreSQL 15 |
-| **ORM** | Prisma 7 (`@prisma/adapter-pg`) |
-| **Auth** | JWT (Access + Refresh token rotation & reuse detection), bcrypt |
-| **Cloud Storage** | Cloudinary (Stream upload directly from memory buffer) |
-| **Frontend** | Next.js 16 (App Router), React 19, TypeScript (strict) |
-| **Styling** | Tailwind CSS v4 |
-| **Infrastructure** | Docker Compose (PostgreSQL 15) |
+| Backend API | Node.js 22, Express 5, TypeScript (CommonJS, chạy bằng `tsx`) |
+| Database | PostgreSQL 15, Prisma 7 (`@prisma/adapter-pg`) |
+| Auth | JWT access token + refresh token (rotation, reuse detection), `bcryptjs` |
+| Upload | multer (bộ nhớ) → Cloudinary |
+| Email | nodemailer (SMTP đơn hàng / đặt lại mật khẩu; SMTP riêng cho bản tin) |
+| Log | pino + pino-http (có request ID) |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript strict, Tailwind CSS 4 |
+| Nội dung | marked + sanitize-html, trình soạn thảo Tiptap ở admin |
+| Test | Vitest, supertest, fast-check, Testcontainers (test có DB) |
+
+Trình duyệt không gọi thẳng Express: các thao tác cần đăng nhập (giỏ hàng, đơn hàng, tài khoản, admin) đi qua route handler của Next.js trong `frontend-petshop/app/api/` (BFF), token nằm trong cookie `httpOnly`. Trang public được render ở Server Component và gọi Express từ server. Chi tiết: [docs/architecture/SYSTEM_ARCHITECTURE.md](docs/architecture/SYSTEM_ARCHITECTURE.md).
 
 ---
 
-## 📁 Cấu trúc Thư mục
+## Cấu trúc thư mục
 
 ```text
-├── backend/                  # REST API Express (TypeScript)
-│   ├── prisma/                # Schema database & migrations
-│   ├── routes/, controllers/  # HTTP layer (Auth, Products, Cart, Orders, Blog...)
-│   ├── services/               # Logic nghiệp vụ (Prisma client, JWT token rotation)
-│   ├── middlewares/            # Auth, Brand resolver, Rate limit, Validation
-│   └── workers/                # Background worker (Release expired orders)
-├── frontend-petshop/          # Next.js Storefront & Admin cho Petshop
-│   ├── app/                    # Next.js App Router (Public routes & /admin)
-│   ├── components/             # Reusable UI components
-│   └── lib/                    # API client, Admin auth, Utils
-└── project-docs/ & docs/      # Toàn bộ tài liệu kiến trúc, database & nhật ký phát triển
+├── backend/                 REST API Express
+│   ├── app.ts, bin/www.ts   app Express / điểm khởi động (mở cổng, chạy các worker)
+│   ├── config/env.ts        nơi duy nhất đọc process.env
+│   ├── routes/              khai báo route + validate (express-validator)
+│   ├── controllers/         xử lý request
+│   ├── services/            logic nghiệp vụ (kho, đơn, bản tin, đánh giá, token...)
+│   ├── middlewares/ utils/ constants/ types/
+│   ├── workers/             5 tác vụ nền: huỷ đơn quá hạn, dọn refresh token,
+│   │                        dọn người đăng ký chưa xác nhận, gửi bản tin, dọn ảnh đánh giá
+│   ├── prisma/              schema.prisma + migrations/
+│   ├── scripts/             seed dữ liệu cho DB local
+│   └── test/                test không cần DB; test/db/ là test có DB
+├── frontend-petshop/        Next.js: cửa hàng + /admin
+│   ├── app/                 trang (đường dẫn tiếng Việt), app/api/ là BFF
+│   ├── components/          UI theo tính năng (ui/, seo/, product/, admin/...)
+│   ├── lib/                 gọi API, BFF, SEO, tiện ích
+│   └── test/
+├── docs/                    tài liệu (mục lục: docs/README.md)
+└── .github/workflows/ci.yml CI: typecheck, lint, test, build
 ```
 
 ---
 
-## 🚀 Hướng dẫn Cài đặt & Chạy Dự án
+## Chạy dự án ở máy local
 
-### 1. Backend API (Cổng 4000)
+Cần Node.js 22 và Docker Desktop.
+
+### 1. Backend (cổng 4000)
 
 ```bash
 cd backend
 npm install
-
-# Khởi động PostgreSQL bằng Docker
-docker compose up -d
-
-# Áp dụng database schema
-npx prisma migrate dev
-
-# Khởi động server API
+cp .env.example .env          # điền giá trị, xem chú thích trong file
+docker compose up -d          # PostgreSQL 15 ở cổng 5434
+npx prisma migrate dev        # tạo bảng
+npm run seed:category-tree -- --apply   # cây danh mục
+npm run db:seed:petshop       # (tuỳ chọn) sản phẩm mẫu
+npx tsx scripts/seedAdmin.ts  # (tuỳ chọn) tài khoản admin local
 npm run dev
 ```
 
-> **Lưu ý**: Đảm bảo tạo file `backend/.env` dựa trên `backend/.env.example` với các thông số kết nối Database và JWT secret.
+`seedAdmin` và `db:seed:petshop` tự từ chối chạy nếu `DATABASE_URL` không phải DB local. `seed:category-tree` chạy được ở mọi DB: không có `--apply` thì chỉ in ra thay đổi, có `--apply` thì tạo / cập nhật danh mục theo slug, không xoá gì.
 
-### 2. Frontend Petshop (Cổng 3000)
+Kiểm tra: `curl http://localhost:4000/health` và `curl http://localhost:4000/health/ready`.
+
+### 2. Frontend (cổng 3000)
 
 ```bash
 cd frontend-petshop
 npm install
+cp .env.example .env.local    # NEXT_PUBLIC_API_URL, INTERNAL_API_SECRET (giống backend)...
 npm run dev
 ```
 
-Truy cập: `http://localhost:3000`
+Mở http://localhost:3000. Trang quản trị: http://localhost:3000/admin/login.
 
 ---
 
-## 📡 API Response Envelope
+## Kiểm tra code
 
-Mọi phản hồi từ API đều tuân thủ cấu trúc chuẩn:
+```bash
+# backend
+npm run typecheck
+npm test              # test không cần DB
+npm run test:db       # test có DB, tự bật PostgreSQL bằng Testcontainers (cần Docker đang chạy)
+
+# frontend-petshop
+npm run typecheck
+npm run lint
+npm test
+npm run build && npm start   # bản production để đo SEO / Lighthouse
+```
+
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) chạy các bước trên ở mỗi lần push và pull request, rồi build frontend với một backend thật trên DB trống.
+
+---
+
+## API
+
+Mọi endpoint có tiền tố `/api/v1`. Phản hồi luôn có dạng:
 
 ```json
-// Thành công (HTTP 200/201)
-{
-  "data": { ... },
-  "meta": null,
-  "error": null
-}
-
-// Thất bại (HTTP 4xx/5xx)
-{
-  "data": null,
-  "meta": null,
-  "error": {
-    "code": "ERROR_CODE",
-    "message": "Chi tiết lỗi",
-    "details": null
-  }
-}
+{ "data": { }, "meta": null, "error": null }
 ```
+
+Khi lỗi, `data` là `null` và `error` có `code`, `message`, `details`. Lỗi dữ liệu đầu vào trả `422 VALIDATION_ERROR`. Giỏ hàng, đơn hàng và yêu cầu báo giá cần header `X-Brand-Slug`.
+
+---
+
+## Tài liệu
+
+- [docs/README.md](docs/README.md) — mục lục toàn bộ tài liệu.
+- [docs/PROGRESS.md](docs/PROGRESS.md) — nhật ký phát triển.
+- [docs/DECISIONS.md](docs/DECISIONS.md) — các quyết định kiến trúc (ADR).
+- [CLAUDE.md](CLAUDE.md) — quy tắc làm việc trong dự án.

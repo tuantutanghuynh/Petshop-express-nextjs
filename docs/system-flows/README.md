@@ -2,8 +2,9 @@
 ## (System Flows Deep-Dive & Architecture Masterclass)
 
 > **Dành cho:** Lập trình viên mới bắt đầu (Fresher / Junior), Kỹ sư phần mềm muốn nắm vững kiến trúc Backend & Frontend hiện đại, và bất kỳ ai muốn hiểu tường tận cách một hệ sinh thái E-Commerce vận hành chuẩn xác từng mili-giây mà không bao giờ xảy ra lỗi bán khống hay lệch sổ sách kế toán.  
-> **Dự án gốc:** Petshop Multi-brand E-Commerce (Next.js 14 App Router + Express 5 + PostgreSQL 15+ / Prisma 7).  
-> **Tài liệu nguồn:** `docs/architecture/PROJECT_FLOWS_CATALOG.md`.
+> **Dự án gốc:** Woofle & Meowcaron — Siêu thị của chó mèo (Next.js 16 App Router + React 19.2 + Express 5 + PostgreSQL 15 / Prisma 7.9.1). Triển khai: Vercel (frontend), Render (backend), Supabase (database), Cloudinary (ảnh).  
+> **Tài liệu nguồn:** [`docs/architecture/PROJECT_FLOWS_CATALOG.md`](../architecture/PROJECT_FLOWS_CATALOG.md).  
+> **Cập nhật:** 2026-12-15 — đối chiếu với code hiện tại.
 
 ---
 
@@ -23,7 +24,10 @@ Serie tài liệu này sinh ra để **giải ngố từ gốc rễ** tất cả
 
 ## 🗺️ 2. Bản Đồ Tổng Quan 10 Module & 47 Luồng Nghiệp Vụ
 
-Toàn bộ hệ thống (ngoại trừ phân hệ Xác thực Authentication) được phân tách thành 10 module độc lập nhưng liên kết chặt chẽ với nhau:
+Toàn bộ hệ thống (ngoại trừ phân hệ Xác thực Authentication — xem [AUTHENTICATION.md](../security/AUTHENTICATION.md) và [AUTH_FLOW_PSEUDOCODE.md](../security/AUTH_FLOW_PSEUDOCODE.md)) được phân tách thành 10 module độc lập nhưng liên kết chặt chẽ với nhau.
+
+> [!NOTE]
+> Các trang admin trong trình duyệt **không gọi thẳng Express**: chúng gọi route BFF của Next.js `/api/admin/<path>` (`frontend-petshop/app/api/admin/[...path]/route.ts`), route này chuyển tiếp tới `/api/v1/<path>` với access token lấy từ cookie httpOnly (ADR-010, ADR-029). Không còn token nào trong `localStorage`.
 
 ```mermaid
 flowchart TD
@@ -65,11 +69,11 @@ Dưới đây là liên kết tới các tài liệu chuyên sâu được phân
 | **03** | [**03-DANH-GIA-NHAN-XET-SAN-PHAM.md**](./03-DANH-GIA-NHAN-XET-SAN-PHAM.md) | Flows 10 - 14 | Điều kiện "Verified Buyer" (Chỉ người mua thật mới được đánh giá), Stream Upload Cloudinary, Khóa Unique tránh Spam, Chỉnh sửa & Cập nhật số sao. |
 | **04** | [**04-BAN-TIN-EMAIL-DOUBLE-OPTIN.md**](./04-BAN-TIN-EMAIL-DOUBLE-OPTIN.md) | Flows 15 - 17 | Quy trình xác thực 2 bước (Double Opt-in), Tuân thủ Nghị định 13/2023 về dữ liệu cá nhân, Mã hóa Token SHA-256 một lần, Unsubscribe chuẩn RFC 8058. |
 | **05** | [**05-ADMIN-DON-HANG-VA-KHO.md**](./05-ADMIN-DON-HANG-VA-KHO.md) | Flows 18 - 24 | Vận hành kho thực tế: Duyệt chuyển khoản `sellReserved`, Hủy đơn hoàn kho, Fulfilment tiến độ giao hàng, Điều chỉnh kho Delta, Kiểm kê (Stocktake), Sổ cái kiểm toán. |
-| **06** | [**06-ADMIN-CATALOG-VA-SAN-PHAM.md**](./06-ADMIN-CATALOG-VA-SAN-PHAM.md) | Flows 25 - 32 | Cây danh mục phân cấp in-memory, Thuộc tính lọc động, Vòng đời sản phẩm & biến thể, Tính toán `minPrice`, Quy tắc không xóa biến thể cuối cùng, Upsell mua kèm. |
-| **07** | [**07-ADMIN-CRM-VA-TU-VAN.md**](./07-ADMIN-CRM-VA-TU-VAN.md) | Flows 33 - 35 | Telesale chốt báo giá với số tiền thực tế `finalAmount`, Xử lý tin nhắn khách hàng, Kiểm duyệt đánh giá & Phản hồi công khai của Admin (Admin Reply). |
-| **08** | [**08-ADMIN-CMS-NOI-DUNG-SETTINGS.md**](./08-ADMIN-CMS-NOI-DUNG-SETTINGS.md) | Flows 36 - 38 | Soạn thảo Rich Text Tiptap, Bộ lọc chống XSS (`sanitize-html`), Quản trị Gallery ảnh, Cấu hình giao diện động SiteSettings bằng Batch Transaction. |
-| **09** | [**09-ADMIN-CHIEN-DICH-EMAIL.md**](./09-ADMIN-CHIEN-DICH-EMAIL.md) | Flows 39 - 41 | Chiến dịch Marketing hàng loạt: Soạn Markdown, Dán nhãn `[QC]`, Gửi thư thử nghiệm `[Thử]`, Lên lịch gửi hoặc Hủy khẩn cấp, Quản trị danh bạ Subscribers. |
-| **10** | [**10-BACKGROUND-WORKERS-TU-DONG-HOA.md**](./10-BACKGROUND-WORKERS-TU-DONG-HOA.md) | Flows 42 - 47 | Sweeper giải phóng đơn quá hạn (15 phút/lần), Worker phát tán email theo batch 50 (1 phút/lần), Giải cứu email kẹt (Stuck Deliveries), Purge subscriber 7 ngày, Dọn ảnh mồ côi Cloudinary, On-Demand ISR Revalidation. |
+| **06** | [**06-ADMIN-CATALOG-VA-SAN-PHAM.md**](./06-ADMIN-CATALOG-VA-SAN-PHAM.md) | Flows 25 - 32 | Cây danh mục phân cấp in-memory (khóa root, tối đa 3 tầng, slug redirect 308), Thuộc tính động theo danh mục, Vòng đời sản phẩm & biến thể (lưu cả form một transaction), Tính toán `minPrice`, Quy tắc không xóa biến thể cuối cùng / đang giữ hàng, Upsell "Thường mua kèm". |
+| **07** | [**07-ADMIN-CRM-VA-TU-VAN.md**](./07-ADMIN-CRM-VA-TU-VAN.md) | Flows 33 - 35 | Telesale chốt báo giá với số tiền thực tế `finalAmount` (mở lại thì xóa số tiền), Hộp thư liên hệ (tab chưa đọc / đã đọc), Kiểm duyệt đánh giá bằng UPDATE lạc quan & Phản hồi công khai của Admin (Admin Reply). |
+| **08** | [**08-ADMIN-CMS-NOI-DUNG-SETTINGS.md**](./08-ADMIN-CMS-NOI-DUNG-SETTINGS.md) | Flows 36 - 38 | Soạn thảo Tiptap nhưng lưu Markdown, Lọc XSS lúc hiển thị (`marked` + `sanitize-html`), Hẹn giờ đăng bài bằng `publishedAt`, Quản trị Gallery ảnh, Cấu hình giao diện động SiteSettings bằng Batch Transaction. |
+| **09** | [**09-ADMIN-CHIEN-DICH-EMAIL.md**](./09-ADMIN-CHIEN-DICH-EMAIL.md) | Flows 39 - 41 | Chiến dịch Marketing hàng loạt: Soạn Markdown, Dán nhãn `[QC]`, Gửi thư thử nghiệm `[Thử]`, Lên lịch gửi hoặc Hủy khẩn cấp, Quản trị danh bạ Subscribers. Brevo SMTP chưa cấu hình trên production (hẹn giờ / gửi thử trả 409). |
+| **10** | [**10-BACKGROUND-WORKERS-TU-DONG-HOA.md**](./10-BACKGROUND-WORKERS-TU-DONG-HOA.md) | Flows 42 - 47 + Phụ lục | 5 worker trong tiến trình backend: Sweeper giải phóng đơn quá hạn (15 phút/lần), Worker phát tán email theo lô `NEWSLETTER_BATCH_SIZE` (mặc định 20, 1 phút/lần, trần 300/ngày), Giải cứu email kẹt quá 10 phút, Purge subscriber chưa xác nhận quá 7 ngày (mỗi giờ), Dọn ảnh đánh giá mồ côi Cloudinary (24 giờ, chỉ production), Dọn refresh token hết hạn quá 30 ngày (Phụ lục). Cộng On-Demand Revalidation (`revalidateTag`) qua `/api/revalidate`. |
 
 ---
 
@@ -79,7 +83,7 @@ Dưới đây là liên kết tới các tài liệu chuyên sâu được phân
 
 1. **Bối cảnh đời thực (Real-world Analogy):** Ví von bài toán phần mềm với một tình huống quen thuộc ngoài đời sống (như mua vé xem phim, xếp hàng thanh toán siêu thị, viết nhật ký chi tiêu).
 2. **Tại sao luồng này quan trọng?:** Phân tích rủi ro nếu hệ thống làm ẩu hoặc thiếu luồng này.
-3. **Sơ đồ trình tự (Sequence Diagram):** Minh họa luồng dữ liệu chạy từ Client $\rightarrow$ Next.js $\rightarrow$ Express API $\rightarrow$ Database / External Services.
+3. **Sơ đồ trình tự (Sequence Diagram):** Minh họa luồng dữ liệu chạy từ Client $\rightarrow$ Next.js (BFF) $\rightarrow$ Express API $\rightarrow$ Database / External Services.
 4. **Phân tích kỹ thuật chi tiết:**
    - Điểm vào (Routes / Endpoints).
    - Bộ điều khiển & Dịch vụ phụ trách (Controllers / Services).
@@ -97,6 +101,7 @@ Dưới đây là liên kết tới các tài liệu chuyên sâu được phân
   3. Đọc tiếp các phân hệ Admin và Workers để thấy bức tranh toàn cảnh phía sau hậu trường.
 * **Nếu bạn là Fullstack / Backend Developer:**
   - Bạn có thể đọc trực tiếp vào các tập [**01-STOREFRONT**](./01-STOREFRONT-MUA-SAM-DON-HANG.md), [**05-ADMIN-DON-HANG-VA-KHO**](./05-ADMIN-DON-HANG-VA-KHO.md) và [**10-BACKGROUND-WORKERS**](./10-BACKGROUND-WORKERS-TU-DONG-HOA.md) để soi chiếu các kỹ thuật xử lý Concurrency, Double-entry Ledger và Idempotency chuẩn mực.
+  - Tài liệu liên quan: [Kiến trúc hệ thống](../architecture/SYSTEM_ARCHITECTURE.md), [Cấu trúc dự án](../architecture/PROJECT_STRUCTURE.md), [Kiểm soát tồn kho & đồng thời](../orders-inventory/CONCURRENCY_AND_STOCK_CONTROL.md), [Sổ kho](../orders-inventory/INVENTORY_LEDGER.md), [Idempotency đơn hàng](../orders-inventory/ORDER_IDEMPOTENCY.md), [Quyết định kiến trúc (ADR)](../DECISIONS.md).
 
 ---
 *Serie được biên soạn công phu và lưu trữ trực tiếp trong thư mục tài liệu kiến trúc của dự án.*

@@ -1,11 +1,12 @@
 # Pseudo-Code Chi Tiết: Flow 1 - Tìm Kiếm & Lọc Danh Mục Sản Phẩm (Search & Catalog Filtering)
 
 > **Mã luồng:** `FLOW-01`  
-> **Dự án:** Petshop E-Commerce (Next.js 14 App Router + Express 5 + PostgreSQL 15 / Prisma 7)  
+> **Dự án:** Woofle & Meowcaron (Next.js 16 App Router + Express 5 + PostgreSQL 15 / Prisma 7.9.1)  
+> **Cập nhật:** 2026-12-15 (đối chiếu code hiện tại)  
 > **Tài liệu liên quan:** `ADR-009`, `ADR-011`, `ADR-012`, `ADR-016`, `ADR-018`  
 > **Tệp mã nguồn chính:**  
-> - Frontend: `frontend-petshop/app/san-pham/page.tsx`, `frontend-petshop/app/danh-muc/[slug]/page.tsx`, `frontend-petshop/app/tim-kiem/page.tsx`  
-> - Backend: `backend/routes/product.route.ts`, `backend/controllers/product.controller.ts:list`, `backend/services/categoryScope.service.ts`, `backend/utils/searchText.ts`, `backend/utils/pagination.ts`
+> - Frontend: `frontend-petshop/app/san-pham/page.tsx`, `frontend-petshop/app/danh-muc/[slug]/page.tsx`, `frontend-petshop/app/tim-kiem/page.tsx`, `frontend-petshop/lib/catalogParams.ts`, `frontend-petshop/lib/pagination.ts`, `frontend-petshop/services/catalog.ts` (gọi API qua `apiFetch` trong `lib/apiClient.ts`)  
+> - Backend: `backend/routes/product.route.ts`, `backend/controllers/product.controller.ts:list`, `backend/services/categoryScope.service.ts`, `backend/services/catalog.service.ts` (`lockProduct`, `refreshMinPrice`), `backend/utils/searchText.ts`, `backend/utils/pagination.ts`
 
 ---
 
@@ -32,14 +33,15 @@
 [ BROWSER URL ]  ───>  /tim-kiem?q=pate+meo&danh-muc=cho&sort=price&page=2
     │
     ▼
-[ NEXT.JS 14 (App Router Server Component) ]
-    │  - Bóc tách & Chuẩn hóa SearchParams
-    │  - Xử lý Canonical URL & Thẻ Robots (noindex, follow trên trang lọc)
-    │  - Gọi API nội bộ qua fetch cached/revalidated
+[ NEXT.JS 16 (App Router Server Component) ]
+    │  - Bóc tách & Chuẩn hóa SearchParams (lib/catalogParams.ts, lib/pagination.ts)
+    │  - Thẻ Robots: /tim-kiem luôn noindex, follow; /danh-muc, /san-pham noindex khi lọc / trang 2+
+    │  - Gọi API qua services/catalog.ts → apiFetch (cache revalidate, tag 'products')
+    │    luôn gửi categorySlug (danh mục chọn, hoặc gốc shop BRAND_SLUG) + pageSize=24
     ▼
 [ EXPRESS 5 API - GET /api/v1/products ]
     │
-    ├─► 1. VALIDATION: Kiểm tra độ dài q (2-100 ký tự), whitelist sort, max pageSize 50
+    ├─► 1. VALIDATION: q là 1 chuỗi ≤ 100 ký tự và ≥ 2 ký tự sau toSearchText, whitelist sort, brand 1-100 ký tự
     │
     ├─► 2. TÌM KIẾM KHÔNG DẤU: toSearchText("pate meo") -> "pate meo"
     │      Escape ký tự đặc biệt LIKE SQL: escapeLike() -> chống `%` và `_`
@@ -51,15 +53,15 @@
     │      Dùng cột tính sẵn Product.minPrice (tránh quét JOIN bảng biến thể)
     │
     ├─► 5. PHÂN TRANG AN TOÀN: parsePagination()
-    │      page = 2, take = 12, skip = 12 (chống số âm, chống ép tải DB)
+    │      page = 2, take = 24 (pageSize do Next gửi; mặc định 12, trần 50), skip = 24
     │
     ▼
 [ POSTGRESQL ENGINE ]
     │  Chạy song song:
-    │  - SELECT products ... WHERE ... ORDER BY minPrice ASC, id ASC LIMIT 12 OFFSET 12
+    │  - SELECT products ... WHERE ... ORDER BY minPrice ASC, id ASC LIMIT 24 OFFSET 24
     │  - SELECT COUNT(*) FROM Product WHERE ...
     ▼
-[ KẾT QUẢ JSON ] ───> Render ProductGrid + Pagination + Breadcrumb
+[ KẾT QUẢ JSON ] ───> Render ProductGrid + SortLinks + Pagination (+ Breadcrumb ở /danh-muc)
 ```
 
 ---
@@ -71,52 +73,62 @@ Bóc tách query string từ URL người dùng, ngăn chặn các tham số rá
 
 ```python
 FUNCTION RenderSearchOrCategoryPage(searchParams):
-    INPUT: raw_q, raw_category, raw_sort, raw_page
+    # /tim-kiem đọc: q, danh-muc, sort, page
+    # /danh-muc/[slug] đọc: slug (path), thuong-hieu, sort, page   |   /san-pham đọc: sort, page
+    INPUT: raw_q, raw_category, raw_brand, raw_sort, raw_page
 
-    # --- 1. CHUẨN HÓA THAM SỐ TỪ URL ---
-    # Đề phòng client truyền mảng: "?q=a&q=b" -> lấy giá trị đầu tiên hợp lệ
-    q = parseSearchQuery(raw_q)               # Cắt khoảng trắng thừa, null nếu rỗng
-    categorySlug = parseCategoryParam(raw_category)
-    sort = parseSortParam(raw_sort)           # Whitelist: 'price', '-price', mặc định '-createdAt'
-    page = parsePageParam(raw_page)           # Số nguyên dương >= 1, mặc định 1
+    # --- 1. CHUẨN HÓA THAM SỐ TỪ URL (lib/catalogParams.ts, lib/pagination.ts) ---
+    # Mảng ("?q=a&q=b") bị coi là không hợp lệ, không lấy phần tử đầu
+    q = parseSearchQuery(raw_q)               # trim + gộp khoảng trắng; null nếu không đủ 2-100 ký tự
+    categorySlug = parseCategoryParam(raw_category)  # undefined nếu rỗng; null nếu sai mẫu [a-z0-9-]{1,80}
+    brand = parseBrandParam(raw_brand)        # ?thuong-hieu=, 1-100 ký tự sau trim
+    sort = parseSortParam(raw_sort)           # Whitelist '-createdAt' | 'price' | '-price'; thiếu = '-createdAt'
+                                              # "?sort=-createdAt" ghi rõ mặc định -> null (mỗi trạng thái list 1 URL)
+    page = parsePageParam(raw_page)           # Chuỗi số nguyên 1..MAX_PAGE (10.000), thiếu = 1
 
-    NẾU (sort == INVALID) HOẶC (page == INVALID):
+    NẾU sort == null HOẶC page == null HOẶC categorySlug == null HOẶC brand == null:
         TRẢ VỀ HTTP 404 (notFound)
 
-    # --- 2. XỬ LÝ CHUYỂN HƯỚNG SEO 308 (NẾU DANH MỤC BỊ ĐỔI TÊN - ADR-017) ---
-    NẾU categorySlug ĐƯỢC CHỈ ĐỊNH:
-        category = DB.findCategoryBySlug(categorySlug)
-        NẾU KHÔNG TÌM THẤY category:
-            # Tra cứu bảng chuyển hướng lịch sử URL cũ
-            currentSlug = DB.resolveCategorySlugRedirect(categorySlug)
-            NẾU CÓ currentSlug:
-                CHUYỂN HƯỚNG VĨNH VIỄN 308 (permanentRedirect) tới URL mới giữ nguyên params
-            NGƯỢC LẠI:
-                TRẢ VỀ HTTP 404
+    # --- 2a. /tim-kiem: danh-muc phải thuộc cây danh mục của shop ---
+    NẾU categorySlug ĐƯỢC CHỈ ĐỊNH VÀ KHÔNG CÓ trong getShopCategories():
+        TRẢ VỀ HTTP 404          # trang tìm kiếm không chuyển hướng slug cũ
+
+    # --- 2b. /danh-muc/[slug]: CHUYỂN HƯỚNG SEO 308 NẾU DANH MỤC BỊ ĐỔI TÊN (ADR-017) ---
+    category = getShopCategory(slug)          # chỉ danh mục trong cây của shop
+    NẾU KHÔNG TÌM THẤY category:
+        # GET /api/v1/categories/resolve/:slug (bảng slug cũ -> slug hiện tại)
+        currentSlug = resolveCategorySlug(slug)
+        NẾU CÓ currentSlug VÀ các tham số hợp lệ:
+            permanentRedirect (308) tới listHref(categoryPath(currentSlug), { brand, sort, page })
+        NGƯỢC LẠI:
+            TRẢ VỀ HTTP 404
 
     # --- 3. BẢO VỆ CHỈ MỤC SEO (ROBOTS TAG) ---
-    # Trang gốc danh mục: index, follow
-    # Trang có lọc (sort, brand) hoặc từ trang 2 trở đi: noindex, follow (tránh loãng SEO)
-    NẾU page > 1 HOẶC sort != DEFAULT_SORT:
+    # /tim-kiem: LUÔN { index: False, follow: True } và bị Disallow trong robots.txt (lib/seo/robots.ts)
+    # /danh-muc/[slug], /san-pham:
+    NẾU page > 1 HOẶC sort != DEFAULT_SORT HOẶC brand:
         metadata.robots = { index: False, follow: True }
-        metadata.canonical = URL_GỐC_KHÔNG_KÈM_FILTER
+    # canonical: có sort/brand -> trang danh mục gốc; chỉ có page -> tự canonical (listHref(path, { page }))
 
-    # --- 4. GỌI API BACKEND ---
+    # --- 4. GỌI API BACKEND (services/catalog.ts -> listProducts -> apiFetch) ---
     result = API.get("/api/v1/products", {
-        q: q,
-        categorySlug: categorySlug,
-        sort: sort,
+        categorySlug: categorySlug ?? BRAND_SLUG,   # gốc shop = toàn bộ sản phẩm của shop
+        q: q,                                       # chỉ /tim-kiem, và chỉ gọi API khi q != null
+        brand: brand,                               # chỉ /danh-muc
+        sort: sort (bỏ qua nếu là mặc định),
         page: page,
-        pageSize: 12
+        pageSize: CATEGORY_PAGE_SIZE                # 24
     })
+    # Lỗi CATEGORY_NOT_FOUND từ backend -> trang rỗng { products: [], total: 0 }
 
-    totalPages = Math.ceil(result.total / 12)
-    NẾU result.total > 0 VÀ page > totalPages:
-        TRẢ VỀ HTTP 404
+    totalPages = pageCount(result.total, 24)        # tối thiểu 1
+    /tim-kiem:   NẾU result.total > 0 VÀ page > totalPages: TRẢ VỀ HTTP 404
+    /danh-muc:   NẾU page > totalPages: TRẢ VỀ HTTP 404 (trang 1 của danh mục rỗng vẫn hiện EmptyState)
 
     RENDER Giao diện:
-        - Breadcrumb đường dẫn cây danh mục
-        - Form tìm kiếm + Thanh bộ lọc SortLinks
+        - Breadcrumb + JSON-LD BreadcrumbList (chỉ /danh-muc)
+        - SearchForm (chỉ /tim-kiem; gõ < 2 ký tự -> "Nhập ít nhất 2 ký tự để tìm.")
+        - SortLinks (khi có > 1 sản phẩm)
         - Danh sách ProductGrid (hoặc EmptyState nếu 0 kết quả)
         - Thanh phân trang Pagination
 ```
@@ -132,8 +144,8 @@ Kiểm tra tính hợp lệ của request trước khi chạm vào Controller; E
 FUNCTION validateProductListQuery(request):
     # Ràng buộc từ khóa tìm kiếm `q`
     NẾU request.query.q TỒN TẠI:
-        KIỂM TRA q phải là chuỗi (string)
-        KIỂM TRA độ dài chuỗi: 2 <= length(q) <= 100
+        KIỂM TRA q phải là 1 chuỗi (string), không phải mảng
+        KIỂM TRA độ dài chuỗi gốc: length(q) <= 100
         # Nếu nhập toàn dấu cách "   " -> toSearchText(q).length < 2 -> TỪ CHỐI
         NẾU toSearchText(request.query.q).length < 2:
             TRẢ VỀ LỖI 422 ("Từ khoá tìm kiếm phải có từ 2 đến 100 ký tự")
@@ -232,7 +244,7 @@ FUNCTION categoryScopeIds(categorySlug):
 ### Trách nhiệm:
 Một sản phẩm có nhiều biến thể (ví dụ: Gói 500g giá 50.000đ, Gói 2kg giá 180.000đ).
 - **Vấn đề hiệu năng:** Nếu mỗi lần sắp xếp theo giá đều phải chạy câu lệnh `JOIN ProductVariant` và `MIN(price)` trên toàn bộ bảng, cơ sở dữ liệu sẽ bị quá tải (N+1 và table scan).
-- **Giải pháp của dự án (ADR-011):** Bảng `Product` lưu sẵn một cột tính trước `minPrice`. Mỗi khi admin thêm/sửa/xóa biến thể, hệ thống cập nhật `minPrice` trong cùng transaction. Khi khách lọc sắp xếp, chỉ cần sắp xếp trên cột `minPrice` này kèm index.
+- **Giải pháp của dự án (ADR-011):** Bảng `Product` lưu sẵn một cột tính trước `minPrice`. Mỗi khi admin thêm/sửa/xóa biến thể, hệ thống gọi `lockProduct()` (`SELECT ... FOR UPDATE` trên dòng `Product`) rồi `refreshMinPrice()` trong cùng transaction (`backend/services/catalog.service.ts`), để hai admin sửa giá cùng lúc không ghi đè `MIN()` của nhau. Khi khách lọc sắp xếp, chỉ cần sắp xếp trên cột `minPrice` này kèm index.
 
 ```python
 FUNCTION productOrderBy(sortParam):
@@ -275,15 +287,15 @@ Bảo vệ backend trước các request cố tình gửi `page=-1` hoặc `page
 FUNCTION parsePagination(query, defaultPageSize=12, maxPageSize=50):
     INPUT: query.page, query.pageSize
 
-    # 1. Chuẩn hóa số trang (page)
-    rawPage = Number(query.page)
+    # 1. Chuẩn hóa số trang (page) — chỉ nhận chuỗi (positiveInt)
+    rawPage = Number(query.page) NẾU query.page là string NGƯỢC LẠI NaN
     NẾU rawPage là số nguyên VÀ rawPage >= 1:
         page = rawPage
     NGƯỢC LẠI:
         page = 1 # Mặc định về trang 1
 
     # 2. Chuẩn hóa kích thước trang (take / limit)
-    rawPageSize = Number(query.pageSize)
+    rawPageSize = Number(query.pageSize) NẾU query.pageSize là string NGƯỢC LẠI NaN
     NẾU rawPageSize là số nguyên VÀ rawPageSize >= 1:
         validSize = rawPageSize
     NGƯỢC LẠI:
@@ -335,7 +347,7 @@ FUNCTION executeDatabaseQuery(whereConditions, orderConditions, skip, take):
 
 ## 9. Toàn Bộ Luồng Tổng Hợp (End-to-End Master Pseudo-Code)
 
-Đây là toàn bộ logic thực thi hoàn chỉnh bên trong controller [`product.controller.ts:list`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/product.controller.ts#L37):
+Đây là toàn bộ logic thực thi hoàn chỉnh bên trong controller [`product.controller.ts:list`](../../backend/controllers/product.controller.ts):
 
 ```python
 FUNCTION handlePublicProductList(request, response):
@@ -344,7 +356,7 @@ FUNCTION handlePublicProductList(request, response):
     """
     BẮT ĐẦU:
         # BƯỚC 1: ĐỌC VÀ PHÂN TRANG THAM SỐ
-        { categorySlug, q, sort, brand } = request.query
+        { categorySlug, q, sort, brand } = request.query   # storefront luôn gửi categorySlug (BRAND_SLUG nếu không chọn)
         { page, take, skip } = parsePagination(request.query, defaultPageSize=12, maxPageSize=50)
 
         # BƯỚC 2: KHỞI TẠO ĐIỀU KIỆN LỌC (WHERE CLAUSE)
@@ -430,4 +442,4 @@ Trong `backend/prisma/schema.prisma`, bảng `Product` được định nghĩa s
 * **Chống ReDoS & Buffer Exhaustion:** Giới hạn độ dài từ khóa $2 \le \text{length}(q) \le 100$. Ngăn chặn chuỗi tìm kiếm dài bất thường gây treo Event Loop của Node.js.
 * **Chống SQL Wildcard Injection:** Hàm `escapeLike` ngăn kẻ tấn công gửi từ khóa `%%%%%` khiến database phải thực hiện full-table regex match.
 * **Chống rò rỉ sản phẩm ẩn:** Luôn ép cứng điều kiện `{ status: 'active' }` ngay tại controller công khai, đảm bảo dù client có can thiệp query params cũng không bao giờ xem được sản phẩm nháp (`draft`) hay lưu trữ (`archived`).
-* **Bảo vệ chỉ mục tìm kiếm (SEO Canonical):** Phía Next.js gán nhãn `canonical` về trang gốc và kích hoạt cờ `robots: { index: false, follow: true }` trên các trang có tham số `sort` hoặc `page > 1`, giúp Googlebot thu thập dữ liệu sản phẩm mà không làm loãng xếp hạng SEO của trang web.
+* **Bảo vệ chỉ mục tìm kiếm (SEO Canonical):** Ở `/danh-muc/[slug]` và `/san-pham`, Next.js đặt `robots: { index: false, follow: true }` khi có `sort`, `thuong-hieu` hoặc `page > 1`; trang có `sort`/`thuong-hieu` canonical về trang gốc, trang 2+ thứ tự mặc định tự canonical. `/tim-kiem` luôn `noindex, follow` và bị chặn trong `robots.txt` (`PRIVATE_PATHS` trong `frontend-petshop/lib/seo/robots.ts`). Googlebot vẫn đi theo link tới từng sản phẩm mà không bị loãng xếp hạng.

@@ -1,6 +1,7 @@
 # Sổ Cái Biến Động Tồn Kho Bất Biến (Append-Only Inventory Ledger - ADR-007)
 
-> **Dự án:** Petshop E-Commerce (Express 5 + PostgreSQL 15+ / Prisma 7 + Next.js 14)  
+> **Dự án:** Petshop E-Commerce (Express 5 + PostgreSQL 15+ / Prisma 7.9 + Next.js 16)  
+> **Cập nhật:** 2026-12-15 — đối chiếu với code hiện tại.  
 > **Trụ Cột 3:** Quản lý kho theo kiến trúc sổ cái kế toán kép (Double-Entry Ledger), bảo vệ vết kiểm toán (Audit Trail) bất biến và triệt tiêu lỗi mất cập nhật (Lost Update).
 
 ---
@@ -8,16 +9,13 @@
 ## Mục Lục
 1. [Bối Cảnh Lịch Sử & Lỗ Hổng Chết Người Của Mô Hình Cũ](#1-bối-cảnh-lịch-sử--lỗ-hổng-chết-người-của-mô-hình-cũ)
    - [Kịch bản "Mất tích hàng hóa" (Lost Sales Anomaly)](#kịch-bản-mất-tích-hàng-hóa-lost-sales-anomaly)
-   - [Hậu quả đối với kế toán và quản trị](#hậu-quả-đối-với-kế-toán-và-quản-trị)
 2. [Quyết Định Kiến Trúc ADR-007 (Architecture Decision Record)](#2-quyết-định-kiến-trúc-adr-007-architecture-decision-record)
    - [3 Quy tắc vàng của ADR-007](#3-quy-tắc-vàng-của-adr-007)
-   - [Sơ đồ luồng thay đổi kho và ghi sổ cái](#sơ-đồ-luồng-thay-đổi-kho-và-ghi-sổ-cái)
 3. [Thiết Kế Cơ Sở Dữ Liệu: Bảng Sổ Cái `InventoryMovement`](#3-thiết-kế-cơ-sở-dữ-liệu-bảng-sổ-cái-inventorymovement)
    - [Cấu trúc bảng trong Prisma Schema](#cấu-trúc-bảng-trong-prisma-schema)
    - [Phân tích các chi tiết kỹ thuật cốt lõi](#phân-tích-các-chi-tiết-kỹ-thuật-cốt-lõi)
 4. [Hệ Thống Phân Loại Lý Do Biến Động (Movement Reasons)](#4-hệ-thống-phân-loại-lý-do-biến-động-movement-reasons)
    - [Bảng tra cứu các loại biến động](#bảng-tra-cứu-các-loại-biến-động)
-   - [Phân định ranh giới bảo mật giữa System và Admin](#phân-định-ranh-giới-bảo-mật-giữa-system-và-admin)
 5. [Chi Tiết Triển Khai Mã Nguồn (Implementation Walkthrough)](#5-chi-tiết-triển-khai-mã-nguồn-implementation-walkthrough)
    - [Ghi sổ cái nguyên tử (`writeMovement`)](#ghi-sổ-cái-nguyên-tử-writemovement)
    - [Kiểm kê và điều chỉnh kho Admin (`adjustStockByAdmin`)](#kiểm-kê-và-điều-chỉnh-kho-admin-adjuststockbyadmin)
@@ -33,7 +31,7 @@
 
 ## 1. Bối Cảnh Lịch Sử & Lỗ Hổng Chết Người Của Mô Hình Cũ
 
-Trước khi ban hành quyết định kiến trúc [`ADR-007`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/docs/DECISIONS.md#L66), hệ thống cho phép Admin cập nhật tồn kho bằng cách gửi trực tiếp số lượng tuyệt đối qua endpoint:
+Trước khi ban hành quyết định kiến trúc [`ADR-007`](../DECISIONS.md), hệ thống cho phép Admin cập nhật tồn kho bằng cách gửi trực tiếp số lượng tuyệt đối qua endpoint:
 
 ```http
 PATCH /api/v1/products/variants/:id
@@ -58,10 +56,10 @@ Giả sử một biến thể thức ăn thú cưng đang có tồn kho hệ th�
 
 ## 2. Quyết Định Kiến Trúc ADR-007 (Architecture Decision Record)
 
-Để triệt tiêu vĩnh viễn rủi ro trên, hệ thống ban hành quyết định kiến trúc [`ADR-007 (2026-10-18)`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/docs/DECISIONS.md#L66):
+Để triệt tiêu vĩnh viễn rủi ro trên, hệ thống ban hành quyết định kiến trúc [`ADR-007 (2026-10-18)`](../DECISIONS.md):
 
 ### 3 Quy tắc vàng của ADR-007:
-1. **Cấm tuyệt đối việc ghi đè số lượng kho:** `PATCH /products/variants/:id` sẽ từ chối ngay lập tức với mã lỗi `HTTP 422` nếu payload chứa trường `stockQuantity`.
+1. **Cấm tuyệt đối việc ghi đè số lượng kho:** `PATCH /products/variants/:id` sẽ từ chối ngay lập tức với mã lỗi `HTTP 422` nếu payload chứa trường `stockQuantity`. Endpoint lưu một lần `PATCH /products/:id/with-variants` (ADR-031) cũng chỉ nhận `stockQuantity` cho biến thể **mới**, biến thể đã lưu thì 422.
 2. **Tồn kho vật lý chỉ được thay đổi bằng giá trị vi phân (Delta - $\Delta$):** Mọi sự tăng giảm phải được biểu diễn dưới dạng $+n$ hoặc $-n$.
 3. **Nguyên tắc Sổ cái kế toán kép (Double-Entry Ledger Principle):** Bất kỳ lệnh cập nhật nào trên cột `ProductVariant.stockQuantity` đều bắt buộc phải ghi kèm **chính xác 1 dòng bất biến** vào bảng `InventoryMovement` trong cùng một Database Transaction.
 
@@ -70,14 +68,14 @@ graph TD
     subgraph Mutation ["Các Nguồn Biến Động Kho Vật Lý"]
         A1["Admin Nhập Hàng / Hao Hụt / Trả Hàng\n(POST .../stock-movements {type: ADJUST, delta: ±n})"]
         A2["Admin Kiểm Kê Kho Thực Tế\n(POST .../stock-movements {type: STOCKTAKE, countedQuantity: n})"]
-        A3["Khách Mua Đơn COD\n(claimForSale: delta = -qty)"]
+        A3["Khách Mua Đơn COD\n(claimForSale + recordSale: delta = -qty)"]
         A4["Khách Thanh Toán Chuyển Khoản\n(sellReserved: delta = -qty)"]
         A5["Khách Hủy Đơn Đã Xuất Kho\n(restockCancelled: delta = +qty)"]
         A6["Tạo Sản Phẩm / Thêm Biến Thể Mới\n(recordOpening: delta = +openingQty)"]
     end
 
     subgraph AtomicTx ["PostgreSQL Transaction (Thực thi nguyên tử)"]
-        Step1["1. Khóa dòng ProductVariant (FOR UPDATE)"]
+        Step1["1. Khóa dòng ProductVariant (FOR UPDATE, hoặc khoá ngầm của chính câu UPDATE)"]
         Step2["2. UPDATE ProductVariant SET stockQuantity = stockQuantity + delta"]
         Step3["3. INSERT INTO InventoryMovement (delta, quantityAfter, reason, sku, seq, ...)"]
     end
@@ -95,7 +93,7 @@ graph TD
 ## 3. Thiết Kế Cơ Sở Dữ Liệu: Bảng Sổ Cái `InventoryMovement`
 
 ### Cấu trúc bảng trong Prisma Schema
-Tại [`backend/prisma/schema.prisma`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/prisma/schema.prisma#L351-L371):
+Tại [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) (comment tiếng Việt thêm cho tài liệu):
 
 ```prisma
 model InventoryMovement {
@@ -139,7 +137,7 @@ model InventoryMovement {
 
 ## 4. Hệ Thống Phân Loại Lý Do Biến Động (Movement Reasons)
 
-Mã nguồn tại [`backend/constants/inventory.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/constants/inventory.ts#L3-L25):
+Mã nguồn tại [`backend/constants/inventory.ts`](../../backend/constants/inventory.ts) (comment tiếng Việt diễn giải):
 
 ```typescript
 export const MOVEMENT_REASON = {
@@ -147,7 +145,7 @@ export const MOVEMENT_REASON = {
   PURCHASE: 'PURCHASE',             // Nhập hàng từ nhà cung cấp
   DAMAGED: 'DAMAGED',               // Hàng vỡ, hỏng, hết hạn, mất mát
   RETURN: 'RETURN',                 // Khách trả hàng tại quầy
-  OTHER: 'OTHER',                   // Lý do khác (bắt buộc kèm note)
+  OTHER: 'OTHER',                   // Lý do khác (nên kèm note giải trình)
   STOCKTAKE: 'STOCKTAKE',           // Điều chỉnh kiểm kê (đếm - hệ thống)
   SALE: 'SALE',                     // Xuất kho bán hàng (COD / Chuyển khoản xác nhận)
   CANCEL_RESTOCK: 'CANCEL_RESTOCK', // Hoàn hàng do hủy đơn đã xuất kho
@@ -171,18 +169,19 @@ export const ADJUST_REASONS = [
 | **`PURCHASE`** | **Admin** | Nhập thêm hàng mới từ nhà cung cấp | Dương ($+n$) |
 | **`DAMAGED`** | **Admin** | Hàng bị hỏng, vỡ, hết hạn sử dụng, chuột cắn | Âm ($-n$) |
 | **`RETURN`** | **Admin** | Khách trả hàng tại quầy ngoài luồng hủy đơn trực tuyến | Dương ($+n$) |
-| **`OTHER`** | **Admin** | Điều chỉnh khác (bắt buộc nhập `note` giải trình) | $\pm n$ |
+| **`OTHER`** | **Admin** | Điều chỉnh khác (nên nhập `note` giải trình; validator hiện **không bắt buộc** `note`, tối đa 500 ký tự) | $\pm n$ |
 | **`STOCKTAKE`** | **Admin** | Điều chỉnh theo biên bản kiểm kê thực tế tại kho | $\Delta = \text{Đếm} - \text{Hệ thống}$ |
 
 > [!CAUTION]
 > **Phân định an ninh:** Admin khi gọi API `POST /products/variants/:id/stock-movements` **chỉ được phép chọn** 1 trong 4 lý do: `PURCHASE`, `DAMAGED`, `RETURN`, `OTHER`.  
-> Các lý do `SALE`, `CANCEL_RESTOCK` và `OPENING` hoàn toàn do hệ thống kiểm soát. Việc này ngăn chặn tuyệt đối nhân viên kho gian lận bằng cách ghi giảm tồn kho dưới danh nghĩa "Bán hàng" nhằm biển thủ sản phẩm.
+> Các lý do `SALE`, `CANCEL_RESTOCK` và `OPENING` hoàn toàn do hệ thống kiểm soát. Việc này ngăn chặn tuyệt đối nhân viên kho gian lận bằng cách ghi giảm tồn kho dưới danh nghĩa "Bán hàng" nhằm biển thủ sản phẩm.  
+> Validator trong `backend/routes/product.route.ts` còn bắt chiều của delta khớp lý do: `PURCHASE` / `RETURN` phải dương, `DAMAGED` phải âm, `OTHER` cả hai chiều; delta phải là số nguyên khác 0.
 
 ---
 
 ## 5. Chi Tiết Triển Khai Mã Nguồn (Implementation Walkthrough)
 
-Toàn bộ logic thao tác kho tập trung duy nhất tại [`backend/services/inventory.service.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/services/inventory.service.ts).
+Toàn bộ logic thao tác kho tập trung duy nhất tại [`backend/services/inventory.service.ts`](../../backend/services/inventory.service.ts).
 
 ### Ghi sổ cái nguyên tử (`writeMovement`)
 Hệ thống sử dụng câu lệnh `INSERT INTO ... SELECT` để ghi trực tiếp giá trị `stockQuantity` và `sku` từ dòng biến thể đang bị khóa:
@@ -240,21 +239,25 @@ export async function adjustStockByAdmin(tx: Tx, variantId: string, input: Admin
 ```
 
 ### Chốt chặn từ chối sửa kho trực tiếp (`updateVariant`)
-Tại [`backend/controllers/product.controller.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/product.controller.ts#L284-L294):
+Validator trong [`backend/routes/product.route.ts`](../../backend/routes/product.route.ts) trả 422 khi body có `stockQuantity` (thông báo "Không sửa tồn kho ở đây — dùng POST /products/variants/:id/stock-movements"). Controller tại [`backend/controllers/product.controller.ts`](../../backend/controllers/product.controller.ts):
 
 ```typescript
 export const updateVariant = asyncHandler(async (req: Request, res: Response) => {
   const variantId = req.params.variantId as string;
   const { price, compareAtPrice, label } = req.body;
 
+  const variant = await variantInShop(scope(req), variantId);
+
   // Stock is NOT editable here any more (the route rejects stockQuantity): an absolute overwrite
   // erased every sale made between the admin reading the number and saving it. Stock changes go
   // through POST /products/variants/:id/stock-movements, by delta or by physical count (ADR-007).
-  const data: Prisma.ProductVariantUpdateInput = {};
-  if (price !== undefined) data.price = price;
-  if (compareAtPrice !== undefined) data.compareAtPrice = compareAtPrice;
-  if (label !== undefined) { ... }
-
+  // A price change moves the product's minPrice (sort key): same transaction, product row locked.
+  const updated = await prisma.$transaction(async (tx) => {
+    await lockProduct(tx, variant.productId);
+    const row = await patchVariant(tx, variant.id, { price, compareAtPrice, label });
+    if (price !== undefined) await refreshMinPrice(tx, variant.productId);
+    return row;
+  });
   ...
 });
 ```
@@ -269,9 +272,9 @@ Trong hệ thống, khi khách hàng chọn hình thức Chuyển khoản ngân 
 1. **Bản chất tồn kho vật lý (Physical Stock):**  
    Hàng đang giữ chỗ bản chất **vẫn nằm nguyên vẹn trên giá kệ trong kho**. Chưa có nhân viên đóng gói lấy hàng, chưa có biên bản bàn giao cho shipper. Về mặt kế toán tài sản, số dư kho vật lý chưa hề thay đổi.
 2. **Ngăn chặn rác dữ liệu sổ cái (Ledger Noise):**  
-   Nếu mỗi đơn hàng chuyển khoản (với thời gian chờ thanh toán 2 giờ) đều ghi 2 dòng `HOLD` và `RELEASE_HOLD`, sổ cái sẽ bị phình to bởi hàng ngàn giao dịch tạm, làm chậm nghiêm trọng các truy vấn đối soát doanh thu.
+   Nếu mỗi đơn hàng chuyển khoản (với thời gian giữ hàng chờ thanh toán `PAYMENT_WINDOW_HOURS = 24` giờ, xem [`backend/constants/order.ts`](../../backend/constants/order.ts)) đều ghi 2 dòng `HOLD` và `RELEASE_HOLD`, sổ cái sẽ bị phình to bởi hàng ngàn giao dịch tạm, làm chậm nghiêm trọng các truy vấn đối soát doanh thu.
 3. **Thời điểm ghi nhận doanh số đích thực:**  
-   Chỉ khi khách chuyển khoản thành công và Admin/Webhook xác nhận thanh toán, hàm [`sellReserved()`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/services/inventory.service.ts#L61-L67) mới kích hoạt:
+   Chỉ khi khách chuyển khoản thành công và Admin xác nhận thanh toán (`confirmPayment`; webhook cổng thanh toán **chưa làm**), hàm `sellReserved()` trong [`inventory.service.ts`](../../backend/services/inventory.service.ts) mới kích hoạt:
    ```sql
    UPDATE "ProductVariant"
    SET "stockQuantity" = "stockQuantity" - ${quantity}, 
@@ -293,7 +296,7 @@ $$\text{quantityAfter}_k \equiv \sum_{i=1}^{k} \text{delta}_i \quad (\forall k \
 ---
 
 ### Kiểm chứng bằng PostgreSQL Window Functions
-Tại [`backend/test/db/inventory.test.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/test/db/inventory.test.ts#L39-L53):
+Tại [`backend/test/db/inventory.test.ts`](../../backend/test/db/inventory.test.ts) (hàm `expectLedgerMatchesStock`):
 
 ```typescript
 async function expectLedgerMatchesStock(variantId: string) {

@@ -1,6 +1,6 @@
 # Kiến Trúc Đa Thương Hiệu Cách Ly Triệt Để (Multi-Tenant by Brand - Trụ Cột 5)
 
-> **Dự án:** Petshop E-Commerce (Express 5 + PostgreSQL 15+ / Prisma 7 + Next.js 14 App Router)  
+> **Dự án:** Petshop E-Commerce (Express 5 + PostgreSQL 15+ / Prisma 7 + Next.js 16 App Router)  
 > **Trụ Cột 5:** Phân lập logic đa thương hiệu (Multi-Tenancy by Brand Scope), Quản lý cây danh mục phân cấp (ADR-016 & ADR-018), Cách ly giỏ hàng / đơn hàng và Bảo vệ an ninh chống rò rỉ IDOR ("Stealth 404").
 
 ---
@@ -8,27 +8,27 @@
 ## Mục Lục
 1. [Bản Chất Vấn Đề: Bài Toán Multi-Tenancy Trong E-Commerce](#1-bản-chất-vấn-đề-bài-toán-multi-tenancy-trong-e-commerce)
    - [So sánh 3 mô hình Multi-Tenant](#so-sánh-3-mô-hình-multi-tenant)
-   - [Thách thức cách ly dữ liệu chéo (Cross-Tenant Data Leakage)](#thách-thức-cách-ly-dữ-liệu-chéo-cross-tenant-data-leakage)
+   - [Thách thức cách ly dữ liệu chéo (Cross-Tenant Data Leakage)](#1-bản-chất-vấn-đề-bài-toán-multi-tenancy-trong-e-commerce)
 2. [Cơ Chế Phân Giải Thương Hiệu: Root Category & `X-Brand-Slug`](#2-cơ-chế-phân-giải-thương-hiệu-root-category--x-brand-slug)
-   - [Định danh qua Root Category](#định-danh-qua-root-category)
+   - [Định danh qua Root Category](#2-cơ-chế-phân-giải-thương-hiệu-root-category--x-brand-slug)
    - [Mã nguồn Middleware `resolveBrand`](#mã-nguồn-middleware-resolvebrand)
    - [Nguyên tắc thiết kế: Chống đoán mò (Fail-Fast)](#nguyên-tắc-thiết-kế-chống-đoán-mò-fail-fast)
 3. [Phân Lập Danh Mục & Sản Phẩm (Catalog Isolation - ADR-016 & ADR-018)](#3-phân-lập-danh-mục--sản-phẩm-catalog-isolation---adr-016--adr-018)
-   - [Cây danh mục 3 tầng phân cấp](#cây-danh-mục-3-tầng-phân-cấp)
-   - [Bộ lọc cây con (`categorySubtreeIds`)](#bộ-lọc-cây-con-categorysubtreeids)
+   - [Cây danh mục 3 tầng phân cấp](#3-phân-lập-danh-mục--sản-phẩm-catalog-isolation---adr-016--adr-018)
+   - [Bộ lọc cây con (`categorySubtreeIds`)](#nguyên-tắc-thiết-kế-chống-đoán-mò-fail-fast)
    - [Bảo vệ tầng Admin & Quy tắc an ninh "Stealth 404"](#bảo-vệ-tầng-admin--quy-tắc-an-ninh-stealth-404)
 4. [Phân Lập Giỏ Hàng Tuyệt Đối (Cart Isolation)](#4-phân-lập-giỏ-hàng-tuyệt-đối-cart-isolation)
-   - [Ràng buộc phức hợp `@@unique([userId, brandSlug])`](#ràng-buộc-phức-hợp-uniqueuserid-brandslug)
-   - [Chặn thêm sản phẩm ngoại lai vào giỏ](#chặn-thêm-sản-phẩm-ngoại-lai-vào-giỏ)
-   - [Chống tấn công IDOR trên từng dòng giỏ hàng](#chống-tấn-công-idor-trên-từng-dòng-giỏ-hàng)
+   - [Ràng buộc phức hợp `@@unique([userId, brandSlug])`](#4-phân-lập-giỏ-hàng-tuyệt-đối-cart-isolation)
+   - [Chặn thêm sản phẩm ngoại lai vào giỏ](#cách-thức-hoạt-động)
+   - [Chống tấn công IDOR trên từng dòng giỏ hàng](#cách-thức-hoạt-động)
 5. [Phân Lập Đơn Hàng & Tìm Kiếm Đơn Hàng (Order Isolation)](#5-phân-lập-đơn-hàng--tìm-kiếm-đơn-hàng-order-isolation)
-   - [Chốt chặn xem lịch sử đơn hàng khách hàng](#chốt-chặn-xem-lịch-sử-đơn-hàng-khách-hàng)
-   - [Tìm kiếm và quản lý đơn hàng Admin độc lập](#tìm-kiếm-và-quản-lý-đơn-hàng-admin-độc-lập)
+   - [Chốt chặn xem lịch sử đơn hàng khách hàng](#các-chốt-chặn-phân-lập-luồng-đơn-hàng)
+   - [Tìm kiếm và quản lý đơn hàng Admin độc lập](#các-chốt-chặn-phân-lập-luồng-đơn-hàng)
 6. [Thứ Tự Pipeline Middleware Tối Ưu Chi Phí DB](#6-thứ-tự-pipeline-middleware-tối-ưu-chi-phí-db)
-   - [Sắp xếp theo chi phí tài nguyên tăng dần](#sắp-xếp-theo-chi-phí-tài-nguyên-tăng-dần)
-   - [Bảo vệ Database Connection Pool trước bão request rác](#bảo-vệ-database-connection-pool-trước-bão-request-rác)
+   - [Sắp xếp theo chi phí tài nguyên tăng dần](#6-thứ-tự-pipeline-middleware-tối-ưu-chi-phí-db)
+   - [Bảo vệ Database Connection Pool trước bão request rác](#vì-sao-thứ-tự-này-cứu-nguy-cho-database)
 7. [Kết Nối Frontend: Next.js BFF Injection](#7-kết-nối-frontend-nextjs-bff-injection)
-8. [Minh Chứng Thực Nghiệm Từ Bộ Kiểm Thử Vitest](#8-minh-chứng-thực-nghiệm-từ-bộ-kiểm-thử-vitest)
+8. [Minh Chứng Thực Nghiệm Từ Bộ Test Tự Động](#8-minh-chứng-thực-nghiệm-từ-bộ-test-tự-động)
 9. [Bảng Tra Cứu Mã Nguồn Thành Phần Đa Thương Hiệu](#9-bảng-tra-cứu-mã-nguồn-thành-phần-đa-thương-hiệu)
 
 ---
@@ -76,7 +76,7 @@ graph TD
 ---
 
 ### Mã nguồn Middleware `resolveBrand`
-Tại [`backend/middlewares/resolveBrand.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/middlewares/resolveBrand.ts):
+Tại [`backend/middlewares/resolveBrand.ts`](../../backend/middlewares/resolveBrand.ts):
 
 ```typescript
 export const resolveBrand = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
@@ -113,13 +113,13 @@ export const resolveBrand = asyncHandler(async (req: Request, res: Response, nex
 2. **Ràng buộc `parentId === null`:**  
    Một danh mục con (ví dụ: `slug: 'thuc-an-hat'`) dù có tồn tại cũng không bao giờ được phép đóng vai trò là một thương hiệu.
 3. **Phân giải trước toàn bộ cây con (`categoryIds`):**  
-   Hệ thống dùng thuật toán đệ quy trong bộ nhớ [`categorySubtreeIds`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/utils/categoryTree.ts) để thu thập toàn bộ ID của các danh mục con, cháu, chắt trực thuộc thương hiệu đó. Mọi phép kiểm tra quyền sở hữu sau này chỉ cần dùng toán tử `includes(categoryId)`.
+   Hệ thống dùng thuật toán đệ quy trong bộ nhớ [`categorySubtreeIds`](../../backend/utils/categoryTree.ts) để thu thập toàn bộ ID của các danh mục con, cháu, chắt trực thuộc thương hiệu đó. Mọi phép kiểm tra quyền sở hữu sau này chỉ cần dùng toán tử `includes(categoryId)`.
 
 ---
 
 ## 3. Phân Lập Danh Mục & Sản Phẩm (Catalog Isolation - ADR-016 & ADR-018)
 
-Theo quyết định kiến trúc [`ADR-016`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/docs/DECISIONS.md#L202) và [`ADR-018`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/docs/DECISIONS.md#L216):
+Theo quyết định kiến trúc [`ADR-016`](../DECISIONS.md#L202) và [`ADR-018`](../DECISIONS.md#L216):
 - Cây danh mục gồm **3 tầng**: Root (Storefront) $\rightarrow$ Cấp 1 (Chó / Mèo) $\rightarrow$ Cấp 2 (Nhóm: Thức ăn / Phụ kiện) $\rightarrow$ Cấp 3 (Mục lá: Hạt cho chó / Pate mèo).
 - Sản phẩm được lưu trữ tại các **danh mục lá (tầng 3)**.
 
@@ -142,11 +142,11 @@ graph TD
 ---
 
 ### Bảo vệ tầng Admin & Quy tắc an ninh "Stealth 404"
-Tại [`backend/services/productAdmin.service.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/services/productAdmin.service.ts#L6-L35):
+Tại [`backend/services/productAdmin.service.ts`](../../backend/services/productAdmin.service.ts#L23-L34):
 
 ```typescript
-export async function productInShop(s: Scope, id: string) {
-  const product = await prisma.product.findUnique({ where: { id } });
+export async function productInShop(s: Scope, id: string, db: Prisma.TransactionClient = prisma) {
+  const product = await db.product.findUnique({ where: { id } });
   // Kiểm tra xem categoryId của sản phẩm có nằm trong cây của Brand hiện tại hay không
   if (!product || !s.shopIds.includes(product.categoryId)) {
     throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm');
@@ -175,21 +175,19 @@ Khi một Admin của shop Gốm Sứ cố tình gửi một request chỉnh s�
 
 ## 4. Phân Lập Giỏ Hàng Tuyệt Đối (Cart Isolation)
 
-Bảng `Cart` được thiết kế với ràng buộc định danh phức hợp độc nhất tại [`backend/prisma/schema.prisma`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/prisma/schema.prisma):
+Bảng `Cart` được thiết kế với ràng buộc định danh phức hợp độc nhất tại [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma):
 
 ```prisma
 model Cart {
   id        String     @id @default(uuid())
   userId    String
+  user      User       @relation(fields: [userId], references: [id])
   brandSlug String
   items     CartItem[]
-  createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
-
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
 
   @@unique([userId, brandSlug])
-  @@index([brandSlug])
 }
 ```
 
@@ -219,18 +217,20 @@ model Order {
   code        String      @unique
   userId      String
   brandSlug   String
-  orderStatus OrderStatus @default(PENDING_PAYMENT)
+  orderStatus String @default("PENDING_PAYMENT") // String, giá trị hợp lệ nằm ở constants/order.ts
   ...
 
   @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
   @@index([brandSlug, orderStatus])
-  @@index([brandSlug, createdAt])
+  // Admin list: WHERE brandSlug = ? ORDER BY createdAt DESC, id DESC.
+  @@index([brandSlug, createdAt, id])
 }
 ```
 
 ### Các chốt chặn phân lập luồng đơn hàng:
 
-1. **Khách hàng xem lịch sử mua sắm ([`listMyOrders`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/order.controller.ts#L213-L225)):**
+1. **Khách hàng xem lịch sử mua sắm ([`listMyOrders`](../../backend/controllers/order.controller.ts#L198-L213)):**
    ```typescript
    const where: Prisma.OrderWhereInput = { 
      userId: req.user.id, 
@@ -238,7 +238,7 @@ model Order {
    };
    ```
    Khách hàng đang lướt trang web Petshop sẽ chỉ nhìn thấy các đơn hàng đã đặt tại Petshop, lịch sử đơn hàng của các shop khác hoàn toàn vô hình.
-2. **Admin quản lý và tìm kiếm đơn hàng ([`adminList`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/order.controller.ts#L244-L285)):**
+2. **Admin quản lý và tìm kiếm đơn hàng ([`adminList`](../../backend/controllers/order.controller.ts#L232-L280)):**
    Màn hình danh sách đơn của nhân viên quản trị lọc nghiêm ngặt theo thương hiệu:
    ```typescript
    const where: Prisma.OrderWhereInput = { brandSlug: req.brand.slug };
@@ -257,21 +257,28 @@ model Order {
 
 Một điểm sáng về mặt kiến trúc trong dự án là **thứ tự sắp xếp các middleware (Middleware Pipeline)**.
 
-Trong các route admin tại [`backend/routes/product.route.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/routes/product.route.ts#L12-L17) và [`quoteRequest.route.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/routes/quoteRequest.route.ts#L12-L14):
+Trong các route admin tại [`backend/routes/product.route.ts`](../../backend/routes/product.route.ts#L75) và [`quoteRequest.route.ts`](../../backend/routes/quoteRequest.route.ts#L15-L19):
 
 ```typescript
-// The admin gate runs BEFORE resolveBrand: checking a token costs no database round-trip, while
+// backend/routes/product.route.ts
+const admin = [authenticate, requireRole('admin')];
+router.get('/admin/list', ...admin, resolveBrand, ctrl.adminList);
+
+// backend/routes/quoteRequest.route.ts
+// The sign-in checks run BEFORE resolveBrand: checking a token costs no database round-trip, while
 // resolveBrand queries Category. In the reverse order every anonymous probe of /admin/* hit the
-// database; with this order they stop at the 401.
-router.get('/admin/list', rateLimiter, authenticate, requireRole('admin'), resolveBrand, ctrl.adminList);
+// database first (and answered 500 instead of 401 whenever the database was unavailable).
+router.use('/admin', authenticate, requireRole('admin'));
 ```
+
+Rate limiter chung (`apiLimiter`) được gắn cho mọi `/api/` trong [`backend/app.ts`](../../backend/app.ts), nên luôn chạy trước các middleware của route. Ở các route admin có validate body (vd `PATCH /products/:id/with-variants`), `express-validator` chạy sau `authenticate` / `requireRole` và trước `resolveBrand`.
 
 ```mermaid
 flowchart LR
     R["Request đến"] --> L1["1. Rate Limiter\n(Bộ nhớ RAM - Cực rẻ)"]
-    L1 --> L2["2. Input Validation\n(express-validator - RAM)"]
-    L2 --> L3["3. Authenticate\n(Verify JWT bằng CPU - 0 DB I/O)"]
-    L3 --> L4["4. Require Role\n(Kiểm tra payload role === 'admin')"]
+    L1 --> L2["2. Authenticate\n(Verify JWT bằng CPU - 0 DB I/O)"]
+    L2 --> L3["3. Require Role\n(Kiểm tra payload role === 'admin')"]
+    L3 --> L4["4. Input Validation\n(express-validator - RAM)"]
     L4 --> L5["5. resolveBrand\n(Truy vấn DB bảng Category)"]
     L5 --> L6["6. Controller Handler"]
 ```
@@ -288,12 +295,12 @@ flowchart LR
 
 Tại tầng Frontend, khách hàng hoàn toàn không cần tự truyền `X-Brand-Slug`. Tầng Next.js BFF tự động tiêm header này vào mọi request gửi về backend:
 
-Tại [`frontend-petshop/lib/site.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/lib/site.ts#L13):
+Tại [`frontend-petshop/lib/site.ts`](../../frontend-petshop/lib/site.ts#L17):
 ```typescript
 export const BRAND_SLUG = process.env.NEXT_PUBLIC_BRAND_SLUG || 'petshop';
 ```
 
-Tại [`frontend-petshop/lib/bff/session.ts#L50`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/lib/bff/session.ts#L50):
+Tại [`frontend-petshop/lib/bff/session.ts#L53`](../../frontend-petshop/lib/bff/session.ts#L53):
 ```typescript
 async function callBackend(call: BackendCall, ctx: RequestContext): Promise<BffResult> {
   const headers = new Headers({ 
@@ -303,6 +310,8 @@ async function callBackend(call: BackendCall, ctx: RequestContext): Promise<BffR
   ...
 }
 ```
+Mọi route handler BFF dưới `frontend-petshop/app/api/**` (giỏ hàng, đơn hàng, báo giá, đánh giá...) đều gọi Express qua `callBackend` này. Từ ADR-029, trang admin cũng đi qua relay [`app/api/admin/[...path]/route.ts`](../../frontend-petshop/app/api/admin/[...path]/route.ts) nên cũng được đóng dấu `X-Brand-Slug` cùng chỗ. Riêng các trang public render bằng Server Component gọi Express qua `apiFetch` ([`lib/apiClient.ts`](../../frontend-petshop/lib/apiClient.ts)) chỉ kèm `X-Internal-Secret`, vì catalog / blog công khai không đi qua `resolveBrand`: danh sách sản phẩm được giới hạn trong cây của shop bằng tham số `categorySlug` (mặc định là `BRAND_SLUG`, xem [`services/catalog.ts`](../../frontend-petshop/services/catalog.ts)).
+
 Nhờ đó, khi triển khai một thương hiệu mới (ví dụ: `gomsu`), đội ngũ DevOps chỉ cần tạo một deployment Next.js mới với biến môi trường `NEXT_PUBLIC_BRAND_SLUG="gomsu"` trỏ về cùng một cụm Express backend mà không cần sửa đổi bất kỳ dòng code nào.
 
 ---
@@ -311,13 +320,13 @@ Nhờ đó, khi triển khai một thương hiệu mới (ví dụ: `gomsu`), đ
 
 Tính toàn vẹn của mô hình phân lập thương hiệu được kiểm thử chặt chẽ:
 
-1. **Kiểm thử Cách ly Giỏ hàng ([`cart.test.ts#L178-L205`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/test/db/cart.test.ts#L178)):**
+1. **Kiểm thử Cách ly Giỏ hàng ([`cart.test.ts#L178-L206`](../../backend/test/db/cart.test.ts#L178)):**
    - Thử thêm sản phẩm của thương hiệu Gốm Sứ vào giỏ hàng Petshop $\rightarrow$ Nhận `404 NOT FOUND`.
    - Một người dùng có giỏ hàng đầy tại Petshop, khi truy vấn giỏ hàng với `X-Brand-Slug: gomsu` $\rightarrow$ Nhận giỏ hàng rỗng (`items: []`).
-2. **Kiểm thử Cây danh mục nhiều tầng ([`cart.test.ts#L70-L89`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/test/db/cart.test.ts#L70)):**
+2. **Kiểm thử Cây danh mục nhiều tầng ([`cart.test.ts#L69-L89`](../../backend/test/db/cart.test.ts#L69)):**
    - Sản phẩm nằm sâu ở tầng thứ 3 dưới cây Petshop vẫn được phép mua.
    - Sản phẩm nằm sâu ở tầng thứ 3 dưới cây Gốm Sứ hoàn toàn bị ẩn (`404 NOT FOUND`).
-3. **Kiểm thử Truy vấn Tối ưu ([`category.scope.query.test.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/test/db/category.scope.query.test.ts)):**
+3. **Kiểm thử Truy vấn Tối ưu ([`category.scope.query.test.ts`](../../backend/test/db/category.scope.query.test.ts)):**
    - Đo đếm số lượng truy vấn SQL qua `pg_stat_statements`: Quá trình resolve thương hiệu chỉ thực hiện **chính xác 1 query duy nhất** vào bảng `Category` cho toàn bộ vòng đời request.
 
 ---
@@ -326,13 +335,13 @@ Tính toàn vẹn của mô hình phân lập thương hiệu được kiểm th
 
 | Thành phần | Đường dẫn file | Nhiệm vụ kỹ thuật chính |
 |:---|:---|:---|
-| **Brand Middleware** | [`backend/middlewares/resolveBrand.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/middlewares/resolveBrand.ts) | Phân giải `X-Brand-Slug`, xác thực Root Category, gán `req.brand`. |
-| **Category Tree Util** | [`backend/utils/categoryTree.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/utils/categoryTree.ts) | Thuật toán duyệt cây con `categorySubtreeIds` trong bộ nhớ RAM. |
-| **Admin Scope Guard** | [`backend/services/productAdmin.service.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/services/productAdmin.service.ts) | Chốt chặn an ninh `productInShop`, `variantInShop` với quy tắc "Stealth 404". |
-| **Order Controller** | [`backend/controllers/order.controller.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/order.controller.ts) | Phân lập lịch sử đơn hàng khách và tìm kiếm đơn hàng Admin theo brand. |
-| **Cart Controller** | [`backend/controllers/cart.controller.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/controllers/cart.controller.ts) | Quản lý giỏ hàng tách biệt theo `(userId, brandSlug)` và chặn IDOR. |
-| **Frontend Site Identity** | [`frontend-petshop/lib/site.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/lib/site.ts) | Cấu hình `BRAND_SLUG` từ biến môi trường `NEXT_PUBLIC_BRAND_SLUG`. |
-| **BFF Proxy Session** | [`frontend-petshop/lib/bff/session.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/frontend-petshop/lib/bff/session.ts) | Tự động tiêm `X-Brand-Slug` vào header chuyển tiếp tới Express backend. |
-| **Prisma Schema** | [`backend/prisma/schema.prisma`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/prisma/schema.prisma) | Ràng buộc `@@unique([userId, brandSlug])` trên `Cart` và index trên `Order`. |
-| **Scope Query Test** | [`backend/test/db/category.scope.query.test.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/test/db/category.scope.query.test.ts) | Kiểm chứng hiệu năng 1 SQL query và từ chối brand giả / danh mục con. |
-| **Cart Scope Test** | [`backend/test/db/cart.test.ts`](file:///Users/tanghuynhtuantu/Programming/Project/Petshop-express-nextjs/backend/test/db/cart.test.ts) | Kiểm chứng cách ly giỏ hàng giữa các brand và chặn sản phẩm ngoại lai. |
+| **Brand Middleware** | [`backend/middlewares/resolveBrand.ts`](../../backend/middlewares/resolveBrand.ts) | Phân giải `X-Brand-Slug`, xác thực Root Category, gán `req.brand`. |
+| **Category Tree Util** | [`backend/utils/categoryTree.ts`](../../backend/utils/categoryTree.ts) | Thuật toán duyệt cây con `categorySubtreeIds` trong bộ nhớ RAM. |
+| **Admin Scope Guard** | [`backend/services/productAdmin.service.ts`](../../backend/services/productAdmin.service.ts) | Chốt chặn an ninh `productInShop`, `variantInShop` với quy tắc "Stealth 404". |
+| **Order Controller** | [`backend/controllers/order.controller.ts`](../../backend/controllers/order.controller.ts) | Phân lập lịch sử đơn hàng khách và tìm kiếm đơn hàng Admin theo brand. |
+| **Cart Controller** | [`backend/controllers/cart.controller.ts`](../../backend/controllers/cart.controller.ts) | Quản lý giỏ hàng tách biệt theo `(userId, brandSlug)` và chặn IDOR. |
+| **Frontend Site Identity** | [`frontend-petshop/lib/site.ts`](../../frontend-petshop/lib/site.ts) | Cấu hình `BRAND_SLUG` từ biến môi trường `NEXT_PUBLIC_BRAND_SLUG`. |
+| **BFF Proxy Session** | [`frontend-petshop/lib/bff/session.ts`](../../frontend-petshop/lib/bff/session.ts) | Tự động tiêm `X-Brand-Slug` vào header chuyển tiếp tới Express backend. |
+| **Prisma Schema** | [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) | Ràng buộc `@@unique([userId, brandSlug])` trên `Cart` và index trên `Order`. |
+| **Scope Query Test** | [`backend/test/db/category.scope.query.test.ts`](../../backend/test/db/category.scope.query.test.ts) | Kiểm chứng hiệu năng 1 SQL query và từ chối brand giả / danh mục con. |
+| **Cart Scope Test** | [`backend/test/db/cart.test.ts`](../../backend/test/db/cart.test.ts) | Kiểm chứng cách ly giỏ hàng giữa các brand và chặn sản phẩm ngoại lai. |

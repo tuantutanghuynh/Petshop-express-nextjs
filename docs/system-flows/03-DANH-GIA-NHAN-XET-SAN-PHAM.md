@@ -1,22 +1,28 @@
 # TẬP 03: ĐÁNH GIÁ & NHẬN XÉT SẢN PHẨM (REVIEWS & RATINGS)
 ## (Deep-Dive Flows 10 - 14: Xây Dựng Niềm Tin Bằng Đánh Giá Của Người Mua Thật)
 
-> **Phân hệ:** Product Reviews & Star Ratings (ADR-027)  
+> **Cập nhật:** 2026-12-15 (đối chiếu code hiện tại)  
+> **Phân hệ:** Product Reviews & Star Ratings (ADR-027, ADR-028)  
 > **Các luồng đảm nhiệm:** Flow 10 $\rightarrow$ Flow 14  
 > **Thành phần phụ trách chính:**  
 > - `backend/services/review.service.ts`  
 > - `backend/controllers/review.controller.ts`  
-> - `backend/controllers/upload.controller.ts`  
-> - `backend/middlewares/upload.ts` (Multer + Cloudinary Stream)
+> - `backend/services/reviewModeration.service.ts` (duyệt / ẩn, cộng trừ sao)  
+> - `backend/routes/review.route.ts` (Multer riêng cho ảnh đánh giá) + `uploadBufferToCloudinary` trong `backend/controllers/upload.controller.ts`  
+> - `backend/constants/review.ts` (`REVIEW_LIMITS`, `REVIEW_IMAGE_MAX_BYTES`, `REVIEW_IMAGE_UPLOADS_PER_HOUR`)  
+> - Frontend: `frontend-petshop/components/reviews/WriteReview.tsx`, `ReviewForm.tsx`, BFF `frontend-petshop/app/api/reviews/**`
+
+> [!NOTE]
+> Trình duyệt gọi BFF `/api/reviews/...` (`bffFetch`), route handler Next.js chuyển tiếp sang `/api/v1/reviews/...` với access token từ cookie httpOnly (ADR-010). Danh sách đánh giá công khai trên trang sản phẩm được Server Component lấy qua `GET /api/v1/products/:slug/reviews` (chỉ bài `APPROVED`, kèm `summary` số sao).
 
 ---
 
 ## 📑 MỤC LỤC TẬP 03
-1. [Flow 10: Kiểm tra điều kiện đánh giá (Verified Buyer Eligibility Check)](#flow-10-kiểm-tra-điều-kiện-đánh-giá-verified-buyer-eligibility-check)
-2. [Flow 11: Tải ảnh đánh giá lên Cloudinary (Stream Upload & Security)](#flow-11-tải-ảnh-đánh-giá-lên-cloudinary-stream-upload--security)
-3. [Flow 12: Khách gửi đánh giá mới (Anti-Spam & Pending State)](#flow-12-khách-gửi-đánh-giá-mới-anti-spam--pending-state)
+1. [Flow 10: Kiểm tra điều kiện đánh giá (Verified Buyer Eligibility Check)](#flow-10-kiểm-tra-điều-kiện-đánh-giá-verified-buyer-check)
+2. [Flow 11: Tải ảnh đánh giá lên Cloudinary (Stream Upload & Security)](#flow-11-tải-ảnh-đánh-giá-lên-cloudinary-stream-upload)
+3. [Flow 12: Khách gửi đánh giá mới (Anti-Spam & Pending State)](#flow-12-khách-gửi-đánh-giá-mới)
 4. [Flow 13: Khách chỉnh sửa đánh giá (Optimistic Lock & Star Recalculation)](#flow-13-khách-chỉnh-sửa-đánh-giá-optimistic-lock--star-recalculation)
-5. [Flow 14: Khách xem danh sách đánh giá của tôi (My Reviews & Admin Replies)](#flow-14-khách-xem-danh-sách-đánh-giá-của-tôi-my-reviews--admin-replies)
+5. [Flow 14: Khách xem danh sách đánh giá của tôi (My Reviews & Admin Replies)](#flow-14-khách-xem-danh-sách-đánh-giá-của-tôi)
 
 ---
 
@@ -43,7 +49,7 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     User->>FE: Xem trang chi tiết sản phẩm /san-pham/pate-cho
-    FE->>BE: GET /api/v1/products/{id}/reviews/eligibility (Kèm Token Đăng Nhập)
+    FE->>BE: WriteReview: GET /api/reviews/eligibility?productId=... (BFF)<br/>→ GET /api/v1/reviews/eligibility?productId=... (Bearer từ cookie)
     Note over BE: Chạy 2 truy vấn song song (Promise.all)
     par 1. Kiểm tra lịch sử mua hàng
         BE->>DB: SELECT COUNT(*) FROM OrderItem oi<br/>JOIN Order o ON oi.orderId = o.id<br/>JOIN ProductVariant pv ON oi.variantId = pv.id<br/>WHERE o.userId = ... AND o.orderStatus = 'COMPLETED'<br/>AND pv.productId = ...
@@ -52,7 +58,7 @@ sequenceDiagram
         BE->>DB: SELECT * FROM ProductReview<br/>WHERE productId = ... AND userId = ...
         DB-->>BE: review (Có hoặc Chưa)
     end
-    BE-->>FE: HTTP 200 JSON { canReview: true, review: existingReview || null }
+    BE-->>FE: HTTP 200 JSON { canReview: true, review: existingReview || null }<br/>(chưa đăng nhập → BFF trả data: null, không hiện form)
     alt canReview == true && review == null
         FE-->>User: Hiển thị nút "Viết đánh giá sản phẩm"
     else canReview == true && review != null
@@ -87,7 +93,8 @@ FUNCTION checkReviewEligibility(currentUserId, targetProductId):
                 productId: targetProductId,
                 userId: currentUserId
             }
-        }
+        },
+        select: OWN_ROW   // id, productId, rating, content, images, status, adminReply, adminReplyAt, createdAt, updatedAt
     })
 
     RETURN {
@@ -106,10 +113,13 @@ Một lời đánh giá có kèm hình ảnh chụp chú cún cưng đang ăn ng
 - Kẻ xấu có thể tải lên file virus `.exe` hoặc script mã độc `.php`.
 - Tải lên ảnh dung lượng 50MB làm nghẽn băng thông và tràn bộ nhớ RAM máy chủ.
 
-### 2. Giải pháp kỹ thuật: Multer Memory Storage & Streamifier Upload
-1. **Kiểm tra loại file (MIME Sniffing):** Chỉ chấp nhận đúng 3 định dạng ảnh chuẩn web: `image/jpeg`, `image/png`, `image/webp`.
-2. **Giới hạn kích thước:** Tối đa 5MB mỗi ảnh, tối đa 3 ảnh cho một lần đánh giá.
-3. **Upload dạng luồng Stream trực tiếp lên đám mây (Cloudinary):** Không lưu file tạm vào ổ cứng máy chủ Backend (tránh rác ổ cứng), mà bắn luồng byte bộ nhớ thẳng lên dịch vụ CDN Cloudinary, trả về đường dẫn ảnh bảo mật HTTPS.
+### 2. Giải pháp kỹ thuật: Multer Memory Storage & Stream Upload
+1. **Mỗi request đúng 1 ảnh** (field `image`): form tải từng ảnh ngay khi khách chọn; tối đa 3 ảnh (`REVIEW_LIMITS.images`) được kiểm tra lúc **gửi / sửa đánh giá**, không phải lúc upload.
+2. **Kiểm tra loại file 2 lớp:** `fileFilter` theo MIME khai báo (`image/jpeg`, `image/png`, `image/webp`), rồi `detectImageType()` (`backend/utils/imageType.ts`) đọc **magic bytes** thật của buffer.
+3. **Giới hạn kích thước & tần suất:** trình duyệt thu nhỏ ảnh trước (`shrinkImage`, `lib/imageShrink.ts`), BFF chặn > 4MB, backend chặn > 5MB (`REVIEW_IMAGE_MAX_BYTES` → `413 FILE_TOO_LARGE`); mỗi tài khoản tối đa 10 ảnh / giờ (`REVIEW_IMAGE_UPLOADS_PER_HOUR` → `429 RATE_LIMITED`).
+4. **Upload dạng luồng Stream trực tiếp lên đám mây (Cloudinary):** Không lưu file tạm vào ổ cứng máy chủ Backend, mà `uploadBufferToCloudinary(buffer, { subfolder: 'reviews', stripMetadata: true })` bắn buffer thẳng lên Cloudinary (xoá metadata EXIF/GPS), trả về đường dẫn HTTPS.
+5. **Chỉ nhận ảnh của chính shop:** lúc gửi đánh giá, mỗi URL trong `images` phải đúng dạng `https://res.cloudinary.com/<cloudName>/image/upload/v<số>/<CLOUDINARY_FOLDER>/reviews/<file>.(jpg|png|webp)` (`ownReviewPhoto` trong `review.route.ts`).
+6. **Dọn ảnh mồ côi (ADR-028):** ảnh đã tải nhưng không nằm trong đánh giá nào bị worker `cleanupReviewImages` xoá sau 24 giờ (chỉ chạy trên production).
 
 ### 3. Sơ đồ xử lý (Sequence Diagram)
 
@@ -120,47 +130,36 @@ sequenceDiagram
     participant BE as Upload Controller (Multer)
     participant Cloud as Cloudinary CDN
 
-    User->>BE: POST /api/v1/uploads/review-images (multipart/form-data: tối đa 3 file)
-    Note over BE: 1. Multer MemoryStorage: Giữ buffer trong RAM
-    Note over BE: 2. Filter: Kiểm tra MIME type (chỉ nhận JPG, PNG, WEBP) <= 5MB
+    User->>BE: POST /api/reviews/images (BFF) → POST /api/v1/reviews/images<br/>(multipart/form-data: 1 file, field "image")
+    Note over BE: 0. authenticate + imageLimiter (10 ảnh / giờ / tài khoản)
+    Note over BE: 1. Multer MemoryStorage: Giữ buffer trong RAM (tối đa 5MB, 1 file)
+    Note over BE: 2. fileFilter MIME (JPG, PNG, WEBP) + detectImageType (magic bytes)
     
-    loop Từng file ảnh hợp lệ
-        BE->>Cloud: Stream upload buffer lên folder "petshop/reviews"
-        Cloud-->>BE: Trả về secure_url: "https://res.cloudinary.com/.../img1.webp"
-    end
+    BE->>Cloud: Stream upload buffer lên folder "<CLOUDINARY_FOLDER>/reviews" (strip metadata)
+    Cloud-->>BE: Trả về secure_url: "https://res.cloudinary.com/.../img1.webp"
     
-    BE-->>User: HTTP 200 JSON { urls: ["https://...", "https://..."] }
+    BE-->>User: HTTP 201 JSON { url: "https://..." }
 ```
 
 ### 4. Mã giả (Pseudocode)
 
 ```typescript
-FUNCTION uploadReviewImages(request):
-    files = request.files // Mảng các file qua middleware Multer
-    IF NOT files OR files.length == 0:
-        THROW ApiError(400, "NO_FILES", "Vui lòng chọn ít nhất 1 ảnh")
+FUNCTION uploadImage(request):   // review.controller.ts
+    // Trước đó: authenticate, imageLimiter, multer.single('image') (MIME filter, ≤ 5MB → 413 FILE_TOO_LARGE)
+    file = request.file
+    IF file IS NULL:
+        THROW ApiError(422, "FILE_REQUIRED", "Thiếu file ảnh")
     END IF
-    IF files.length > 3:
-        THROW ApiError(400, "TOO_MANY_FILES", "Tối đa 3 hình ảnh cho mỗi đánh giá")
+    IF NOT detectImageType(file.buffer):   // kiểm tra magic bytes, không tin MIME khai báo
+        THROW ApiError(422, "INVALID_FILE_TYPE", "Chỉ nhận ảnh JPG, PNG hoặc WebP")
     END IF
 
-    uploadedUrls = []
-    FOR EACH file IN files:
-        // Kiểm tra dung lượng tối đa 5MB
-        IF file.size > 5 * 1024 * 1024:
-            THROW ApiError(400, "FILE_TOO_LARGE", "Ảnh " + file.originalname + " vượt quá giới hạn 5MB")
-        END IF
-
-        // Đẩy stream trực tiếp lên Cloudinary
-        result = AWAIT CloudinaryService.uploadFromBuffer(file.buffer, {
-            folder: "petshop/reviews/temp",
-            resource_type: "image",
-            allowed_formats: ["jpg", "png", "webp"]
-        })
-        uploadedUrls.push(result.secure_url)
-    END FOR
-
-    RETURN ApiResponse.success({ urls: uploadedUrls })
+    TRY:
+        result = AWAIT uploadBufferToCloudinary(file.buffer, { subfolder: "reviews", stripMetadata: true })
+        RETURN sendSuccess({ url: result.secure_url }, 201)
+    CATCH:
+        THROW ApiError(500, "UPLOAD_FAILED", "Chưa tải được ảnh lên. Thử lại sau.")
+    END TRY
 END FUNCTION
 ```
 
@@ -174,32 +173,30 @@ Sau khi chụp ảnh và chấm 5 sao kèm lời khen, bạn bấm "Gửi đánh
 
 ### 2. Hai quy tắc kỹ thuật bảo vệ
 1. **Ràng buộc duy nhất `UNIQUE(productId, userId)`:** Một khách hàng chỉ được viết đúng 1 bài đánh giá cho 1 sản phẩm. Nếu gửi lần 2, Database sẽ chặn lại với mã lỗi vi phạm khóa duy nhất `P2002`.
-2. **Trạng thái ban đầu `PENDING`:** Bài viết ở trạng thái chờ duyệt thì **CHƯA được cộng điểm sao** vào sản phẩm, và chưa hiển thị công khai cho người khác thấy.
+2. **Trạng thái ban đầu `PENDING`:** Bài viết ở trạng thái chờ duyệt thì **CHƯA được cộng điểm sao** vào sản phẩm, và chưa hiển thị công khai cho người khác thấy. Khi admin duyệt (`reviewModeration.service.ts`), `Product.reviewCount` / `ratingSum` mới được cộng trong cùng transaction.
+3. **Ràng buộc dữ liệu ở route:** `rating` là số nguyên 1–5, `content` 10–2.000 ký tự (`REVIEW_LIMITS`), `images` tối đa 3 URL ảnh của chính shop; sai → `422 VALIDATION_ERROR`.
 
 ### 3. Bảo vệ quyền riêng tư tên tác giả (`authorName`)
-Hệ thống không bao giờ hiển thị cả họ và tên, số điện thoại hay email của khách (ví dụ: "Nguyễn Văn Tú" sẽ được hàm `authorName` bóc tách chỉ hiển thị chữ "Tú"). Việc này vừa tạo cảm giác thân thiện, vừa bảo vệ thông tin cá nhân khách hàng theo chuẩn quốc tế.
+Hệ thống không bao giờ hiển thị cả họ và tên, số điện thoại hay email của khách (ví dụ: "Nguyễn Văn Tú" sẽ được hàm `authorName` bóc tách chỉ hiển thị chữ "Tú"; khách chưa có tên thì hiện `REVIEW_AUTHOR_FALLBACK` = "Khách hàng"). Việc này vừa tạo cảm giác thân thiện, vừa bảo vệ thông tin cá nhân khách hàng theo chuẩn quốc tế.
 
 ### 4. Mã giả (Pseudocode)
 
 ```typescript
 FUNCTION submitNewReview(userId, input):
     productId = input.productId
-    rating = input.rating // Số nguyên từ 1 đến 5
-    content = trimText(input.content)
-    imageUrls = input.images || []
+    rating = input.rating            // route đã kiểm tra: số nguyên 1..5
+    content = input.content          // route đã trim + kiểm tra 10..2000 ký tự
+    imageUrls = input.images || []   // route đã kiểm tra: ≤ 3 URL ảnh của shop
 
-    // 1. Kiểm tra tính hợp lệ dữ liệu
-    IF rating < 1 OR rating > 5:
-        THROW ApiError(400, "INVALID_RATING", "Số sao đánh giá phải từ 1 đến 5")
-    END IF
-    IF content.length < 5:
-        THROW ApiError(400, "CONTENT_TOO_SHORT", "Nội dung đánh giá tối thiểu 5 ký tự")
+    // 1. Sản phẩm phải tồn tại
+    IF Database.Product.findUnique({ where: { id: productId } }) IS NULL:
+        THROW ApiError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm")
     END IF
 
     // 2. Chốt chặn điều kiện Verified Buyer
     eligible = AWAIT hasPurchased(userId, productId)
     IF NOT eligible:
-        THROW ApiError(403, "NOT_PURCHASED", "Chỉ khách đã mua và nhận hàng mới được đánh giá")
+        THROW ApiError(403, "NOT_PURCHASED", "Chỉ khách đã mua và nhận hàng mới đánh giá được sản phẩm này")
     END IF
 
     // 3. Tạo bản ghi đánh giá mới
@@ -210,14 +207,15 @@ FUNCTION submitNewReview(userId, input):
                 userId: userId,
                 rating: rating,
                 content: content,
-                images: imageUrls,
-                status: "PENDING" // Chờ Admin kiểm duyệt
-            }
+                images: imageUrls
+                // status dùng default "PENDING" của schema — chờ Admin kiểm duyệt
+            },
+            select: OWN_ROW
         })
         RETURN ApiResponse.success(newReview, 201)
     CATCH DatabaseUniqueConstraintException:
         // Vi phạm UNIQUE(productId, userId)
-        THROW ApiError(409, "REVIEW_EXISTS", "Bạn đã đánh giá sản phẩm này rồi. Vui lòng chỉnh sửa bài cũ.")
+        THROW ApiError(409, "REVIEW_EXISTS", "Bạn đã đánh giá sản phẩm này. Hãy sửa đánh giá cũ.")
     END TRY
 END FUNCTION
 ```
@@ -240,7 +238,7 @@ UPDATE "ProductReview"
 SET "content" = '...', "status" = 'PENDING'
 WHERE "id" = reviewId AND "status" = currentStatus AND "rating" = currentRating;
 ```
-Nếu Admin vừa đổi trạng thái ở mili-giây trước đó, câu lệnh này sẽ trả về `count = 0`. Backend lập tức phát hiện và báo lỗi `409 REVIEW_CHANGED: "Đánh giá vừa được quản trị viên xử lý, vui lòng tải lại trang!"`.
+Nếu Admin vừa đổi trạng thái ở mili-giây trước đó, câu lệnh này sẽ trả về `count = 0`. Backend lập tức phát hiện và báo lỗi `409 REVIEW_CHANGED: "Đánh giá vừa được thay đổi. Tải lại trang rồi thử lại."`.
 
 ### 3. Mã giả (Pseudocode)
 
@@ -265,9 +263,10 @@ FUNCTION editReview(userId, reviewId, patchData):
                 rating: currentReview.rating
             },
             data: {
-                rating: patchData.rating ?? currentReview.rating,
-                content: patchData.content ?? currentReview.content,
-                images: patchData.images ?? currentReview.images,
+                // chỉ ghi các trường có gửi lên (PATCH /api/v1/reviews/:id)
+                ...(patchData.rating !== undefined && { rating: patchData.rating }),
+                ...(patchData.content !== undefined && { content: patchData.content }),
+                ...(patchData.images !== undefined && { images: patchData.images }),
                 status: "PENDING", // Buộc duyệt lại từ đầu
                 approvedAt: NULL
             }
@@ -275,7 +274,7 @@ FUNCTION editReview(userId, reviewId, patchData):
 
         IF updateResult.count != 1:
             // Có xung đột sửa đổi đồng thời
-            THROW ApiError(409, "REVIEW_CHANGED", "Đánh giá vừa bị thay đổi bởi thao tác khác. Vui lòng tải lại trang.")
+            THROW ApiError(409, "REVIEW_CHANGED", "Đánh giá vừa được thay đổi. Tải lại trang rồi thử lại.")
         END IF
 
         // Nếu bài viết cũ ĐÃ ĐƯỢC DUYỆT (đang tính sao công khai)
@@ -290,7 +289,7 @@ FUNCTION editReview(userId, reviewId, patchData):
             })
         END IF
 
-        RETURN tx.ProductReview.findUnique({ where: { id: reviewId } })
+        RETURN tx.ProductReview.findUniqueOrThrow({ where: { id: reviewId }, select: OWN_ROW })
     })
 
     RETURN ApiResponse.success(RESULT)
@@ -306,17 +305,18 @@ Bạn vào trang cá nhân mục "Đánh giá của tôi" để xem lại các b
 - Xem bài nào đã được duyệt (`APPROVED`), bài nào đang chờ duyệt (`PENDING`), bài nào bị ẩn (`HIDDEN`).
 - Quan trọng nhất: Xem câu trả lời phản hồi từ cửa hàng (**Admin Reply**), ví dụ: *"Cảm ơn bạn Tú đã ủng hộ tiệm, tiệm xin tặng bạn mã giảm giá 10% cho lần mua tới nhé!"*.
 
+Đường đi: `GET /api/reviews/mine` (BFF) → `GET /api/v1/reviews/mine` → `myReviews()` trong `review.service.ts`.
+
 ### 2. Mã giả (Pseudocode)
 
 ```typescript
-FUNCTION getMyReviews(userId):
+FUNCTION myReviews(userId):
     myReviews = Database.ProductReview.findMany({
         where: { userId: userId },
-        orderBy: [{ updatedAt: "DESC" }, { id: "DESC" }],
-        include: {
-            product: {
-                select: { name: true, slug: true }
-            }
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        select: {
+            ...OWN_ROW,   // gồm status, adminReply, adminReplyAt
+            product: { select: { name: true, slug: true } }
         }
     })
 

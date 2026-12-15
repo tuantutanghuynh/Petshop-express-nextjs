@@ -1,7 +1,7 @@
 # Cải thiện backend — Spec v2
 
 - **Ngày:** 2026-11-04 · **Trạng thái:** đề xuất, chờ duyệt từng nhóm
-- **Thay cho:** v1 (giữ ở `docs/BACKEND_IMPROVEMENT_SPEC.v1.md`)
+- **Thay cho:** v1 (giữ ở `docs/archive/BACKEND_IMPROVEMENT_SPEC.v1.md`)
 - **Nguyên tắc:** đo trước, tối ưu sau. Mỗi nhóm có tiêu chí nghiệm thu chạy được. Việc nhạy cảm (rate limit, auth, migration, dependency mới) = LARGE: plan riêng + chờ "go" + ADR.
 
 ---
