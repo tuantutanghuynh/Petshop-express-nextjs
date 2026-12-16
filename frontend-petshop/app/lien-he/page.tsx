@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Trang liên hệ cửa hàng: hiển thị thông tin liên lạc từ cấu hình quản trị và biểu mẫu gửi tin nhắn.
 import type { Metadata } from 'next';
 import { ContactForm } from '../../components/contact/ContactForm';

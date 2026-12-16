@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Trang chi tiết bài viết kiến thức (/blog/[slug]), hỗ trợ ISR, SEO metadata, mục lục và gợi ý liên quan.
 import Image from 'next/image';
 import type { Metadata } from 'next';

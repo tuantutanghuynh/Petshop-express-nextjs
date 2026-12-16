@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 8/11] Xem: docs/REBUILD_INDEX.md
 // Dịch vụ đọc dữ liệu danh mục, sản phẩm và đánh giá công khai cho storefront.
 // Mọi request đều dùng cache ISR của Next.js (5 phút) kèm cache tag để giảm tải cho Express API;
 // lỗi không bị nuốt để lúc build báo lỗi rõ ràng, còn lúc revalidate nền Next vẫn phục vụ bản cũ hợp lệ.

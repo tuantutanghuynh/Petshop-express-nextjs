@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend: Xác thực (Auth), JWT, Refresh Rotation & Email | Bước 3/10] Xem: docs/REBUILD_INDEX.md
 // Service dựng nội dung và gửi email hệ thống (spec 2026-11-04 đặt lại mật khẩu,
 // spec 2026-11-07 newsletter). Nội dung email được tạo bởi các hàm thuần; việc gửi đi
 // qua một transport duy nhất: dùng SMTP nếu có SMTP_HOST, môi trường development thì in ra

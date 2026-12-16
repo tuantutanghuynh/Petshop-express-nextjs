@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend Test: Giỏ hàng, Đơn hàng & Chống Race Condition] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test kiểm tra tính toàn vẹn dữ liệu (data integrity) cho đơn hàng và tồn kho ở tầng DB.
  *

@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 8/11] Xem: docs/REBUILD_INDEX.md
 // Lớp kết nối giữa request API của Next.js và lõi BFF (lib/bff/session.ts).
 // Import `server-only` buộc bước build báo lỗi nếu Client Component vô tình import file này,
 // vì file thao tác trực tiếp với session cookie và gián tiếp dùng INTERNAL_API_SECRET qua lõi BFF.

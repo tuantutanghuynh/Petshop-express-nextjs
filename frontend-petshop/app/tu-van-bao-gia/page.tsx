@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Trang gửi yêu cầu tư vấn và báo giá theo danh sách sản phẩm của khách.
 import type { Metadata } from 'next';
 import { QuoteView } from '../../components/quote/QuoteView';

@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 1/4] Xem: docs/REBUILD_INDEX.md
 // Form tạo mới và chỉnh sửa bài viết blog trong trang quản trị.
 
 import { useRouter } from 'next/navigation';

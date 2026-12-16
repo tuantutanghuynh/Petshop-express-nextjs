@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend Test: Cây danh mục, Mega Menu, Hero & Settings] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ kiểm thử đơn vị cho các hàm xử lý cấu hình Mega Menu (`parseMegaMenu`, `megaMenuKey`, `MAX_MENU_BRANDS`).
  *

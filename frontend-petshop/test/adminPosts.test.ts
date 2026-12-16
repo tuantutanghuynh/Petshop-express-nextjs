@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test kiểm tra các hàm xử lý form và danh sách bài viết blog trong trang quản trị (`/admin/posts`).
  *

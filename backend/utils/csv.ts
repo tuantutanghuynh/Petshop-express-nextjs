@@ -1,3 +1,4 @@
+// [Giai đoạn 6D — Backend: Bản tin Email (Double Opt-in & Chiến dịch) | Bước 1/7] Xem: docs/REBUILD_INDEX.md
 // Tiện ích xuất file CSV an toàn cho Excel / Google Sheets (chống formula injection và hỗ trợ UTF-8 tiếng Việt).
 
 // Nhận diện ô bắt đầu bằng = + - @ (kể cả sau khoảng trắng/xuống dòng) hoặc tab/xuống dòng để tránh bị chạy thành công thức.

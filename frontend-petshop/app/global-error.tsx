@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 10/11] Xem: docs/REBUILD_INDEX.md
 // Error boundary toàn cục: thay thế toàn bộ tài liệu HTML khi chính root layout gặp lỗi.
 import { ErrorNotice } from '../components/ui/ErrorNotice';
 import './globals.css';

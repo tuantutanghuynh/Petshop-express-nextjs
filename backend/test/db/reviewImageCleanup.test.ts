@@ -1,3 +1,4 @@
+// [Giai đoạn 6 — Backend Test: CMS, Leads, Đánh giá & Bản tin Email] Xem: docs/REBUILD_INDEX.md
 // Kiểm thử tác vụ dọn dẹp ảnh đánh giá dư thừa chạy hằng ngày (ADR-028) trên DB thật
 // kết hợp với Cloudinary giả lập:
 // - Ảnh đang được bất kỳ đánh giá nào sử dụng (APPROVED, HIDDEN hay PENDING) phải được giữ lại.

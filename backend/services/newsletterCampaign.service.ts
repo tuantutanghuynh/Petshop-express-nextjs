@@ -1,3 +1,4 @@
+// [Giai đoạn 6D — Backend: Bản tin Email (Double Opt-in & Chiến dịch) | Bước 4/7] Xem: docs/REBUILD_INDEX.md
 // Xử lý nghiệp vụ quản trị chiến dịch bản tin (newsletter campaign): tạo, sửa, hẹn lịch, hủy và gửi thử
 // (spec 2026-11-10, ADR-025). Việc gửi hàng loạt nằm ở newsletterSend.service.ts.
 // Mọi thao tác đổi trạng thái đều dùng conditional UPDATE với tập trạng thái hợp lệ trong WHERE để

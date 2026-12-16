@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Trang xác nhận đăng ký nhận bản tin qua email bằng token trong URL.
 import type { Metadata } from 'next';
 import { ConfirmSubscription } from '../../components/newsletter/ConfirmSubscription';

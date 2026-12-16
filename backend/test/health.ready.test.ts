@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend Test: Khung Express, Config, Logging & Rate Limit] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử endpoint kiểm tra trạng thái sẵn sàng (`GET /health/ready`) khi server đang trong quá trình tắt (graceful shutdown).
  *

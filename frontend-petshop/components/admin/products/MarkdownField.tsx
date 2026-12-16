@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Trường soạn thảo nội dung hỗ trợ chuyển đổi giữa chế độ soạn trực quan và mã nguồn Markdown.
 
 import dynamic from 'next/dynamic';

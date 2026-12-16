@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend Test: Catalog, Giỏ hàng, Checkout & Đánh giá] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử logic nghiệp vụ của khối "Thường mua kèm" (ADR-026):
  * - Mỗi dòng sản phẩm mặc định chọn biến thể rẻ nhất còn hàng (`defaultVariantId`).

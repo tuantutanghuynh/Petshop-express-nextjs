@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Hộp thoại chốt đơn báo giá để nhập số tiền thoả thuận thực tế với khách hàng.
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';

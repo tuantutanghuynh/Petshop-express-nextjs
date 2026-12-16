@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 14/18] Xem: docs/REBUILD_INDEX.md
 // Middleware catch-all đặt sau tất cả route thực tế trong app.js.
 // Chuyển trạng thái không khớp route nào thành định dạng lỗi JSON chuẩn thay vì trang HTML mặc định của Express.
 

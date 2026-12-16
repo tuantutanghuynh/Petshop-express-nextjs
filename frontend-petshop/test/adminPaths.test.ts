@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend Test: BFF, Cookie httpOnly, Refresh & Revalidate] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test kiểm tra bộ lọc đường dẫn (allowlist) của BFF proxy dành cho trang quản trị (`adminBackendPath`).
  *

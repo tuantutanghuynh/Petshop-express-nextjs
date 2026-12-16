@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 9/11] Xem: docs/REBUILD_INDEX.md
 // Component trường ẩn bẫy spam (honeypot) giúp lọc các bot tự động điền form.
 
 // Bẫy spam: người dùng thật không thấy hay di chuyển tới trường này (đẩy ra ngoài màn hình, bỏ tab,

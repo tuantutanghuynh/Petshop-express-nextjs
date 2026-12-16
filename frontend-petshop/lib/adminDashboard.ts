@@ -1,3 +1,4 @@
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Các hàm tiện ích tính khoảng thời gian và định dạng mốc thời gian cho trang tổng quan admin.
 // Thời gian so sánh theo UTC; mốc "tháng này" tính từ 00:00 ngày mùng 1 theo giờ Việt Nam (UTC+7, không có DST).
 

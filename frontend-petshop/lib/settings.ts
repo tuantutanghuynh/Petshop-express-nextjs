@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 1/4] Xem: docs/REBUILD_INDEX.md
 // Đọc và phân tích các cấu hình trang chủ do quản trị viên chỉnh sửa (/admin/cau-hinh -> GET /api/v1/settings).
 // Giá trị thiếu hoặc sai định dạng đều rơi về mặc định an toàn để tránh link hỏng, ảnh không phải HTTPS hay khuyến mãi quá hạn (test/settings.test.ts).
 

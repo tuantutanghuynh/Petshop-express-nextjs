@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 18/18] Xem: docs/REBUILD_INDEX.md
 /**
  * Tiện ích làm việc trực tiếp với PostgreSQL qua `pg.Pool` dành riêng cho mã nguồn test,
  * tách biệt hoàn toàn với Prisma client của ứng dụng.

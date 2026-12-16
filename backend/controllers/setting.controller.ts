@@ -1,3 +1,4 @@
+// [Giai đoạn 6A — Backend: CMS Settings, Blog & Gallery | Bước 1/3] Xem: docs/REBUILD_INDEX.md
 // Controller đọc và cập nhật cấu hình chung của website (SiteSetting).
 
 import type { Request, Response } from 'express';

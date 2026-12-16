@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend Test: Catalog, Giỏ hàng, Checkout & Đánh giá] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử tích hợp giữa luồng xác thực (đăng nhập / đăng ký) và ngữ cảnh giỏ hàng (CartProvider).
  *

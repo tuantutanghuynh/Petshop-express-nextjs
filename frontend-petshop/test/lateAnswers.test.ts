@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend Test: Catalog, Giỏ hàng, Checkout & Đánh giá] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ kiểm thử các tình huống race condition (phản hồi mạng đến sai thứ tự) và phiên đăng nhập
  * hết hạn đúng thời điểm quản trị viên lưu dữ liệu (theo hạng mục kiểm toán F-4.3, F-4.4).

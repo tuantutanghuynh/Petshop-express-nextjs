@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Danh sách đơn hàng trong trang quản trị (dạng thẻ trên điện thoại, dạng bảng trên desktop).
 
 import { orderBadge } from '../../../lib/adminOrders';

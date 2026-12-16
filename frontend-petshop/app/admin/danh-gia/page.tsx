@@ -1,3 +1,4 @@
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Trang quản lý và kiểm duyệt đánh giá sản phẩm trong khu vực quản trị.
 import type { Metadata } from 'next';
 import { Suspense } from 'react';

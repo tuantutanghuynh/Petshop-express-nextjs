@@ -1,3 +1,4 @@
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Quy tắc màn hình quản lý yêu cầu báo giá /admin/bao-gia (spec 2026-10-22, test/adminQuotes.test.ts).
 // Backend cho phép chuyển tự do giữa các QUOTE_STATUS, nên giao diện chỉ mở các thao tác
 // phù hợp với quy trình xử lý thực tế (gọi khách → chốt số tiền thực tế, hoặc xoá spam).

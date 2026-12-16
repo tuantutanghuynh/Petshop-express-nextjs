@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 8/18] Xem: docs/REBUILD_INDEX.md
 // Quản lý vòng đời tắt server an toàn (graceful shutdown) và theo dõi các tác vụ chạy nền.
 // Tách riêng khỏi bin/www.ts để app.ts (và /health/ready) có thể đọc trạng thái mà không kéo theo entry point khởi chạy server.
 

@@ -1,3 +1,4 @@
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Khung mẫu mô tả sản phẩm dạng Markdown cho form quản trị (thức ăn, phụ kiện).
 // Dùng các mục H2 hiển thị trực tiếp để tối ưu đọc nhanh và SEO (không ẩn nội dung trong tab theo .claude/rules/seo.md).
 // Không dùng bảng vì trình soạn thảo rich text không hỗ trợ.

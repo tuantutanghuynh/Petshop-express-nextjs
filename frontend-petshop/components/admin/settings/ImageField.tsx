@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 4/4] Xem: docs/REBUILD_INDEX.md
 // Trường chọn hoặc tải ảnh dùng chung trong các biểu mẫu cài đặt quản trị,
 // hỗ trợ xem trước, tải ảnh lên Cloudinary, dán URL trực tiếp hoặc bỏ ảnh.
 

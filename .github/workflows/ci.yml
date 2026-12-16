@@ -1,3 +1,4 @@
+# [Giai đoạn 13 — CI/CD, Hardening & Production Checklist | Bước 1/2] Xem: docs/REBUILD_INDEX.md
 # Runs on every push and pull request. No secret is needed: databases are throwaway containers.
 name: CI
 on:

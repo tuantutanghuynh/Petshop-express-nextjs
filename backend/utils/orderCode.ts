@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend: Giỏ hàng, Đặt hàng, Idempotency & Worker Quá hạn | Bước 2/6] Xem: docs/REBUILD_INDEX.md
 // Sinh mã đơn hàng dễ đọc cho khách hàng và cơ chế thử lại khi xảy ra trùng mã ở tầng database.
 
 import crypto from 'crypto';

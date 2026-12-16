@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test cho hệ thống mẫu mô tả sản phẩm (`lib/productTemplates.ts`) trong trang quản trị.
  *

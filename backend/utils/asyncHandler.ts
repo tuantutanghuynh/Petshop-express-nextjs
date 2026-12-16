@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 6/18] Xem: docs/REBUILD_INDEX.md
 // Wrapper kết nối các controller bất đồng bộ vào chuỗi xử lý lỗi tập trung của Express.
 // Mọi controller trong dự án cần được bọc qua hàm này để lỗi luôn đi tới `middlewares/errorHandler.ts`.
 

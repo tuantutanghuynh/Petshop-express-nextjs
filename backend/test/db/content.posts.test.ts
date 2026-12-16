@@ -1,3 +1,4 @@
+// [Giai đoạn 6 — Backend Test: CMS, Leads, Đánh giá & Bản tin Email] Xem: docs/REBUILD_INDEX.md
 import { describe, expect, it } from 'vitest';
 import { call } from './helpers/http';
 import { createAdmin, createUser } from './helpers/factories';

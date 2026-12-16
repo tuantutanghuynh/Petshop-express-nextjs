@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Hiển thị logo thương hiệu ở header và footer theo đúng quy chuẩn nhận diện.
 
 import Image from 'next/image';

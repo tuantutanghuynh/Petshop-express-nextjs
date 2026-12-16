@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Trang chi tiết sản phẩm: hiển thị ảnh, biến thể, mô tả, thông số, đánh giá và sản phẩm liên quan.
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';

@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend Test: API Client, SEO, Markdown & Tiện ích lõi] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test bảo mật chống chuyển hướng mở (Open Redirect) trên cả 3 hàm kiểm tra đường dẫn:
  * `safeNext`, `isSafeHref` và `safeLinkHref`.

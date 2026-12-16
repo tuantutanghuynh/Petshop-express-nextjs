@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Component biểu mẫu liên hệ để khách hàng gửi tin nhắn tới cửa hàng.
 
 import { useState, type FormEvent } from 'react';

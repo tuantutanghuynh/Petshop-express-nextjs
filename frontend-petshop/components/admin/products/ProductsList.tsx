@@ -1,3 +1,4 @@
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Hiển thị danh sách sản phẩm trong admin (dạng thẻ trên di động, dạng bảng từ 768px trở lên).
 
 import Image from 'next/image';

@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Hiển thị khung thông tin chuyển khoản ngân hàng và thời hạn giữ đơn cho đơn chờ thanh toán.
 
 import { hoursLeft, type BankInfo } from '../../lib/orders';

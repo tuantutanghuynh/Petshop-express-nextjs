@@ -1,3 +1,4 @@
+// [Giai đoạn 0 — Backend: Hạ tầng DB & Prisma Schema | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Chốt chặn an toàn cho các script ghi dữ liệu demo, ngăn chạy nhầm vào database production.
 // Chuỗi kết nối production nằm ở backend/.env.supabase ngay cạnh bản local nên rất dễ copy nhầm;
 // chỉ cho phép hostname khớp chính xác localhost hoặc 127.0.0.1 (chặn cả dạng localhost.evil.com).

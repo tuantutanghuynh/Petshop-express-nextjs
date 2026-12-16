@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend: Catalog Sản phẩm, Biến thể & Sổ kho Ledger | Bước 6/8] Xem: docs/REBUILD_INDEX.md
 // Quản lý danh sách sản phẩm "Thường mua kèm" (spec 2026-11-10, ADR-026) — liên kết một chiều
 // theo thứ tự admin chọn. Route đã kiểm tra cấu trúc danh sách (tối đa 4, không trùng, không tự
 // trỏ chính mình); service này kiểm tra sự tồn tại và phạm vi cửa hàng của các sản phẩm.

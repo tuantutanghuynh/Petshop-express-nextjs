@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Trang đăng ký tài khoản khách hàng mới (/dang-ky).
 import type { Metadata } from 'next';
 import { RegisterForm } from '../../components/auth/RegisterForm';

@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 7/11] Xem: docs/REBUILD_INDEX.md
 // Cấu hình quy tắc robots.txt cho khu vực công khai và riêng tư của website.
 
 import type { MetadataRoute } from 'next';

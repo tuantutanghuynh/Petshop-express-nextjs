@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 7/11] Xem: docs/REBUILD_INDEX.md
 // Component xuất dữ liệu có cấu trúc JSON-LD an toàn cho SEO.
 import { serializeJsonLd } from '../../lib/jsonLd';
 

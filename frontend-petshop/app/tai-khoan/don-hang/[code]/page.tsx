@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Trang xem chi tiết đơn hàng theo mã đơn của khách hàng.
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';

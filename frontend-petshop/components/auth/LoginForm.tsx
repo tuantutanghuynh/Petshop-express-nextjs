@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Biểu mẫu đăng nhập tài khoản khách hàng và đồng bộ giỏ hàng sau khi đăng nhập thành công.
 
 import Link from 'next/link';

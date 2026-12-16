@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Khu vực kiểm tra quyền và hiển thị nút/form viết hoặc sửa đánh giá sản phẩm trên trình duyệt.
 
 import Link from 'next/link';

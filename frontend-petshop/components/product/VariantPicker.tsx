@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Bộ chọn phân loại sản phẩm, hiển thị giá, tồn kho và các nút thêm giỏ hàng / hỏi giá / gọi đặt hàng.
 
 import Image from 'next/image';

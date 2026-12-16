@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 1/4] Xem: docs/REBUILD_INDEX.md
 // Các trường nhập liệu của form bài viết blog trong khu vực quản trị.
 
 import { POST_LIMITS, type PostFormValues } from '../../../lib/adminPosts';

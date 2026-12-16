@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Slider hero tự động chuyển slide trên trang chủ theo chuẩn WAI-ARIA, hỗ trợ bàn phím và vuốt cảm ứng.
 
 import { useEffect, useRef, useState, type PointerEvent } from 'react';

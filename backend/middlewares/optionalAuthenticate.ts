@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend: Xác thực (Auth), JWT, Refresh Rotation & Email | Bước 5/10] Xem: docs/REBUILD_INDEX.md
 // Middleware xác thực tùy chọn: nhận diện người dùng nếu họ đang đăng nhập và không chặn bất kỳ ai.
 
 import type { Request, Response, NextFunction } from 'express';

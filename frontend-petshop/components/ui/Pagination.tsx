@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 9/11] Xem: docs/REBUILD_INDEX.md
 // Component phân trang hiển thị các liên kết trang thực (?page=N) thân thiện với SEO.
 
 import Link from 'next/link';

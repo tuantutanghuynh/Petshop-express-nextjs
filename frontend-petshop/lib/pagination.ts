@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 6/11] Xem: docs/REBUILD_INDEX.md
 // Xử lý tham số phân trang ?page=N và tính tổng số trang cho các trang danh sách công khai.
 
 const MAX_PAGE = 10_000;

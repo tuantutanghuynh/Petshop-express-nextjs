@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Cột bên phải của form sản phẩm trong trang quản trị (chọn trạng thái, danh mục, lưu và xoá).
 
 import { PRODUCT_STATUSES } from '../../../lib/adminProducts';

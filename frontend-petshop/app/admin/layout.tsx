@@ -1,3 +1,4 @@
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Layout chung cho toàn bộ các trang trong khu vực quản trị (/admin).
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';

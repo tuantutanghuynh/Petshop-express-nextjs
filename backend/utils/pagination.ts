@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 9/18] Xem: docs/REBUILD_INDEX.md
 // Chuyển đổi tham số truy vấn `?page=&pageSize=` thành các giá trị số an toàn (page, take, skip)
 // cho Prisma, dùng chung cho mọi API lấy danh sách.
 //

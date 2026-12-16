@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 11/18] Xem: docs/REBUILD_INDEX.md
 // Middleware ghi một dòng log cho mỗi HTTP request và gắn mã X-Request-Id để truy vết.
 // Bắt buộc mount đầu tiên trong app.ts để log cả các request bị chặn sớm (429 rate limit, CORS).
 

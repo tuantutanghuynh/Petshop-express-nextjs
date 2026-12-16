@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test kiểm tra toàn bộ logic hỗ trợ cho màn hình quản trị sản phẩm (`/admin/san-pham`).
  *

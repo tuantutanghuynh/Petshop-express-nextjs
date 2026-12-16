@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend Test: Cây Danh mục & Upload Ảnh] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử các hàm tiện ích xử lý cây danh mục sản phẩm (`utils/categoryTree`).
  *

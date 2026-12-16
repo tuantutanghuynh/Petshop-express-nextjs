@@ -1,3 +1,4 @@
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Thẻ hiển thị thông tin tóm tắt của một chiến dịch bản tin trong danh sách quản trị.
 
 import Link from 'next/link';

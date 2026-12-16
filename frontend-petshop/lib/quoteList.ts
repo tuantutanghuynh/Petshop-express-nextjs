@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Quản lý danh sách sản phẩm "Nhờ tư vấn" lưu trong sessionStorage phía trình duyệt
 // và tạo dữ liệu điền sẵn thông tin liên hệ cho khách hàng đã đăng nhập.
 // Lưu ý: Backend luôn tự tra lại tên, giá và giới hạn số lượng; module này chỉ giữ danh sách gọn gàng trên client.

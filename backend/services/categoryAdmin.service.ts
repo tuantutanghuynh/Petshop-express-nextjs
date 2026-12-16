@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 4/7] Xem: docs/REBUILD_INDEX.md
 // Service quản trị cây danh mục trong phạm vi một storefront (spec 2026-10-20 admin categories).
 // `shopIds` là req.brand.categoryIds: phần tử đầu là danh mục gốc của brand, theo sau là
 // toàn bộ danh mục con. Danh mục gốc và dữ liệu của storefront khác đều trả 404 để admin

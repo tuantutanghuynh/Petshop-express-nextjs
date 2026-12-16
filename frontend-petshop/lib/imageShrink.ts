@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Thu nhỏ và nén ảnh ngay trên trình duyệt trước khi upload (ảnh quản trị và ảnh đánh giá, theo ADR-029).
 // File tải lên đi qua Next relay mà Vercel function giới hạn request khoảng 4.5MB (ảnh điện thoại thường lớn hơn);
 // cạnh dài 2000px vẫn đủ sắc nét cho mọi vị trí hiển thị và giúp tải lên nhanh hơn trên mạng di động.

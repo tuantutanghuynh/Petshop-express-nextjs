@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Màn hình tạo mới sản phẩm trong trang quản trị (/admin/san-pham/moi).
 
 import { useRouter } from 'next/navigation';

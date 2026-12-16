@@ -1,3 +1,4 @@
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Trang thêm sản phẩm mới trong khu vực quản trị.
 
 import type { Metadata } from 'next';

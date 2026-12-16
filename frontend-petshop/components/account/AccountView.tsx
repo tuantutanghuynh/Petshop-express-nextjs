@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Trang tổng quan tài khoản khách hàng: hiển thị thông tin cá nhân, nút đăng xuất và danh sách đơn hàng có phân trang.
 
 import Link from 'next/link';

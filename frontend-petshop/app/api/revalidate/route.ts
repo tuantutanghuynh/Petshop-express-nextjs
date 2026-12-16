@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 11/11] Xem: docs/REBUILD_INDEX.md
 // Route handler BFF cho phép trang quản trị làm mới (revalidate) cache Next.js theo danh sách tag.
 
 import { revalidateTag } from 'next/cache';

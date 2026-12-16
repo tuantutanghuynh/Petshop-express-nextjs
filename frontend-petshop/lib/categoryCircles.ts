@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 1/4] Xem: docs/REBUILD_INDEX.md
 // Quản lý cấu hình các vòng tròn "Tìm theo phân loại" trên trang chủ.
 // Dữ liệu được chỉnh sửa tại /admin/cau-hinh và lưu dạng JSON trong setting homepage_category_circles
 // (xem test/settings.test.ts); nếu chủ shop chưa lưu, hệ thống hiển thị 6 vòng tròn mặc định.

@@ -1,3 +1,4 @@
+// [Giai đoạn 6B — Backend: Liên hệ & Tư vấn Báo giá (Leads) | Bước 1/3] Xem: docs/REBUILD_INDEX.md
 // Quy tắc kiểm tra dữ liệu (express-validator) cho các form công khai không cần đăng nhập
 // như form liên hệ và yêu cầu báo giá. Chỉ kiểm tra kiểu, độ dài và định dạng email;
 // trường nào bắt buộc vẫn do từng controller quyết định.

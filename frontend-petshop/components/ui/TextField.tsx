@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 9/11] Xem: docs/REBUILD_INDEX.md
 // Component ô nhập văn bản chuẩn kèm nhãn (label), ghi chú gợi ý (hint) và thông báo lỗi.
 
 import type { InputHTMLAttributes } from 'react';

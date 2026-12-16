@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Nút thao tác nhanh ở góc thẻ sản phẩm (thêm vào giỏ, chọn phân loại hoặc hỏi báo giá).
 
 import Link from 'next/link';

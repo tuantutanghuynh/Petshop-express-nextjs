@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Trang tài khoản cá nhân của khách hàng.
 import type { Metadata } from 'next';
 import { AccountView } from '../../components/account/AccountView';

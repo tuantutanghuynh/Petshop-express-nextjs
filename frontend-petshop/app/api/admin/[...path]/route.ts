@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 11/11] Xem: docs/REBUILD_INDEX.md
 // Route BFF chuyển tiếp các request quản trị (ADR-029): /api/admin/<path> → Express /api/v1/<path>.
 // Access token được lấy từ httpOnly session cookie; route này KHÔNG tự refresh token mà trả về
 // ACCESS_EXPIRED để lib/adminAuth.ts gọi /api/auth/refresh (nơi duy nhất xoay vòng refresh token).

@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 1/7] Xem: docs/REBUILD_INDEX.md
 // Các hàm xử lý cây danh mục trong bộ nhớ: duyệt nhánh con, tính độ sâu, chiều cao và so sánh tập ID.
 // Bảng danh mục chỉ có vài chục dòng nên tải toàn bộ (id, parentId) một lần rồi duyệt trong RAM sẽ đơn giản hơn SQL đệ quy.
 

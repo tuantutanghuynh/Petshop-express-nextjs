@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Cấu hình các liên kết điều hướng của website (menu chính desktop, loài nổi bật và thanh tab di động).
 // Mọi đường dẫn khai báo ở đây đều trỏ đến trang tồn tại thực tế.
 

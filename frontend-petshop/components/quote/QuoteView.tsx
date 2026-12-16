@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Giao diện trang tư vấn báo giá (/tu-van-bao-gia): quản lý danh sách sản phẩm cần hỏi giá
 // và form gửi thông tin liên hệ để cửa hàng gọi lại.
 

@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend Test: Catalog, Giỏ hàng, Checkout & Đánh giá] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test đơn vị cho các hàm tiện ích xử lý đơn hàng phía frontend (`lib/orders.ts`).
  *

@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend Test: Khung Express, Config, Logging & Rate Limit] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử khói (smoke test) cho hạ tầng database dùng trong test (DB test harness).
  * Mục tiêu: xác nhận môi trường test hoạt động đúng trước khi các bộ test nghiệp vụ dựa vào nó:

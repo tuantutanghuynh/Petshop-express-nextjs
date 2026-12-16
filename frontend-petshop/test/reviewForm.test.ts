@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend Test: Catalog, Giỏ hàng, Checkout & Đánh giá] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test kiểm tra luồng chọn và tải ảnh đính kèm trong biểu mẫu đánh giá (`ReviewForm`).
  *

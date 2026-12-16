@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Component trang đặt hàng: nhập địa chỉ giao hàng, chọn phương thức thanh toán và xác nhận tạo đơn.
 
 import Link from 'next/link';

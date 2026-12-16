@@ -1,3 +1,4 @@
+// [Giai đoạn 6D — Backend: Bản tin Email (Double Opt-in & Chiến dịch) | Bước 7/7] Xem: docs/REBUILD_INDEX.md
 // Worker chạy nền xoá các đăng ký nhận bản tin chưa xác nhận quá 7 ngày (spec 2026-11-07),
 // đảm bảo không lưu giữ địa chỉ email của người chưa đồng ý đăng ký.
 

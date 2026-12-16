@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 6/7] Xem: docs/REBUILD_INDEX.md
 // Dữ liệu cây danh mục petshop (spec 2026-10-20: loài -> nhóm -> danh mục lá) và bộ lập kế hoạch
 // đồng bộ vào DB. Slug là duy nhất toàn cục nên các mục trùng tên giữa Chó và Mèo có hậu tố phân
 // biệt. Chỉ tạo/cập nhật theo slug và không bao giờ xóa nên an toàn khi chạy trên production.

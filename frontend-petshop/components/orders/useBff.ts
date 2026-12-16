@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Hook gọi API BFF dạng GET và chuẩn hoá trạng thái tải, hết phiên, lỗi và dữ liệu trả về.
 
 import { useEffect, useState } from 'react';

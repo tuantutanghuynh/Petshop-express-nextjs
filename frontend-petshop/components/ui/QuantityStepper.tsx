@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 9/11] Xem: docs/REBUILD_INDEX.md
 // Component bộ điều khiển tăng/giảm số lượng (QuantityStepper) dùng trên giao diện client.
 
 type Props = {

@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend: Catalog Sản phẩm, Biến thể & Sổ kho Ledger | Bước 1/8] Xem: docs/REBUILD_INDEX.md
 // Định nghĩa các hằng số trạng thái sản phẩm và giới hạn số nguyên của cột PostgreSQL.
 // Vì Product.status là String thường trong schema, mọi thao tác đọc/ghi phải đi qua các hằng số này.
 

@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 1/18] Xem: docs/REBUILD_INDEX.md
 // Cổng tập trung đọc và kiểm tra biến môi trường (.env) cho toàn bộ backend.
 // Chỉ `port` có giá trị mặc định; các bí mật (DB URL, JWT secret...) cố tình không đặt fallback
 // để tránh server khởi động ngầm với cấu hình thiếu an toàn.

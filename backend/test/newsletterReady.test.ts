@@ -1,3 +1,4 @@
+// [Giai đoạn 6 — Backend Test: CMS, Leads, Đánh giá & Bản tin Email] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử điều kiện sẵn sàng gửi chiến dịch bản tin (`assertNewsletterReady` theo ADR-025).
  * Mục đích: ở môi trường production, hệ thống tuyệt đối không được nhận lên lịch hoặc gửi thử

@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Mục lục bài viết tạo từ các thẻ tiêu đề H2, hỗ trợ cả dạng cột bên (desktop) và thu gọn (mobile).
 import type { TocItem } from '../../lib/blog';
 

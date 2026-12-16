@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 4/4] Xem: docs/REBUILD_INDEX.md
 // Trang chủ cửa hàng: tổng hợp banner, danh mục, khuyến mãi, sản phẩm mới, bài viết và dữ liệu SEO.
 import type { Metadata } from 'next';
 import { CategoryRow } from '../components/home/CategoryRow';

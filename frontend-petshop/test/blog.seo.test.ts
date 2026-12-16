@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend Test: Blog, Báo giá, Liên hệ & Bản tin] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử hàm tạo dữ liệu có cấu trúc JSON-LD (`BlogPosting`) phục vụ SEO cho trang chi tiết bài viết.
  *

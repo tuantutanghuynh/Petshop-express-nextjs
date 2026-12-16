@@ -1,3 +1,4 @@
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Hỗ trợ làm mới cache trang storefront sau khi admin lưu thay đổi dữ liệu.
 
 import { sharedRefresh } from './bffClient';

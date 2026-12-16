@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend Test: Catalog, Giỏ hàng, Checkout & Đánh giá] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử các hàm đọc và xây dựng tham số URL cho trang danh sách sản phẩm (`lib/catalogParams.ts`).
  * Mỗi trạng thái lọc, sắp xếp, tìm kiếm và phân trang phải có duy nhất một URL chuẩn:

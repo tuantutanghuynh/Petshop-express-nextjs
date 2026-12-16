@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend: Xác thực (Auth), JWT, Refresh Rotation & Email | Bước 10/10] Xem: docs/REBUILD_INDEX.md
 // Worker chạy nền định kỳ xoá các bản ghi RefreshToken đã hết hạn lâu ngày để bảng không phình to.
 //
 // Token đã dùng hoặc hết hạn vẫn được giữ lại thêm một thời gian (30 ngày) vì nếu có kẻ tái sử dụng

@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Thanh thông báo màu xanh ngọc nằm trên cùng của phần đầu trang (header).
 
 // Nội dung mặc định khi admin chưa cấu hình announcement_items trong /admin/cau-hinh.

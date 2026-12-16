@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 1/4] Xem: docs/REBUILD_INDEX.md
 // Xử lý cấu hình banner và danh sách thương hiệu nổi bật cho mega menu Chó / Mèo.
 // Dữ liệu được chỉnh sửa tại /admin/cau-hinh và lưu dạng JSON dưới khoá mega_menu_<slug>.
 

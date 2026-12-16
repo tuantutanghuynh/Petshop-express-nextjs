@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend Test: Blog, Báo giá, Liên hệ & Bản tin] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử biểu mẫu liên hệ (`ContactForm`).
  * Đảm bảo khi backend trả về lỗi kiểm tra dữ liệu theo từng trường (HTTP 422 VALIDATION_ERROR),

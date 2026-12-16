@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Bảng hiển thị thông số kỹ thuật của sản phẩm theo thuộc tính danh mục.
 
 import type { CategoryAttribute } from '../../lib/types';

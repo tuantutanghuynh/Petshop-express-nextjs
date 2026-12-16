@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 18/18] Xem: docs/REBUILD_INDEX.md
 // File setup dùng chung chạy trước MỌI file test DB của Vitest:
 // 1. Gán `process.env.DATABASE_URL` từ container Postgres dùng tạm (`inject('databaseUrl')`)
 //    TRƯỚC KHI các import của file test được thực thi.

@@ -1,3 +1,4 @@
+// [Giai đoạn 6D — Backend: Bản tin Email (Double Opt-in & Chiến dịch) | Bước 6/7] Xem: docs/REBUILD_INDEX.md
 // Định tuyến API bản tin email: đăng ký nhận tin, quản lý người đăng ký và chiến dịch gửi mail.
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';

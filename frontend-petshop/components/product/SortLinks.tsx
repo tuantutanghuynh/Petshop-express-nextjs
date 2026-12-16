@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Thanh tuỳ chọn sắp xếp sản phẩm sử dụng liên kết URL thuần.
 
 import Link from 'next/link';

@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend Test: Auth, Phân quyền & Refresh Token Race] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử tích hợp (chạy trên DB thật) luồng quên mật khẩu và đặt lại mật khẩu qua email
  * (theo spec 2026-11-04).

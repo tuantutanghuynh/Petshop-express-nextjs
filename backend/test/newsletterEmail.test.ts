@@ -1,3 +1,4 @@
+// [Giai đoạn 6 — Backend Test: CMS, Leads, Đánh giá & Bản tin Email] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử dịch vụ kết xuất nội dung email chiến dịch bản tin (newsletterEmail.service).
  * Đảm bảo nội dung Markdown được chuyển sang HTML an toàn (chống XSS), gắn inline style tương thích

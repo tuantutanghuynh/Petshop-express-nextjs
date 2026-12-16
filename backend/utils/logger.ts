@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 7/18] Xem: docs/REBUILD_INDEX.md
 // Cấu hình logger duy nhất của backend bằng Pino (theo CLAUDE.md §6).
 // Xuất JSON theo từng dòng ở production, định dạng dễ đọc ở development và tự động che các header nhạy cảm.
 

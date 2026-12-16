@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test kiểm tra các hàm tiện ích cho màn hình quản trị bản tin email (`/admin/ban-tin`).
  *

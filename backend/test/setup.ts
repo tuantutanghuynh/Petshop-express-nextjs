@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 18/18] Xem: docs/REBUILD_INDEX.md
 // File cấu hình an toàn (test setup) chạy trước toàn bộ bộ test backend.
 // Mục đích: ngăn tuyệt đối việc chạy test nhầm vào database thật (production/staging)
 // gây mất dữ liệu, bằng cách chỉ cho phép chạy khi đang ở môi trường test cục bộ.

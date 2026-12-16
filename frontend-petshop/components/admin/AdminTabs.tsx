@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Thanh tab lọc trạng thái dùng chung cho các danh sách quản trị (báo giá, liên hệ...).
 
 type Tab = {

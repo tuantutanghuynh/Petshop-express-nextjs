@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Bảng nội dung mega menu cho từng loài thú cưng: nhóm danh mục, thương hiệu nổi bật và banner.
 // Render phía server bằng link thuần; ảnh đi qua imageSrc() để fallback về chữ nếu host không được next/image cho phép.
 

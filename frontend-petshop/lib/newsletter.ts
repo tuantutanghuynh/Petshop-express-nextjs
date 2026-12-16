@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Tiện ích đăng ký nhận bản tin (newsletter) và quản lý bộ lọc URL/API
 // cho trang quản trị danh sách người đăng ký tại /admin/dang-ky-nhan-tin.
 

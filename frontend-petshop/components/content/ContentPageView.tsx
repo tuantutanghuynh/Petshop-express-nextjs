@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Server Component hiển thị các trang nội dung tĩnh do chủ cửa hàng soạn thảo (giới thiệu, chính sách...).
 
 import { notFound } from 'next/navigation';

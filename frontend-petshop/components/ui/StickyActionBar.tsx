@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 9/11] Xem: docs/REBUILD_INDEX.md
 // Thanh hành động cố định ở đáy màn hình dành riêng cho thiết bị di động.
 
 import type { ReactNode } from 'react';

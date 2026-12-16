@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Trang danh sách bài viết kiến thức (/blog), hỗ trợ lọc theo chủ đề và phân trang.
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';

@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 18/18] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ công cụ hỗ trợ kiểm thử đồng thời (concurrency) và race condition một cách
  * chủ động, dễ quan sát kết quả mà không cần dựa vào các lệnh `sleep` mơ hồ.

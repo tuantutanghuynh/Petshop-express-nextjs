@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend: Xác thực (Auth), JWT, Refresh Rotation & Email | Bước 2/10] Xem: docs/REBUILD_INDEX.md
 // Quản lý vòng đời refresh token: cấp mới, xoay vòng (rotation) và thu hồi (revocation).
 // Khác với access token, refresh token được lưu hash trong DB để có thể huỷ phiên thực sự và
 // hỗ trợ phát hiện tái sử dụng token bị đánh cắp (reuse detection).

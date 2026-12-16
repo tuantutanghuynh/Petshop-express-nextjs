@@ -1,3 +1,4 @@
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Trang quản trị danh sách sản phẩm (/admin/san-pham).
 import type { Metadata } from 'next';
 import { Suspense } from 'react';

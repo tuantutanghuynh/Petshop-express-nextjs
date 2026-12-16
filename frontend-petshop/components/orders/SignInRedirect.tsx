@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Tự động chuyển hướng người dùng sang trang đăng nhập khi phiên truy cập đã hết hạn.
 
 import Link from 'next/link';

@@ -1,3 +1,4 @@
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Quy tắc bộ lọc, phân trang và tạo đường dẫn cho trang quản lý tin nhắn liên hệ (/admin/lien-he).
 
 // Danh sách tab lọc trạng thái đã đọc / chưa đọc của tin nhắn liên hệ.

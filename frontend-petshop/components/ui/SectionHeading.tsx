@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 9/11] Xem: docs/REBUILD_INDEX.md
 // Component tiêu đề cho từng mục nội dung kèm liên kết "Xem tất cả" tùy chọn.
 
 import Link from 'next/link';

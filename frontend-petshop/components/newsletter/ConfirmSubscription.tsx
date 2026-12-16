@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Component xác nhận đăng ký nhận bản tin khi người dùng mở liên kết xác thực gửi qua email.
 // Gửi token xác nhận ngay khi vào trang và hiển thị kết quả tương ứng (đang xử lý, thành công, hết hạn hoặc lỗi).
 

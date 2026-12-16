@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Biểu mẫu soạn thảo, lưu nháp, gửi thử, hẹn giờ và huỷ hẹn cho một chiến dịch bản tin.
 
 import { useState, type FormEvent } from 'react';

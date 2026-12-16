@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Trình soạn thảo văn bản trực quan kiểu Word (Tiptap) đọc và ghi trực tiếp định dạng Markdown.
 
 import { EditorContent, useEditor } from '@tiptap/react';

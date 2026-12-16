@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Nút điều hướng tới trang tài khoản khách hàng trên thanh đầu trang.
 import Link from 'next/link';
 

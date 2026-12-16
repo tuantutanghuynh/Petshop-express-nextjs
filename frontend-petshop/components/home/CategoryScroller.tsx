@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Khung bọc cuộn ngang cho dải danh mục, bổ sung hai nút điều hướng trái/phải trên màn hình từ 768px trở lên.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';

@@ -1,3 +1,4 @@
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Các hàm chuẩn hoá dữ liệu gửi API và ánh xạ lỗi lưu sản phẩm dùng chung cho màn hình tạo và sửa.
 
 import {

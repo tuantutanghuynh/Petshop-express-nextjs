@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 3/11] Xem: docs/REBUILD_INDEX.md
 // Đường dẫn và kích thước chuẩn các tệp logo từ bộ nhận diện thương hiệu
 // (docs/brand/woofle-meowcaron-brand-kit, hướng dẫn v1.0), phục vụ từ thư mục public/.
 // Lưu ý thương hiệu: sử dụng đúng nguyên bản — không đổi màu, kéo giãn, xoay, đổ bóng hay gõ lại

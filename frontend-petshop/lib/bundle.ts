@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Logic cho khối "Thường mua kèm" trên trang chi tiết sản phẩm (ADR-026, test/bundle.test.ts).
 // Mỗi sản phẩm giữ nguyên giá bán lẻ, không có giảm giá combo nên tổng tiền là tổng giá các món chọn.
 

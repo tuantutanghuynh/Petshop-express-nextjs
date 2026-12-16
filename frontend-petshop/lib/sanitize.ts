@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 6/11] Xem: docs/REBUILD_INDEX.md
 // Bộ lọc làm sạch HTML sinh ra từ Markdown trong trang quản trị (mô tả sản phẩm, bài viết, trang nội dung).
 // Dùng sanitize-html thay cho isomorphic-dompurify vì DOMPurify cần jsdom trên server,
 // mà jsdom 30 gọi require() tới gói chỉ hỗ trợ ES module khiến runtime Vercel trả lỗi 500 cho mọi trang động.

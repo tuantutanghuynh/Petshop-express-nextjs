@@ -1,3 +1,4 @@
+// [Giai đoạn 6 — Backend Test: CMS, Leads, Đánh giá & Bản tin Email] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử lớp xác thực đầu vào (validation) và phân quyền của các API bản tin (Newsletter).
  * Các test trong file này tập trung vào những kịch bản bị chặn ngay trước khi chạm database:

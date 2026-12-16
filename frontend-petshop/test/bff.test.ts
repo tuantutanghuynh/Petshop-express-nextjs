@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend Test: BFF, Cookie httpOnly, Refresh & Revalidate] Xem: docs/REBUILD_INDEX.md
 // @vitest-environment node
 
 /**

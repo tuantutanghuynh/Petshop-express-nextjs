@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend Test: Catalog, Giỏ hàng, Checkout & Đánh giá] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử các hàm tiện ích xử lý logic giỏ hàng trong `lib/cart.ts`.
  * Đảm bảo việc đếm số lượng hiển thị trên badge, diễn giải cảnh báo tồn kho từ backend,

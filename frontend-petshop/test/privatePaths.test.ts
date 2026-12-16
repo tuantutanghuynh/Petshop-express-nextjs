@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend Test: BFF, Cookie httpOnly, Refresh & Revalidate] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test cho các hàm kiểm soát đường dẫn yêu cầu đăng nhập ở tầng BFF/Proxy (`lib/bff/privatePaths.ts`).
  *

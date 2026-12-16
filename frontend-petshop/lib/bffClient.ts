@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 9/11] Xem: docs/REBUILD_INDEX.md
 // Client phía trình duyệt để gọi các endpoint Next.js BFF (/api/*).
 // Không bao giờ ném ngoại lệ: mọi kết quả (kể cả rớt mạng) đều trả về BffResponse để UI xử lý gọn.
 //

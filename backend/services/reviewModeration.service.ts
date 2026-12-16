@@ -1,3 +1,4 @@
+// [Giai đoạn 6C — Backend: Đánh giá Người mua thật & Dọn ảnh mồ côi | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Service kiểm duyệt đánh giá sản phẩm dành cho admin (spec 2026-11-10, ADR-027).
 // Nguyên tắc: chỉ ẩn đánh giá vi phạm nội dung (spam, lạm dụng, số điện thoại...), không bao giờ ẩn
 // chỉ vì đánh giá tiêu cực để giữ tính trung thực của điểm sao.

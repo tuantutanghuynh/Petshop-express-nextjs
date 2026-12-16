@@ -1,3 +1,4 @@
+// [Giai đoạn 6B — Backend: Liên hệ & Tư vấn Báo giá (Leads) | Bước 2/3] Xem: docs/REBUILD_INDEX.md
 // Controller xử lý form liên hệ công khai và hộp thư liên hệ trong trang quản trị.
 // Đây là điểm duy nhất khách ẩn danh ghi trực tiếp vào DB nên có lớp chống spam (honeypot)
 // bổ sung bên cạnh rate limiter gắn ở file route.

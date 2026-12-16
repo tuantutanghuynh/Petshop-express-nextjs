@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 4/4] Xem: docs/REBUILD_INDEX.md
 // Nhóm trường cấu hình mega menu theo từng loài thú cưng trong phần cài đặt quản trị
 // (banner bên phải và danh sách thương hiệu nổi bật).
 

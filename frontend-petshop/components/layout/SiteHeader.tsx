@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Thanh đầu trang (header) của cửa hàng theo wireframe cho cả di động và máy tính.
 // Chỉ các nút tương tác nhỏ là Client Component; nội dung bảng mega menu được render sẵn trên server tại đây.
 

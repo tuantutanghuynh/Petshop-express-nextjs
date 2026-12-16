@@ -1,3 +1,4 @@
+// [Giai đoạn 6C — Backend: Đánh giá Người mua thật & Dọn ảnh mồ côi | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Worker chạy nền định kỳ mỗi ngày một lần để xoá ảnh đánh giá mồ côi trên Cloudinary (ADR-028).
 //
 // Chỉ kích hoạt ở môi trường production: môi trường dev dùng DB riêng nhưng thường trỏ chung tài khoản

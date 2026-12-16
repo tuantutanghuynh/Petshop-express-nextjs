@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Khối hiển thị các bài viết kiến thức chăm sóc thú cưng mới nhất trên trang chủ.
 
 import Image from 'next/image';

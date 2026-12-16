@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend: Giỏ hàng, Đặt hàng, Idempotency & Worker Quá hạn | Bước 5/6] Xem: docs/REBUILD_INDEX.md
 // Controller xử lý đặt hàng (checkout) và quản lý vòng đời đơn hàng.
 // Luôn tính lại giá từ DB và trừ/giữ tồn kho bằng câu UPDATE có điều kiện để tránh bán quá tồn.
 

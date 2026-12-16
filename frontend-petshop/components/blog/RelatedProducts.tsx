@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Khối gợi ý các sản phẩm liên quan cùng chủ đề với bài viết blog.
 import Image from 'next/image';
 import Link from 'next/link';

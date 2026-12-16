@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Trang tổng quan quản trị (/admin): hiển thị 4 chỉ số chính và 2 danh sách việc cần xử lý.
 
 import { useEffect, useState } from 'react';

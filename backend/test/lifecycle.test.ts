@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend Test: Khung Express, Config, Logging & Rate Limit] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử cơ chế quản lý vòng đời tác vụ nền (`trackJob`, `waitForJobs` trong `utils/lifecycle`).
  * Lý do cần kiểm tra (audit F-6.1): khi deploy hoặc tắt server (graceful shutdown), có thể đang có

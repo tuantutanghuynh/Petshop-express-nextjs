@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 7/7] Xem: docs/REBUILD_INDEX.md
 // Khai báo route API tải ảnh lên dành cho quản trị viên.
 
 import { Router } from 'express';

@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 7/7] Xem: docs/REBUILD_INDEX.md
 // Cấu hình Multer cho endpoint tải ảnh đơn; chỉ tiếp nhận và kiểm tra hợp lệ file.
 // Việc đẩy buffer lên Cloudinary được xử lý ở `controllers/upload.controller.js`.
 

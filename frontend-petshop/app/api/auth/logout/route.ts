@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 11/11] Xem: docs/REBUILD_INDEX.md
 // API BFF xử lý đăng xuất và xóa cookie phiên (/api/auth/logout).
 import { logout } from '../../../../lib/bff/session';
 import {

@@ -1,3 +1,4 @@
+// [Giai đoạn 6C — Backend: Đánh giá Người mua thật & Dọn ảnh mồ côi | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Nghiệp vụ đánh giá sản phẩm từ khách đã mua hàng (spec 2026-11-10, ADR-027): kiểm tra quyền
 // viết, tạo/sửa đánh giá và truy vấn danh sách công khai. Phần duyệt/ẩn và cập nhật bộ đếm sao
 // nằm trong reviewModeration.service.ts.

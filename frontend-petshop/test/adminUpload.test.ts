@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test cho luồng nén ảnh và tải ảnh lên từ trang Admin (`imageShrink` & `uploadAdminImage`).
  *

@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Hiển thị dãy 5 sao đánh giá chỉ đọc với phần tô màu theo tỷ lệ phần trăm.
 
 import { formatRating } from '../../lib/reviews';

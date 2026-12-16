@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Trang danh sách toàn bộ sản phẩm của cửa hàng (hỗ trợ sắp xếp và phân trang).
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';

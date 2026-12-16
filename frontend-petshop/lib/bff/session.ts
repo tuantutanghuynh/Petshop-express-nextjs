@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 5/11] Xem: docs/REBUILD_INDEX.md
 // Logic lõi của Next.js BFF quản lý phiên đăng nhập qua cookie (unit test tại test/bff.test.ts).
 // Các route handler trong app/api chỉ cần truyền `cookies()` của Next.js vào các hàm này.
 //

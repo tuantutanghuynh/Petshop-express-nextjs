@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend Test: Giỏ hàng, Đơn hàng & Chống Race Condition] Xem: docs/REBUILD_INDEX.md
 import { describe, expect, it } from 'vitest';
 import { pool, countRows } from './helpers/db';
 import { call, LEAK } from './helpers/http';

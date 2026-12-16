@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 6/7] Xem: docs/REBUILD_INDEX.md
 // Script xem trước hoặc áp dụng cây danh mục chuẩn từ scripts/categoryTree.ts.
 // Chạy `npm run seed:category-tree` để dry run, thêm `-- --apply` để ghi vào DB.
 // An toàn trên mọi môi trường (kể cả production) vì chỉ tạo hoặc cập nhật theo slug,

@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 4/11] Xem: docs/REBUILD_INDEX.md
 // Xác định các tuyến đường yêu cầu đăng nhập, đích chuyển hướng login và kiểm tra nhanh cookie phiên.
 
 import { cookieNames } from './cookies';

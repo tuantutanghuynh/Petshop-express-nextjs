@@ -1,3 +1,4 @@
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 1/2] Xem: docs/REBUILD_INDEX.md
 // Các quy tắc và hàm hỗ trợ cho trang quản lý danh mục (/admin/danh-muc).
 // Phía backend cũng kiểm tra cùng giới hạn; phần này giúp form chặn sớm các lựa chọn không hợp lệ.
 

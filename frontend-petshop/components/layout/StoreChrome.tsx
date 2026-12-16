@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Khung bao giao diện storefront (header, footer, bottomNav và CartProvider) cho mọi trang ngoài /admin.
 // Header và footer vẫn là Server Component được truyền sẵn qua props; wrapper client này chỉ quyết định có hiển thị hay không.
 

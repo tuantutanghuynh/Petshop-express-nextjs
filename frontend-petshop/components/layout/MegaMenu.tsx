@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Menu xổ rộng (mega menu) cho các nhóm danh mục lớn như Chó, Mèo trên thanh điều hướng.
 
 import Link from 'next/link';

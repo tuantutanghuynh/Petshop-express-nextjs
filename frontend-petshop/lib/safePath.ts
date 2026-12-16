@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 6/11] Xem: docs/REBUILD_INDEX.md
 // Kiểm tra đường dẫn nội bộ an toàn để chống lỗi chuyển hướng mở (open redirect).
 // Chỉ kiểm tra ký tự đầu là chưa đủ vì trình duyệt tự bỏ ký tự tab/xuống dòng trong URL,
 // hiểu "\" như "/" và chuẩn hóa "/./", nên "/<tab>/example.com" hay "/\example.com" đều

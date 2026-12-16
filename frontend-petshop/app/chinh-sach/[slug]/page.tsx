@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Trang hiển thị các bài chính sách cửa hàng (/chinh-sach/[slug]) dựa trên danh sách trang nội dung tĩnh.
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';

@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Form tạo mới và chỉnh sửa sản phẩm dùng chung cho khu vực quản trị (/admin/san-pham).
 
 import { useState, type FormEvent } from 'react';

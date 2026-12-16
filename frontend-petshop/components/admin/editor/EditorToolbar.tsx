@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Thanh công cụ định dạng (tiêu đề, in đậm, danh sách, chèn link/ảnh, hoàn tác) cho trình soạn thảo.
 
 import { useEditorState, type Editor } from '@tiptap/react';

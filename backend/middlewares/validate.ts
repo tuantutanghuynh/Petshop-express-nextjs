@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 13/18] Xem: docs/REBUILD_INDEX.md
 // Cầu nối giữa `express-validator` và chuẩn trả lỗi `ApiError` của hệ thống.
 // Đặt ở cuối mảng validator trên mỗi route để chặn request sai dữ liệu trước khi vào controller.
 

@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Quản lý danh sách tin nhắn liên hệ trong trang quản trị (/admin/lien-he).
 
 import { useRouter, useSearchParams } from 'next/navigation';

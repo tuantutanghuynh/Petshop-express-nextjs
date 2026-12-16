@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test cho trang quản lý đánh giá của admin (`/admin/danh-gia`, ADR-027).
  *

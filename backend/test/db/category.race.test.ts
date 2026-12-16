@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend Test: Cây Danh mục & Upload Ảnh] Xem: docs/REBUILD_INDEX.md
 import { describe, expect, it } from 'vitest';
 import prisma from '../../services/prisma';
 import { categoryDepth } from '../../utils/categoryTree';

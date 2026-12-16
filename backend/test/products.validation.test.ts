@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend Test: Sản phẩm, Tìm kiếm & Sổ kho Ledger] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử quy tắc xác thực dữ liệu (validation) của các API sản phẩm.
  * Bao gồm kiểm tra bộ lọc thương hiệu `?brand=` trên API lấy danh sách sản phẩm

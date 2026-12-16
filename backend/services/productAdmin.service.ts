@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend: Catalog Sản phẩm, Biến thể & Sổ kho Ledger | Bước 5/8] Xem: docs/REBUILD_INDEX.md
 // Dịch vụ quản trị sản phẩm theo phạm vi cửa hàng (spec 2026-11-04 admin products).
 // `Scope.shopIds` là tập ID danh mục của brand do `resolveBrand` gắn vào `req.brand`; sản phẩm
 // không thuộc danh sách này đều trả về 404 để admin cửa hàng này không phát hiện dữ liệu cửa hàng khác.

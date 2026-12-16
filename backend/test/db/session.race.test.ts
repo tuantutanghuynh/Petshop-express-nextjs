@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend Test: Auth, Phân quyền & Refresh Token Race] Xem: docs/REBUILD_INDEX.md
 // Kiểm thử tranh chấp đồng thời (race condition) cho phiên đăng nhập và yêu cầu đặt lại mật khẩu
 // dưới các thứ tự sự kiện bất lợi (audit 2026-12-13: T-1, T-9):
 // - Khi một refresh token bị dùng lại (replay) đúng lúc token mới đang được ghi vào DB,

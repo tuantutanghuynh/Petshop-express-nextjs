@@ -1,3 +1,4 @@
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Quy tắc bộ lọc, nhãn hiển thị và thao tác chuyển trạng thái cho trang quản lý đơn hàng (/admin/don-hang).
 // Bộ lọc được lưu trên URL (chia sẻ được, hỗ trợ nút Back), nhãn khớp trang khách hàng và thao tác khớp ORDER_TRANSITIONS ở backend.
 

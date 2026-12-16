@@ -1,3 +1,4 @@
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 1/4] Xem: docs/REBUILD_INDEX.md
 // Quy tắc form bài viết, kiểm tra hợp lệ và đồng bộ bộ lọc URL cho trang quản lý bài viết (/admin/posts).
 // Backend (routes/blog.route.ts, blog.controller.ts) kiểm tra cùng giới hạn và từ chối đổi slug của bài đã đăng.
 

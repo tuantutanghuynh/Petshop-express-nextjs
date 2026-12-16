@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 18/18] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ hàm tiện ích tạo các loại JWT Access Token phục vụ kiểm thử xác thực và phân quyền (auth / RBAC).
  * Bao gồm cả token hợp lệ (admin, customer) lẫn các token không hợp lệ (sai secret, đã hết hạn, `alg: none`)

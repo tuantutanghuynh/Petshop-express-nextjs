@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Tập hợp các trường nhập liệu cho biểu mẫu soạn thảo chiến dịch bản tin.
 
 import { CAMPAIGN_LIMITS, type CampaignFormValues } from '../../../lib/adminNewsletter';

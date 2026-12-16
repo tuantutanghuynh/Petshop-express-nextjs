@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Form tìm kiếm sản phẩm gửi theo phương thức GET, hỗ trợ kèm bộ lọc danh mục.
 import type { Category } from '../../lib/types';
 

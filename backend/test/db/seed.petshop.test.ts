@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend Test: Sản phẩm, Tìm kiếm & Sổ kho Ledger] Xem: docs/REBUILD_INDEX.md
 // Kiểm thử script khởi tạo dữ liệu mẫu cho cửa hàng thú cưng (`seedPetshopCatalog`):
 // - Tạo đúng cây danh mục gốc `petshop` phân theo loài (`cho`, `meo`) và danh sách sản phẩm đang bán.
 // - Gắn sản phẩm demo vào các danh mục lá, giữ bảng thông số thức ăn và dọn danh mục phẳng cũ.

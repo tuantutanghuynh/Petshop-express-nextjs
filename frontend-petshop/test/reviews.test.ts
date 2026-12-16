@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend Test: Catalog, Giỏ hàng, Checkout & Đánh giá] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test cho các hàm tiện ích xử lý đánh giá sản phẩm ngoài trang bán hàng (ADR-027).
  *

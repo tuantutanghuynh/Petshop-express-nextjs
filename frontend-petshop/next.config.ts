@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 2/11] Xem: docs/REBUILD_INDEX.md
 // Cấu hình Next.js cho ứng dụng storefront và trang quản trị:
 // thiết lập nguồn ảnh hợp lệ, tắt header X-Powered-By, gắn security headers và chặn index ngoài production.
 

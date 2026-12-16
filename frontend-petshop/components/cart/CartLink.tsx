@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Component nút liên kết tới giỏ hàng trên thanh header kèm số lượng sản phẩm.
 
 import Link from 'next/link';

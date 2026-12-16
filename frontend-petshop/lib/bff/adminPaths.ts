@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 7/11] Xem: docs/REBUILD_INDEX.md
 // Quy định whitelist các đường dẫn backend mà admin relay (app/api/admin/[...path]/route.ts)
 // được phép chuyển tiếp. Trước đây trang admin gọi thẳng Express bằng bearer token lưu ở localStorage;
 // nay mọi request đi qua Next.js để giữ token an toàn trong httpOnly session cookie (ADR-029).

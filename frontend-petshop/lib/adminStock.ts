@@ -1,3 +1,4 @@
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Xử lý kiểm tra dữ liệu và tạo payload điều chỉnh / kiểm kê tồn kho cho form quản trị
 // (spec 2026-11-07 D2, test/adminStock.test.ts). Sổ kho do backend quản lý
 // (POST /products/variants/:id/stock-movements, ADR-007): từ chối tồn kho thấp hơn số lượng

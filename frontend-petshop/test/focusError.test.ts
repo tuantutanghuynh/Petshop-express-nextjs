@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend Test: API Client, SEO, Markdown & Tiện ích lõi] Xem: docs/REBUILD_INDEX.md
 import { describe, expect, it } from 'vitest';
 import { focusFirstError } from '../lib/forms';
 

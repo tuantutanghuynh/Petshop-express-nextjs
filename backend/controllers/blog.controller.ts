@@ -1,3 +1,4 @@
+// [Giai đoạn 6A — Backend: CMS Settings, Blog & Gallery | Bước 2/3] Xem: docs/REBUILD_INDEX.md
 // Controller quản lý bài viết blog cho cả trang công khai và trang quản trị.
 // Hai nguyên tắc chính: bài hẹn giờ (scheduled) được suy ra từ publishedAt trong tương lai thay
 // vì lưu thành trạng thái riêng, và danh sách luôn hỗ trợ lọc theo cây danh mục của từng brand.

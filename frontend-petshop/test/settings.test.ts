@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend Test: Cây danh mục, Mega Menu, Hero & Settings] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test kiểm tra các hàm đọc và lọc dữ liệu cấu hình trang chủ do chủ shop chỉnh sửa (`/admin/cau-hinh`).
  *

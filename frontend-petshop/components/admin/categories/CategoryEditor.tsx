@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 1/2] Xem: docs/REBUILD_INDEX.md
 // Hộp thoại thêm mới hoặc chỉnh sửa danh mục và các thông số đi kèm trong trang quản trị.
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';

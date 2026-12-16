@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 6/11] Xem: docs/REBUILD_INDEX.md
 // Các hàm thuần chuyển đổi dữ liệu API thành thông tin hiển thị trên trang cửa hàng (test tại test/storefront.test.ts).
 // Tách khỏi React và fetch để dễ unit test và đảm bảo nguyên tắc hiển thị đúng sự thật: giảm giá thật, tồn kho thật.
 

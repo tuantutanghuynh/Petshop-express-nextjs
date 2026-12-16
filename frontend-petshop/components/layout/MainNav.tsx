@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Danh sách liên kết điều hướng chính trên thanh header màn hình desktop.
 
 import Link from 'next/link';

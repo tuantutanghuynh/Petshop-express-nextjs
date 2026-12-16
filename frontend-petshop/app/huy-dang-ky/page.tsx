@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Trang huỷ đăng ký nhận bản tin email thông qua token trong đường dẫn.
 import type { Metadata } from 'next';
 import { UnsubscribeButton } from '../../components/newsletter/UnsubscribeButton';

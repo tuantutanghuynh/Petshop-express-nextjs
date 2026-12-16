@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 5/7] Xem: docs/REBUILD_INDEX.md
 // Định tuyến API danh mục sản phẩm và thuộc tính danh mục (công khai và quản trị admin).
 import { Router } from 'express';
 import { body, type ValidationChain } from 'express-validator';

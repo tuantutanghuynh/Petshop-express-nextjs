@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 18/18] Xem: docs/REBUILD_INDEX.md
 // Cấu hình Vitest cho bộ test nhanh không cần cơ sở dữ liệu (chạy bằng `npm test`).
 // DATABASE_URL cố tình trỏ tới địa chỉ không kết nối được để test nào lỡ gọi Prisma sẽ fail ngay
 // thay vì chạm vào DB thật. Các biến `env` dưới đây được nạp trước `dotenv.config()` trong config/env.ts,

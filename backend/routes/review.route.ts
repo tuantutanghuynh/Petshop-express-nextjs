@@ -1,3 +1,4 @@
+// [Giai đoạn 6C — Backend: Đánh giá Người mua thật & Dọn ảnh mồ côi | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Khai báo các route API đánh giá sản phẩm (spec 2026-11-10, ADR-027): khách hàng gửi/sửa
 // đánh giá và tải ảnh, admin kiểm duyệt. Danh sách công khai ở GET /products/:slug/reviews.
 

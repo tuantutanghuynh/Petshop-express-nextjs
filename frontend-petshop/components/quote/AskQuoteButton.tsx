@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Nút "Nhờ tư vấn" / "Hỏi giá" để thêm sản phẩm vào danh sách báo giá và mở trang tư vấn.
 
 import { useRouter } from 'next/navigation';

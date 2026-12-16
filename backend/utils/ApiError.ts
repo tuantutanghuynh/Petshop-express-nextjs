@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 4/18] Xem: docs/REBUILD_INDEX.md
 // Lớp lỗi nghiệp vụ chuẩn cho API, phân biệt lỗi chủ đích với lỗi hệ thống bất ngờ.
 // Mang đủ mã trạng thái HTTP, mã lỗi ổn định cho frontend và thông điệp hiển thị cho người dùng.
 

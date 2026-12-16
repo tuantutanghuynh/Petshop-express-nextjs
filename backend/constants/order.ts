@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend: Giỏ hàng, Đặt hàng, Idempotency & Worker Quá hạn | Bước 1/6] Xem: docs/REBUILD_INDEX.md
 // Định nghĩa các hằng số trạng thái đơn hàng, phương thức/trạng thái thanh toán,
 // luật chuyển trạng thái và tham số dọn đơn quá hạn.
 // Vì các cột trong DB là String thường (không dùng Prisma enum), mọi kiểm tra và cập nhật phải đi qua đây.

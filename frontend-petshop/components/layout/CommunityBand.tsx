@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Khối đăng ký nhận bản tin email và các liên kết mạng xã hội / Zalo của cửa hàng.
 
 import { zaloHref } from '../../lib/settings';

@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend: Xác thực (Auth), JWT, Refresh Rotation & Email | Bước 9/10] Xem: docs/REBUILD_INDEX.md
 // Script tạo tài khoản admin cục bộ phục vụ phát triển ở môi trường local.
 
 import bcrypt from 'bcryptjs';

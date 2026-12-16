@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 7/7] Xem: docs/REBUILD_INDEX.md
 // Kiểm tra định dạng thật của ảnh tải lên thông qua các byte đầu tiên ("magic numbers").
 // Không tin Content-Type do trình duyệt gửi lên; chỉ chấp nhận 3 định dạng hợp lệ (loại GIF và SVG vì SVG có thể chứa script).
 

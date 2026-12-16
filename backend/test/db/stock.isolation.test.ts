@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend Test: Sản phẩm, Tìm kiếm & Sổ kho Ledger] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử mức cô lập giao dịch (isolation) và tranh chấp tồn kho (race condition) ở tầng SQL (L2)
  * và kết hợp gọi API thực tế (L2/L3).

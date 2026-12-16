@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend Test: Catalog, Giỏ hàng, Checkout & Đánh giá] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử giao diện thanh toán (`CheckoutView`) khi hoạt động cùng `CartProvider`.
  * Các kịch bản trọng tâm:

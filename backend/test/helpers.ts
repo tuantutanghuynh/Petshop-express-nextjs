@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 18/18] Xem: docs/REBUILD_INDEX.md
 /**
  * Các hàm tiện ích dùng chung cho bộ kiểm thử backend (xác thực JWT và sinh IP giả).
  * Giúp các file test nhanh chóng tạo token hợp lệ, token giả mạo không chữ ký, header Authorization

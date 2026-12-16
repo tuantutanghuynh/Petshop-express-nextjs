@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 10/11] Xem: docs/REBUILD_INDEX.md
 // Error boundary cấp cửa hàng: hiển thị thông báo lỗi khi một trang gặp sự cố nhưng vẫn giữ nguyên header và footer của layout.
 import { useEffect } from 'react';
 import { ErrorNotice } from '../components/ui/ErrorNotice';

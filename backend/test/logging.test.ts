@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend Test: Khung Express, Config, Logging & Rate Limit] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử hệ thống ghi log có cấu trúc cho HTTP request (đặc tả 2026-11-04, CLAUDE.md §6).
  * Mỗi request tạo một dòng log JSON có gắn request id và tuyệt đối không ghi nhận thông tin nhạy cảm

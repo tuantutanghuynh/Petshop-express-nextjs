@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Hiển thị các thẻ ưu đãi và banner bộ sưu tập trên trang chủ do admin cấu hình.
 
 import Image from 'next/image';

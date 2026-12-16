@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Các hàm tiện ích xử lý nội dung, mục lục, danh mục và URL cho trang blog
 // (unit test tại test/blog.test.ts).
 

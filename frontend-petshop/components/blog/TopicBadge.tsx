@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Nhãn hiển thị chủ đề bài viết với màu sắc cố định theo từng slug.
 
 // Bộ cặp màu nền và màu chữ từ bảng màu chuẩn (đều đạt độ tương phản ≥ 4.5:1).

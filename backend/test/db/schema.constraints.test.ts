@@ -1,3 +1,4 @@
+// [Giai đoạn 0 — Backend Test: Hạ tầng DB & Ràng buộc Schema] Xem: docs/REBUILD_INDEX.md
 // Kiểm thử các ràng buộc toàn vẹn ở chính tầng cơ sở dữ liệu PostgreSQL
 // (audit wave 4, migration 20261213120000), độc lập với logic ở tầng ứng dụng:
 // - Ràng buộc khoá ngoại tự tham chiếu trên bảng `Category` (không trỏ cha không tồn tại,

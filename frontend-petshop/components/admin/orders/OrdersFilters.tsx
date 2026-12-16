@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Thanh tab lọc trạng thái và ô tìm kiếm đơn hàng cho trang quản trị.
 
 import { useEffect, useState } from 'react';

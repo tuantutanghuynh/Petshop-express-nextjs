@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 12/18] Xem: docs/REBUILD_INDEX.md
 // Xác định khóa bucket, hạn mức và ngoại lệ cho rate limiter toàn cục của API.
 // Không thể chỉ đếm theo IP vì Next.js SSR gửi nhiều lượt xem từ một IP duy nhất
 // và mạng di động 4G dùng chung IP (carrier-NAT) cho hàng nghìn người dùng.

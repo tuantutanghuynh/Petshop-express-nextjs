@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Trang giới thiệu (/gioi-thieu): hiển thị nội dung giới thiệu cửa hàng từ hệ thống trang nội dung.
 import type { Metadata } from 'next';
 import { ContentPageView } from '../../components/content/ContentPageView';

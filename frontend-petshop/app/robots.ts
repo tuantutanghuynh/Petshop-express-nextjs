@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 10/11] Xem: docs/REBUILD_INDEX.md
 // Endpoint sinh nội dung robots.txt động theo tên miền hiện tại của website.
 import type { MetadataRoute } from 'next';
 import { buildRobots } from '../lib/seo/robots';

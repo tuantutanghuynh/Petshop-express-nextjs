@@ -1,3 +1,4 @@
+// [Giai đoạn 0 — Backend Test: Hạ tầng DB & Ràng buộc Schema] Xem: docs/REBUILD_INDEX.md
 import { describe, expect, it } from 'vitest';
 import { assertLocalDatabase } from '../scripts/localDbGuard';
 

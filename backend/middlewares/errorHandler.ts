@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 14/18] Xem: docs/REBUILD_INDEX.md
 // Middleware xử lý lỗi tập trung đặt cuối cùng trong chuỗi middleware của ứng dụng.
 // Mọi lỗi từ controller, asyncHandler hoặc Express đều đi qua đây để trả về chuẩn `{ data, meta, error }`.
 

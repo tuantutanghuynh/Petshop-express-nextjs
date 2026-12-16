@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 5/7] Xem: docs/REBUILD_INDEX.md
 // Controller quản lý cây danh mục và các định nghĩa thuộc tính kỹ thuật của danh mục.
 // Mỗi thương hiệu (Gốm sứ, Petshop) là một danh mục gốc, các danh mục con gắn qua `parentId`
 // để tách biệt dữ liệu của hai storefront dùng chung một cơ sở dữ liệu.

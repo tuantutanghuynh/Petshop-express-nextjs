@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend Test: API Client, SEO, Markdown & Tiện ích lõi] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test cho dữ liệu cấu trúc SEO Organization (JSON-LD) và tài nguyên logo thương hiệu.
  *

@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 6/7] Xem: docs/REBUILD_INDEX.md
 // Script chạy một lần cho database LOCAL đã seed trước khi có cây danh mục
 // (`npm run db:migrate-demo-categories`): dựng cây danh mục, gắn thuộc tính demo, chuyển
 // sản phẩm demo sang các danh mục lá và xóa 4 danh mục phẳng cũ khi đã trống.

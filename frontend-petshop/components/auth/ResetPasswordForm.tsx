@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Biểu mẫu đặt mật khẩu mới khi khách hàng mở liên kết khôi phục từ email.
 
 import Link from 'next/link';

@@ -1,3 +1,4 @@
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Quy tắc kiểm tra form ảnh, chuẩn bị payload và phân trang URL cho trang thư viện ảnh (/admin/gallery).
 // Backend (routes/gallery.route.ts) áp dụng cùng giới hạn; kiểm tra ở đây giúp báo lỗi sớm trước khi gửi API.
 

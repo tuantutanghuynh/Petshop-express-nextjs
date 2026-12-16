@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend Test: Blog, Báo giá, Liên hệ & Bản tin] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test cho danh sách "Nhờ tư vấn" (`lib/quoteList.ts`) và hàm điền sẵn thông tin form báo giá.
  *

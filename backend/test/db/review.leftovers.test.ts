@@ -1,3 +1,4 @@
+// [Giai đoạn 6 — Backend Test: CMS, Leads, Đánh giá & Bản tin Email] Xem: docs/REBUILD_INDEX.md
 import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';

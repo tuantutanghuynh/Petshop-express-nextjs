@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 2/18] Xem: docs/REBUILD_INDEX.md
 // Khai báo mở rộng kiểu Express Request để TypeScript nhận diện các thuộc tính do middleware gắn vào.
 // Cung cấp các interface Request chuyên biệt cho controller sau khi đã xác thực người dùng hoặc phân giải thương hiệu.
 

@@ -1,3 +1,4 @@
+// [Giai đoạn 6D — Backend: Bản tin Email (Double Opt-in & Chiến dịch) | Bước 3/7] Xem: docs/REBUILD_INDEX.md
 // Dựng nội dung HTML và plain-text cho một email chiến dịch bản tin (spec 2026-11-10, ADR-025).
 // Toàn bộ là hàm thuần túy: dữ liệu do service gửi thu thập sẵn, file này chỉ kết xuất email.
 //

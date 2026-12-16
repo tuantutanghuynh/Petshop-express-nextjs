@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend Test: Sản phẩm, Tìm kiếm & Sổ kho Ledger] Xem: docs/REBUILD_INDEX.md
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pool, appQueryCount, enableQueryStats, resetQueryStats } from './helpers/db';
 import { call } from './helpers/http';

@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Trang đăng nhập dành cho quản trị viên (admin).
 
 import { useState } from 'react';

@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend Test: Auth, Phân quyền & Refresh Token Race] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử giới hạn tốc độ (rate limit) chặt cho các API xác thực và form liên hệ qua Next.js BFF.
  * Các endpoint đăng nhập, đăng ký và yêu cầu đặt lại mật khẩu bị giới hạn 10 lần / 15 phút mỗi IP

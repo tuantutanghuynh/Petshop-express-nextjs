@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Thẻ kiểm duyệt một đánh giá sản phẩm trong khu vực quản trị:
 // hiển thị nội dung, ảnh khách gửi, nút Duyệt / Ẩn và biểu mẫu phản hồi công khai.
 

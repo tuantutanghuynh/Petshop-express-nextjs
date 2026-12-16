@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend: Catalog Sản phẩm, Biến thể & Sổ kho Ledger | Bước 7/8] Xem: docs/REBUILD_INDEX.md
 // Khai báo các route API cho danh mục sản phẩm (công khai cho storefront và quản trị cho admin).
 
 import { Router } from 'express';

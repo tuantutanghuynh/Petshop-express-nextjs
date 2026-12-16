@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Chân trang cửa hàng theo wireframe: khối thương hiệu, dải cộng đồng và các cột điều hướng.
 // Dữ liệu liên hệ lấy từ cấu hình shop_*; chỉ hiện các trang do chủ cửa hàng viết khi đã có nội dung để tránh link 404.
 

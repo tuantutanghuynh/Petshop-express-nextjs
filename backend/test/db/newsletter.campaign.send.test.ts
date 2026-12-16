@@ -1,3 +1,4 @@
+// [Giai đoạn 6 — Backend Test: CMS, Leads, Đánh giá & Bản tin Email] Xem: docs/REBUILD_INDEX.md
 import crypto from 'crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { siteUrl } from '../../config/env';

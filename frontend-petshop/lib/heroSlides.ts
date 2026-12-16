@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 1/4] Xem: docs/REBUILD_INDEX.md
 // Phân tích và lọc danh sách slide banner hero trên trang chủ (spec 2026-10-21, test/heroSlides.test.ts).
 // Dữ liệu được chỉnh sửa tại /admin/cau-hinh, lưu JSON ở homepage_hero_slides và parse phía server để
 // chỉ gửi các slide đang bật, có tiêu đề, còn hạn hiển thị và an toàn. Khi chưa lưu danh sách, dùng hero đơn cũ.

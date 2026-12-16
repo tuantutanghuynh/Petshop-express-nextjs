@@ -1,3 +1,4 @@
+// [Giai đoạn 6 — Backend Test: CMS, Leads, Đánh giá & Bản tin Email] Xem: docs/REBUILD_INDEX.md
 /**
  * File test API quản lý chiến dịch bản tin (Newsletter Campaign) dành cho quản trị viên
  * và luồng người nhận hủy đăng ký từ email chiến dịch (theo spec 2026-11-10).

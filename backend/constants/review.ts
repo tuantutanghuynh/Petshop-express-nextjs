@@ -1,3 +1,4 @@
+// [Giai đoạn 6C — Backend: Đánh giá Người mua thật & Dọn ảnh mồ côi | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Các hằng số giới hạn, phân trang, sắp xếp và tải ảnh cho tính năng đánh giá sản phẩm
 // (spec 2026-11-10, ADR-027).
 

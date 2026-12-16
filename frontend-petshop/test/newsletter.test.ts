@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend Test: Blog, Báo giá, Liên hệ & Bản tin] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ kiểm thử đơn vị cho tính năng đăng ký nhận bản tin (newsletter, theo đặc tả 2026-11-07).
  *

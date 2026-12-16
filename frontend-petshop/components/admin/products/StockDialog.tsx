@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Hộp thoại điều chỉnh tồn kho (nhập/xuất, kiểm kê) và xem lịch sử sổ kho của một biến thể sản phẩm.
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';

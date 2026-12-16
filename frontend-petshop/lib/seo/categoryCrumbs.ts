@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 7/11] Xem: docs/REBUILD_INDEX.md
 // Tạo danh sách breadcrumb hiển thị và JSON-LD cho trang danh mục / sản phẩm.
 
 import { categoryPath, type Crumb } from './structuredData';

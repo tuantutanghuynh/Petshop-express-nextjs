@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 16/18] Xem: docs/REBUILD_INDEX.md
 // Khởi tạo và cấu hình ứng dụng Express: các lớp bảo mật, parse body, routes API và chuỗi xử lý lỗi.
 // Lưu ý: thứ tự đăng ký middleware trong file này rất quan trọng — mỗi request đi qua lần lượt từ trên xuống.
 

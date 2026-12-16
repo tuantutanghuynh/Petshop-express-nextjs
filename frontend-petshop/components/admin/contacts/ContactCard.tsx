@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Thẻ hiển thị một tin nhắn liên hệ trong trang quản trị (/admin/lien-he).
 
 import { mailtoHref } from '../../../lib/adminContacts';

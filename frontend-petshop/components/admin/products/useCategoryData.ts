@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Hook tải danh sách danh mục của shop và các thuộc tính kỹ thuật tương ứng theo từng danh mục.
 
 import { useEffect, useState } from 'react';

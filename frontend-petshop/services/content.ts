@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 8/11] Xem: docs/REBUILD_INDEX.md
 // Dịch vụ đọc nội dung công khai của cửa hàng: bài viết blog, thư viện ảnh, cài đặt chung,
 // thông tin liên hệ, mega menu, tài khoản ngân hàng và các trang nội dung tĩnh.
 

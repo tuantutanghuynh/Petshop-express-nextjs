@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend: Xác thực (Auth), JWT, Refresh Rotation & Email | Bước 7/10] Xem: docs/REBUILD_INDEX.md
 // Controller xử lý xác thực tài khoản: đăng ký, đăng nhập, làm mới token,
 // lấy thông tin người dùng hiện tại, đặt lại mật khẩu và đăng xuất.
 

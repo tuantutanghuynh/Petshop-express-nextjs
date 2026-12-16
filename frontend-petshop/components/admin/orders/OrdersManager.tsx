@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Màn hình quản lý đơn hàng (/admin/don-hang) đồng bộ toàn bộ trạng thái lọc và đơn đang mở theo URL.
 
 import { useRouter, useSearchParams } from 'next/navigation';

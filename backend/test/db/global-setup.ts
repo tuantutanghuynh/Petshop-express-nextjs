@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 18/18] Xem: docs/REBUILD_INDEX.md
 /**
  * Thiết lập toàn cục (Global Setup) cho toàn bộ bộ test cơ sở dữ liệu của Vitest.
  * Khởi chạy MỘT container PostgreSQL dùng một lần trước khi suite bắt đầu và tự động

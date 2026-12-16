@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend Test: Cây danh mục, Mega Menu, Hero & Settings] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử các hàm dựng và duyệt cây danh mục trong `lib/categoryTree.ts`.
  * Danh mục cửa hàng được tổ chức dạng cây phân cấp dưới nút gốc thương hiệu (ví dụ: Chó -> Thức ăn -> Hạt cho chó)

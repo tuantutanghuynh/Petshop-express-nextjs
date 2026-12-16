@@ -1,3 +1,4 @@
+// [Giai đoạn 6A — Backend: CMS Settings, Blog & Gallery | Bước 3/3] Xem: docs/REBUILD_INDEX.md
 // Controller CRUD cho thư viện ảnh (gallery). File ảnh được upload riêng qua upload.controller
 // và truyền URL sang đây; các bản ghi cũ trước khi dùng Cloudinary vẫn trỏ tới `/uploads/...`
 // nên các thao tác ghi/xoá có thêm logic dọn file vật lý trên ổ đĩa.

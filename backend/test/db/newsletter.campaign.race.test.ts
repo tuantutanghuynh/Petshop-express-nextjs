@@ -1,3 +1,4 @@
+// [Giai đoạn 6 — Backend Test: CMS, Leads, Đánh giá & Bản tin Email] Xem: docs/REBUILD_INDEX.md
 /**
  * File test điều kiện tranh chấp (Race Condition) cho luồng gửi chiến dịch bản tin
  * (theo skill: transaction-race-test).

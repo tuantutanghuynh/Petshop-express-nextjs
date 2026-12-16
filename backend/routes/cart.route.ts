@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend: Giỏ hàng, Đặt hàng, Idempotency & Worker Quá hạn | Bước 4/6] Xem: docs/REBUILD_INDEX.md
 // Định tuyến API giỏ hàng của người dùng: xem, thêm, cập nhật và xoá sản phẩm.
 import { Router } from 'express';
 import { body } from 'express-validator';

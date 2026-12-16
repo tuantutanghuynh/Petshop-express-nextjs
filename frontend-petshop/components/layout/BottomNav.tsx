@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Thanh điều hướng cố định dưới đáy màn hình dành cho thiết bị di động.
 
 import Link from 'next/link';

@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 6/11] Xem: docs/REBUILD_INDEX.md
 // Tiện ích chuyển đổi và định dạng thời gian theo múi giờ Việt Nam (UTC+7, không có DST).
 // Các trường ngày giờ trong trang quản trị luôn hiển thị theo giờ VN bất kể múi giờ máy tính;
 // còn API nhận và trả về chuỗi ISO theo chuẩn UTC.

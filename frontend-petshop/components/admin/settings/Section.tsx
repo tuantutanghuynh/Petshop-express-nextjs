@@ -1,3 +1,4 @@
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 4/4] Xem: docs/REBUILD_INDEX.md
 // Khối hiển thị một nhóm cài đặt dùng chung trong trang cấu hình quản trị.
 
 import type { ReactNode } from 'react';

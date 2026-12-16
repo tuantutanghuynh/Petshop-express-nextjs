@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Dải cam kết dịch vụ của cửa hàng hiển thị trên trang chủ.
 
 // Danh sách các cam kết thực tế cửa hàng đang áp dụng (không ghi tích điểm hay hỗ trợ 24/7 như mockup).

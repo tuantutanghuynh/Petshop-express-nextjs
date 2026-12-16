@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend Test: API Client, SEO, Markdown & Tiện ích lõi] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ kiểm thử đơn vị cho các tiện ích xử lý Markdown trong `lib/markdown`:
  * - `renderMarkdown`: chuyển đổi Markdown sang HTML an toàn (chống tấn công XSS nhưng vẫn giữ

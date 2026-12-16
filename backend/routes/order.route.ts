@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend: Giỏ hàng, Đặt hàng, Idempotency & Worker Quá hạn | Bước 5/6] Xem: docs/REBUILD_INDEX.md
 // Định tuyến API đơn hàng: đặt đơn, xem đơn của khách và xử lý đơn phía admin.
 import { Router } from 'express';
 import { body, header, query } from 'express-validator';

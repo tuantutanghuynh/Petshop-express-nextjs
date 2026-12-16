@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 7/11] Xem: docs/REBUILD_INDEX.md
 // Các hàm tạo dữ liệu có cấu trúc JSON-LD (Schema.org) cho SEO.
 // Mỗi schema chỉ mô tả đúng những gì đang hiển thị trên trang (.claude/rules/seo.md):
 // giá là số nguyên VND thật, trạng thái tồn kho tính từ tồn kho trừ phần đang giữ chỗ,

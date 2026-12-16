@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend: Catalog Sản phẩm, Biến thể & Sổ kho Ledger | Bước 2/8] Xem: docs/REBUILD_INDEX.md
 // Các hàm tiện ích chuẩn hoá từ khoá tìm kiếm tiếng Việt không dấu, escape ký tự LIKE
 // và tạo mệnh đề sắp xếp an toàn cho danh sách sản phẩm công khai.
 

@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend: Catalog Sản phẩm, Biến thể & Sổ kho Ledger | Bước 3/8] Xem: docs/REBUILD_INDEX.md
 // Service giữ trường Product.minPrice luôn khớp với giá biến thể thấp nhất
 // (dùng làm khoá sắp xếp cho "price" / "-price").
 

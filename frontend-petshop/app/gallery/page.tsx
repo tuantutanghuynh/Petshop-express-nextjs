@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Trang thư viện ảnh (/gallery): hiển thị danh sách ảnh các bé có phân trang và tối ưu SEO.
 import Link from 'next/link';
 import type { Metadata } from 'next';

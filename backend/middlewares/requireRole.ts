@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend: Xác thực (Auth), JWT, Refresh Rotation & Email | Bước 6/10] Xem: docs/REBUILD_INDEX.md
 // Middleware phân quyền dựa trên cột `role` của User (toàn bộ tầng phân quyền của dự án).
 // Luôn chạy sau `authenticate` để bảo vệ các endpoint giới hạn như trang quản trị.
 

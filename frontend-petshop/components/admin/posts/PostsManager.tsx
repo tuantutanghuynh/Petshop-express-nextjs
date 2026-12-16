@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 1/4] Xem: docs/REBUILD_INDEX.md
 // Màn hình quản lý danh sách bài viết blog trong trang quản trị (/admin/posts).
 
 import Link from 'next/link';

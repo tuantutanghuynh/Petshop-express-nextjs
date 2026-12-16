@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 1/2] Xem: docs/REBUILD_INDEX.md
 // Màn hình quản lý cây danh mục (/admin/danh-muc): thêm, sửa, đổi thứ tự và xoá danh mục.
 
 import { useCallback, useEffect, useState } from 'react';

@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend Test: API Client, SEO, Markdown & Tiện ích lõi] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test cho HTTP client dùng chung (`apiFetch` và `ApiRequestError`).
  *

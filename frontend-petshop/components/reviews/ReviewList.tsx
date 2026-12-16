@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Danh sách đánh giá sản phẩm kèm bộ lọc theo số sao, lọc có ảnh, sắp xếp và tải thêm trang.
 
 import { useRef, useState } from 'react';

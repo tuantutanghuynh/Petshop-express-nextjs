@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend Test: Auth, Phân quyền & Refresh Token Race] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử toàn diện các endpoint xác thực (`register`, `login`, `refresh`, `logout`, `me`,
  * `password reset`) trên database PostgreSQL thật.

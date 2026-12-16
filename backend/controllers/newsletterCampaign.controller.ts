@@ -1,3 +1,4 @@
+// [Giai đoạn 6D — Backend: Bản tin Email (Double Opt-in & Chiến dịch) | Bước 6/7] Xem: docs/REBUILD_INDEX.md
 // Controller quản lý chiến dịch gửi bản tin (spec 2026-11-10) cho trang quản trị
 // và endpoint huỷ đăng ký một chạm chuẩn RFC 8058. Toàn bộ đầu vào đã được validate ở route;
 // các quy tắc nghiệp vụ nằm trong services/newsletterCampaign.service.ts.

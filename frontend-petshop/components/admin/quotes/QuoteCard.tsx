@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Thẻ hiển thị chi tiết một yêu cầu báo giá và các nút thao tác tương ứng với trạng thái.
 
 import { timeAgo } from '../../../lib/adminDashboard';

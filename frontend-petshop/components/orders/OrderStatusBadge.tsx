@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Nhãn hiển thị trạng thái đơn hàng và bảng ánh xạ màu sắc dùng chung.
 
 import { orderStatusLabel, type StatusTone } from '../../lib/orders';

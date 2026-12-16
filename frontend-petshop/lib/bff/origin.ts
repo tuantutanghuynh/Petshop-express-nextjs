@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 2/11] Xem: docs/REBUILD_INDEX.md
 // Kiểm tra nguồn gốc (Origin) nhằm chống tấn công CSRF cho các request ghi dữ liệu tại tầng BFF.
 
 // Yêu cầu Origin header của request phải trùng khớp chính xác với origin của trang web.

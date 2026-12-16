@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 18/18] Xem: docs/REBUILD_INDEX.md
 // Cấu hình Vitest cho bộ test tích hợp chạy với PostgreSQL thật qua Testcontainers
 // (khởi tạo tại test/db/global-setup.ts). Tách riêng khỏi vitest.config.ts để `npm test` luôn nhanh
 // và không cần DB, còn `npm run test:db` yêu cầu Docker.

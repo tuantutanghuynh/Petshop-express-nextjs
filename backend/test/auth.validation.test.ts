@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend Test: Auth, Phân quyền & Refresh Token Race] Xem: docs/REBUILD_INDEX.md
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import app from '../app';

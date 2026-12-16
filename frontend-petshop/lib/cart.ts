@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Các hàm tiện ích thuần phục vụ hiển thị giỏ hàng (unit test tại test/cart.test.ts).
 // Backend là nguồn dữ liệu chuẩn cho giá, tồn kho và cảnh báo; các hàm này chỉ chuyển đổi dữ liệu cho UI.
 

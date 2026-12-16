@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 6/11] Xem: docs/REBUILD_INDEX.md
 // Logic lõi cho endpoint POST /api/revalidate (unit test tại test/revalidate.test.ts).
 // Trang admin gọi ngay sau khi lưu để storefront cập nhật lập tức thay vì chờ hết 5 phút cache.
 // Quyền admin luôn được xác thực từ backend qua bearer token (không tin role từ request), và

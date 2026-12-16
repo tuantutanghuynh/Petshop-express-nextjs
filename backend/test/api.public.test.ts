@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend Test: Sản phẩm, Tìm kiếm & Sổ kho Ledger] Xem: docs/REBUILD_INDEX.md
 import request from 'supertest';
 import fc from 'fast-check';
 import jwt from 'jsonwebtoken';

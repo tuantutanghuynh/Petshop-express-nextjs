@@ -1,3 +1,4 @@
+// [Giai đoạn 6A — Backend: CMS Settings, Blog & Gallery | Bước 2/3] Xem: docs/REBUILD_INDEX.md
 // Định tuyến API cho blog: xem bài viết công khai và quản trị bài viết của admin.
 import { Router } from 'express';
 import { body } from 'express-validator';

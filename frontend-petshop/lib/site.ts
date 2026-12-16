@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 3/11] Xem: docs/REBUILD_INDEX.md
 // Thông tin nhận diện thương hiệu và các hàm tạo URL tuyệt đối cho toàn bộ ứng dụng.
 // Gom về một nơi để tên thương hiệu đồng nhất (title, Open Graph, JSON-LD, footer) và mọi URL đều lấy từ NEXT_PUBLIC_SITE_URL thay vì domain demo cũ.
 

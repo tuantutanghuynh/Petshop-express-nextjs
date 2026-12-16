@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Trang quên mật khẩu cho phép người dùng nhập email để nhận liên kết đặt lại mật khẩu.
 import type { Metadata } from 'next';
 import { ForgotPasswordForm } from '../../components/auth/ForgotPasswordForm';

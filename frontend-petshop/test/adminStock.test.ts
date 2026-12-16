@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test cho logic điều chỉnh tồn kho và kiểm kho trong form sản phẩm admin (spec 2026-11-07 D2).
  *

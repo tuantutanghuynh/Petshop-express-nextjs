@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ kiểm thử đơn vị cho các hàm xử lý danh mục ở trang `/admin/danh-muc` (`lib/adminCategories.ts`).
  *

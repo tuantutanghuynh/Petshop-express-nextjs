@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Dải 3 cam kết dịch vụ ngắn gọn đặt ngay phía dưới khối hero trên trang chủ.
 
 // Ba cam kết đặt dưới hero — chỉ nêu những dịch vụ shop đang thực sự áp dụng

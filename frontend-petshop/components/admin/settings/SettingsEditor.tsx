@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 4/4] Xem: docs/REBUILD_INDEX.md
 // Trình chỉnh sửa toàn bộ cấu hình trang chủ và thông tin cửa hàng tại trang /admin/cau-hinh.
 // Mọi thay đổi được lưu trong một lần gọi PATCH /settings rồi làm mới cache storefront ngay lập tức.
 

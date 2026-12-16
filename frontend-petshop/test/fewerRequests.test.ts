@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend Test: Catalog, Giỏ hàng, Checkout & Đánh giá] Xem: docs/REBUILD_INDEX.md
 import { act, createElement as h } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountView } from '../components/account/AccountView';

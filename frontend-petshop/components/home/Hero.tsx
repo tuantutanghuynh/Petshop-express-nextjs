@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Khối hero đầu trang chủ và bố cục slide dùng chung giữa hero tĩnh với HeroSlider.
 
 import Image from 'next/image';

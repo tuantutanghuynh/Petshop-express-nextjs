@@ -1,3 +1,4 @@
+// [Giai đoạn 6A — Backend: CMS Settings, Blog & Gallery | Bước 3/3] Xem: docs/REBUILD_INDEX.md
 // Định tuyến API thư viện ảnh: xem công khai và quản trị thêm/sửa/xoá ảnh của admin.
 import { Router } from 'express';
 import { body } from 'express-validator';

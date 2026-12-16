@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Context và Provider quản lý trạng thái giỏ hàng dùng chung cho toàn bộ tab cửa hàng:
 // badge ở header, thanh điều hướng dưới, nút thêm vào giỏ và trang giỏ hàng đều đọc từ đây để luôn đồng bộ.
 // Sau mỗi thay đổi đều tải lại giỏ từ backend (không cập nhật đoán trước) để giá, tồn kho và cảnh báo luôn chuẩn.

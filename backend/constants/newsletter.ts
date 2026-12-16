@@ -1,3 +1,4 @@
+// [Giai đoạn 6D — Backend: Bản tin Email (Double Opt-in & Chiến dịch) | Bước 1/7] Xem: docs/REBUILD_INDEX.md
 // Các hằng số cấu hình cho tính năng đăng ký nhận tin (newsletter) và gửi chiến dịch email (ADR-025).
 
 // Nội dung xác nhận đồng ý nhận email (spec 2026-11-07), được lưu kèm mỗi bản ghi đăng ký.

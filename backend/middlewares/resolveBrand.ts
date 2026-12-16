@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 3/7] Xem: docs/REBUILD_INDEX.md
 // Middleware xác định thương hiệu (storefront) gọi API và gắn thông tin vào `req.brand`.
 // Một backend phục vụ chung nhiều cửa hàng (gomsu, petshop) trên cùng DB nên giỏ hàng và đơn hàng
 // cần gắn nguồn thương hiệu để tách biệt dữ liệu.

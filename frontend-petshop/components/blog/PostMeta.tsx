@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Hiển thị thông tin phụ của bài viết (ngày đăng, tác giả và thời gian đọc).
 import { formatDate, readingMinutes } from '../../lib/blog';
 import type { BlogPost } from '../../lib/types';

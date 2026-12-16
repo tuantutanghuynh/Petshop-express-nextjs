@@ -1,3 +1,4 @@
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 4/4] Xem: docs/REBUILD_INDEX.md
 // Ánh xạ hai chiều và kiểm tra hợp lệ giữa cấu hình lưu trong DB với form /admin/cau-hinh
 // (test/adminSettings.test.ts). formToSettings chặn trước các giá trị mà trang công khai sẽ âm thầm
 // bỏ qua, giúp chủ shop thấy lỗi ngay tại trường nhập thay vì banner không hiện ngoài trang chủ.

@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Màn hình điều phối trang tạo mới (/admin/ban-tin/moi) và chi tiết chiến dịch (/admin/ban-tin/[id]).
 
 import { useCallback, useEffect, useState } from 'react';

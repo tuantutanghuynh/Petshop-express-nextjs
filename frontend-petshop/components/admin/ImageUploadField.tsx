@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Trường chọn và tải một ảnh lên Cloudinary dùng trong các form quản trị, có xem trước ảnh hiện tại.
 
 import Image from 'next/image';

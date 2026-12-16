@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend Test: API Client, SEO, Markdown & Tiện ích lõi] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test cho các thành phần nền tảng SEO toàn trang (`.claude/rules/seo.md`):
  * - Mọi URL tuyệt đối phải xuất phát từ `NEXT_PUBLIC_SITE_URL` — tuyệt đối không được để lọt

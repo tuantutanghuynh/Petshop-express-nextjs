@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 3/11] Xem: docs/REBUILD_INDEX.md
 // Trích xuất địa chỉ IP thật của người dùng từ header proxy để chuyển tiếp sang backend.
 
 import { isIP } from 'node:net';

@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend Test: Cây danh mục, Mega Menu, Hero & Settings] Xem: docs/REBUILD_INDEX.md
 import { describe, expect, it } from 'vitest';
 import {
   HERO_SLIDES_KEY,

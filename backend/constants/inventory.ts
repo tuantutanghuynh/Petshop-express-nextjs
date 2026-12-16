@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend: Catalog Sản phẩm, Biến thể & Sổ kho Ledger | Bước 1/8] Xem: docs/REBUILD_INDEX.md
 // Định nghĩa các hằng số lý do và loại biến động tồn kho lưu trong bảng InventoryMovement (ADR-007).
 // Vì cột trong schema là String thường nên mọi thao tác đọc/ghi phải dùng qua bộ hằng số này.
 

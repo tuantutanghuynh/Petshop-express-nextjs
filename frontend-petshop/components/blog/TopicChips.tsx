@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Thanh chip lọc bài viết blog theo chủ đề (dùng liên kết trực tiếp, hỗ trợ vuốt ngang trên điện thoại).
 import Link from 'next/link';
 import { blogListHref, type PostCategory } from '../../lib/blog';

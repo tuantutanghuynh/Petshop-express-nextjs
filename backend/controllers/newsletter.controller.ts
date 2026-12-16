@@ -1,3 +1,4 @@
+// [Giai đoạn 6D — Backend: Bản tin Email (Double Opt-in & Chiến dịch) | Bước 6/7] Xem: docs/REBUILD_INDEX.md
 // Controller xử lý đăng ký, xác nhận, huỷ đăng ký nhận bản tin (newsletter - spec 2026-11-07)
 // và quản lý danh sách người đăng ký phía admin.
 

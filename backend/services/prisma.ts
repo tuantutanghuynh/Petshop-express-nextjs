@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 10/18] Xem: docs/REBUILD_INDEX.md
 // Khởi tạo và export instance PrismaClient dùng chung cho toàn bộ backend.
 // Mọi service/controller phải import từ đây thay vì tự tạo PrismaClient riêng.
 

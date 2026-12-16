@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 15/18] Xem: docs/REBUILD_INDEX.md
 // Bộ định tuyến gốc gom toàn bộ các nhóm route API của backend.
 import { Router } from 'express';
 import authRoute from './auth.route';

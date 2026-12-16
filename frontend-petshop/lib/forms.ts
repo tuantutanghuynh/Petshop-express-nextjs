@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 6/11] Xem: docs/REBUILD_INDEX.md
 // Các hàm kiểm tra và xử lý lỗi form dùng chung cho các trang khách hàng.
 // Quy tắc kiểm tra phía client bám sát backend (backend/routes/auth.route.ts) để báo lỗi sớm trước khi gửi mạng;
 // backend vẫn xác thực đầy đủ và trả mã 422 ánh xạ lại vào đúng các trường này.

@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Thẻ sản phẩm hiển thị trong lưới danh mục, tìm kiếm và trang chủ.
 
 import Image from 'next/image';

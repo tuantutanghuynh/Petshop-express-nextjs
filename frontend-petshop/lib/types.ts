@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 4/11] Xem: docs/REBUILD_INDEX.md
 // Định nghĩa các kiểu dữ liệu TypeScript cho phản hồi API từ backend.
 // Mọi endpoint đều bọc dữ liệu trong cùng một khung ApiEnvelope<T> (xem backend/utils/ApiResponse.ts).
 

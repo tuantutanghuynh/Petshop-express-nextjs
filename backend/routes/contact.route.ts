@@ -1,3 +1,4 @@
+// [Giai đoạn 6B — Backend: Liên hệ & Tư vấn Báo giá (Leads) | Bước 2/3] Xem: docs/REBUILD_INDEX.md
 // Định tuyến API form liên hệ: khách gửi tin nhắn có chống spam và admin quản lý danh sách.
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';

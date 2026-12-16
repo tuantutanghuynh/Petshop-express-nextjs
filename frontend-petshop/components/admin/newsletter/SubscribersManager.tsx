@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Màn hình quản lý danh sách người đăng ký nhận tin (/admin/dang-ky-nhan-tin).
 
 import { useRouter, useSearchParams } from 'next/navigation';

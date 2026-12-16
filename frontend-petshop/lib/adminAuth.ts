@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Quản lý phiên đăng nhập và gọi API quản trị phía trình duyệt qua BFF (ADR-029).
 // Trước đây admin lưu token trong localStorage và gọi trực tiếp Express, khiến mọi script bị tiêm
 // vào trang đều có thể đọc token quyền cao nhất. Hiện tại admin dùng chung phiên BFF với khách:

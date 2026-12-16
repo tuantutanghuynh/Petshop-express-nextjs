@@ -1,3 +1,4 @@
+// [Giai đoạn 6A — Backend: CMS Settings, Blog & Gallery | Bước 1/3] Xem: docs/REBUILD_INDEX.md
 // Khai báo các route API đọc công khai và cập nhật cấu hình cửa hàng.
 
 import { Router } from 'express';

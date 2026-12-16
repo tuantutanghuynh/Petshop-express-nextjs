@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Trang quản lý yêu cầu tư vấn báo giá (/admin/bao-gia): hiển thị thống kê theo kỳ,
 // danh sách yêu cầu theo tab trạng thái và các thao tác cập nhật, chốt đơn hoặc xoá.
 

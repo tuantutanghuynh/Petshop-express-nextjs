@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend: Xác thực (Auth), JWT, Refresh Rotation & Email | Bước 8/10] Xem: docs/REBUILD_INDEX.md
 // Khai báo các route xác thực tài khoản (đăng ký, đăng nhập, refresh token, đăng xuất,
 // lấy thông tin cá nhân và đặt lại mật khẩu) kèm giới hạn tần suất và kiểm tra đầu vào.
 

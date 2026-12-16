@@ -1,3 +1,4 @@
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 1/4] Xem: docs/REBUILD_INDEX.md
 // Trang tạo bài viết mới trong khu vực quản trị.
 
 import type { Metadata } from 'next';

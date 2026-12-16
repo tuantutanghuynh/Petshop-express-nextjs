@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend Test: Khung Express, Config, Logging & Rate Limit] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử hàm kiểm tra biến môi trường bắt buộc khi chạy production (`assertProductionConfig`).
  *

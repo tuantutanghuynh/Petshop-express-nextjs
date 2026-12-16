@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 10/11] Xem: docs/REBUILD_INDEX.md
 // Trang báo lỗi 404 mặc định khi đường dẫn không hợp lệ hoặc trang gọi notFound().
 import type { Metadata } from 'next';
 import Link from 'next/link';

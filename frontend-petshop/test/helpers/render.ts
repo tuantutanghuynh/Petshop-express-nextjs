@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 11/11] Xem: docs/REBUILD_INDEX.md
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 

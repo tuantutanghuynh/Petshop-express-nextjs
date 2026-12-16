@@ -1,3 +1,4 @@
+// [Giai đoạn 6 — Backend Test: CMS, Leads, Đánh giá & Bản tin Email] Xem: docs/REBUILD_INDEX.md
 // Kiểm thử tích hợp cho tính năng đánh giá sản phẩm từ người mua đã xác thực
 // (spec 2026-11-10, ADR-027):
 // - Ai được phép viết đánh giá (điều kiện đơn hàng đã hoàn tất, yêu cầu đăng nhập).

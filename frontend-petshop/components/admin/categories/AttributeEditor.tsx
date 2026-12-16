@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 1/2] Xem: docs/REBUILD_INDEX.md
 // Trình quản lý các thông số kỹ thuật (attributes) của một danh mục trong trang quản trị.
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';

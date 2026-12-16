@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 1/2] Xem: docs/REBUILD_INDEX.md
 // Component đệ quy hiển thị cây danh mục quản trị dạng danh sách lồng nhau kèm các nút thao tác.
 
 import { MAX_CATEGORY_DEPTH, type AdminNode } from '../../../lib/adminCategories';

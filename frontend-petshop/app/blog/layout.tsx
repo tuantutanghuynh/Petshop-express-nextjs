@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Layout khung chung cho các trang thuộc khu vực blog kiến thức.
 import type { ReactNode } from 'react';
 

@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend: Catalog Sản phẩm, Biến thể & Sổ kho Ledger | Bước 4/8] Xem: docs/REBUILD_INDEX.md
 // Quản lý thay đổi tồn kho vật lý của biến thể sản phẩm và ghi sổ cái biến động kho (ADR-007).
 // Mọi hàm đều chạy trong transaction của caller để cập nhật tồn kho và dòng lịch sử cùng commit
 // hoặc cùng rollback, đảm bảo tổng delta theo từng biến thể luôn bằng stockQuantity.

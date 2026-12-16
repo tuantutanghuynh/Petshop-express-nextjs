@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Khối gợi ý sản phẩm "Thường mua kèm" cho phép chọn phân loại và thêm nhiều sản phẩm cùng lúc.
 
 import Image from 'next/image';

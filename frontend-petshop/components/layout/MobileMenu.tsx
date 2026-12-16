@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Ngăn kéo menu trên thiết bị di động phía sau nút ☰, dùng thẻ <dialog> chuẩn trình duyệt.
 // Giữ focus bên trong, đóng bằng phím Escape hoặc chạm nền tối, trả focus về nút ☰ và tự đóng sau khi chuyển trang.
 

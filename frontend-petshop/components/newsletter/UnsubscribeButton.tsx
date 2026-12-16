@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Nút xác nhận huỷ đăng ký nhận bản tin qua email dựa trên token trong liên kết.
 
 import { useState } from 'react';

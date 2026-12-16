@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 2/11] Xem: docs/REBUILD_INDEX.md
 // Khai báo các HTTP security header cho mọi trang (được gắn trong next.config.ts).
 // Không cấu hình HSTS tại đây vì Vercel đã tự động gửi header này.
 

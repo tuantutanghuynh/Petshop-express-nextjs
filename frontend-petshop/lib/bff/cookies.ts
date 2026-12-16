@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 1/11] Xem: docs/REBUILD_INDEX.md
 // Cấu hình và hàm tiện ích cho cookie phiên đăng nhập của tầng Next.js BFF.
 // httpOnly: ngăn script trên trang (kể cả mã tiêm XSS) đọc token.
 // SameSite=Lax: chặn website khác lợi dụng trình duyệt gửi cookie theo cross-site POST.

@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Hộp thoại xem chi tiết và xử lý trạng thái một đơn hàng trong trang quản trị.
 
 import { useEffect, useRef, useState } from 'react';

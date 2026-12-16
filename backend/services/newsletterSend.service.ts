@@ -1,3 +1,4 @@
+// [Giai đoạn 6D — Backend: Bản tin Email (Double Opt-in & Chiến dịch) | Bước 5/7] Xem: docs/REBUILD_INDEX.md
 // Xử lý gửi chiến dịch email bản tin theo định kỳ (spec 2026-11-10, ADR-025), chạy mỗi phút bởi
 // workers/sendNewsletters.ts. Mỗi lượt tick thực hiện tuần tự: giải phóng lượt gửi bị kẹt, nhận
 // chiến dịch đến lịch, gửi một lô trong hạn mức ngày, đóng chiến dịch đã xong và dọn bản ghi cũ.

@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test cho logic chuyển đổi và kiểm tra hợp lệ của form cấu hình `/admin/cau-hinh`.
  *

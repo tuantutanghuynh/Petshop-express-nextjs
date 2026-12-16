@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 9/11] Xem: docs/REBUILD_INDEX.md
 // Component icon mũi tên hướng xuống dùng cho các menu đóng/mở.
 
 // Mũi tên xuống cho menu có thể mở rộng. Dùng SVG thay vì ký tự "▾" vì font Be Vietnam Pro

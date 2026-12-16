@@ -1,3 +1,4 @@
+// [Giai đoạn 6D — Backend: Bản tin Email (Double Opt-in & Chiến dịch) | Bước 2/7] Xem: docs/REBUILD_INDEX.md
 // Quản lý đăng ký nhận bản tin (newsletter): đăng ký, xác nhận, hủy đăng ký, dọn dẹp và quản trị (spec 2026-11-07).
 // Token được sinh ngẫu nhiên và chỉ lưu bản băm SHA-256 trong DB để lộ DB cũng không lộ link dùng được.
 // Mọi thay đổi trạng thái đều dùng conditional UPDATE (đặt trạng thái mong đợi trong WHERE), không đọc-rồi-ghi,

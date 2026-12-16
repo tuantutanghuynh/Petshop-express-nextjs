@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 18/18] Xem: docs/REBUILD_INDEX.md
 import { ORDER_STATUS } from '../../../constants/order';
 import prisma from '../../../services/prisma';
 import { createBrand, createProduct } from './factories';

@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Trang quản lý và kiểm duyệt đánh giá sản phẩm (/admin/danh-gia):
 // hỗ trợ lọc theo trạng thái, số sao, duyệt/ẩn đánh giá và gửi phản hồi công khai.
 

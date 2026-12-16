@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 17/18] Xem: docs/REBUILD_INDEX.md
 // Điểm khởi chạy chính của HTTP server, các tác vụ nền định kỳ và quy trình tắt server an toàn.
 
 import app from '../app';

@@ -1,3 +1,4 @@
+// [Giai đoạn 6C — Backend: Đánh giá Người mua thật & Dọn ảnh mồ côi | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Dọn dẹp ảnh đánh giá sản phẩm bị bỏ rơi (orphan) trên Cloudinary theo ADR-028.
 // Ảnh có thể thừa khi khách upload rồi không gửi đánh giá, xoá ảnh lúc sửa, hoặc khi sản phẩm/tài khoản bị xoá.
 // Tác vụ chạy định kỳ mỗi ngày: quét thư mục reviews/, đối chiếu với toàn bộ ảnh còn được tham chiếu (bất kể

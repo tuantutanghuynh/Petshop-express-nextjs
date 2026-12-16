@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Thành phần quản lý danh sách hình ảnh sản phẩm: tải ảnh lên, sửa mô tả ảnh, đổi thứ tự và xoá.
 
 import Image from 'next/image';

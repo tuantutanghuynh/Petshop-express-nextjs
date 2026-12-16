@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 11/11] Xem: docs/REBUILD_INDEX.md
 // Route Handler BFF tiếp nhận yêu cầu gửi đánh giá sản phẩm từ khách hàng và chuyển tiếp về backend.
 import { proxy } from '../../../lib/bff/session';
 import {

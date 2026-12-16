@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend Test: Khung Express, Config, Logging & Rate Limit] Xem: docs/REBUILD_INDEX.md
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import app from '../app';

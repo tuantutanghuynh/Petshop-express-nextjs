@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Trang đặt hàng (/dat-hang): tải thông tin chuyển khoản trên server và hiển thị quy trình đặt hàng.
 import type { Metadata } from 'next';
 import { CheckoutView } from '../../components/checkout/CheckoutView';

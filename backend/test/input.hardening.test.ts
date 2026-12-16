@@ -1,3 +1,4 @@
+// [Giai đoạn 6 — Backend Test: CMS, Leads, Đánh giá & Bản tin Email] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử tăng cường bảo mật đầu vào (Input Hardening — Audit 2026-12-13, đợt 2).
  * Bộ test này KHÔNG dùng cơ sở dữ liệu thật: mọi dữ liệu xấu/độc hại phải bị chặn ngay ở tầng

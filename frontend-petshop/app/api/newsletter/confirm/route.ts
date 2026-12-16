@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 11/11] Xem: docs/REBUILD_INDEX.md
 // Route BFF xác nhận đăng ký nhận bản tin qua token gửi trong email.
 
 import { relayPublic } from '../../../../lib/bff/session';

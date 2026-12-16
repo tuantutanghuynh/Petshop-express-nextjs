@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend Test: Auth, Phân quyền & Refresh Token Race] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử theo tính chất (Property-based testing với fast-check) cho `jwt.service`.
  * Thay vì chỉ thử vài ví dụ cố định, bộ test sinh ngẫu nhiên hàng trăm chuỗi và payload

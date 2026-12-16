@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Các bảng nhập liệu inline (chèn link và tải ảnh lên) hiển thị ngay dưới thanh công cụ soạn thảo.
 
 import type { Editor } from '@tiptap/react';

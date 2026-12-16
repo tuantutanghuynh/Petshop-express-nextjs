@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Hằng số, kiểm tra hợp lệ và các hàm tiện ích cho tính năng đánh giá sản phẩm (ADR-027).
 // Giới hạn đồng bộ với backend/constants/review.ts để báo lỗi ngay trên từng trường nhập liệu.
 

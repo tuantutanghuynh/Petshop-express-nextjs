@@ -1,3 +1,4 @@
+// [Giai đoạn 6B — Backend: Liên hệ & Tư vấn Báo giá (Leads) | Bước 3/3] Xem: docs/REBUILD_INDEX.md
 // Controller xử lý yêu cầu tư vấn mua hàng: khách chọn sản phẩm, để lại thông tin để nhân viên gọi chốt đơn.
 // Không có thanh toán, không trừ kho hay giữ hàng nên không dùng transaction và không thao tác lên tồn kho.
 

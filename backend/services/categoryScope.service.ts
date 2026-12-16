@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 2/7] Xem: docs/REBUILD_INDEX.md
 // Service mở rộng bộ lọc categorySlug sang toàn bộ nhánh con của danh mục đó.
 
 import prisma from './prisma';

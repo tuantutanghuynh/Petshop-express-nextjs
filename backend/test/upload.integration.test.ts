@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend Test: Cây Danh mục & Upload Ảnh] Xem: docs/REBUILD_INDEX.md
 // Integration test cho tính năng upload ảnh lên Cloudinary (POST /api/v1/uploads/image).
 // File này kiểm tra toàn bộ luồng từ middleware xác thực, phân quyền admin,
 // validate file qua Multer (thiếu file, sai định dạng MIME, vượt quá 15MB),

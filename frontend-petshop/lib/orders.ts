@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Các hàm tiện ích thuần cho đơn hàng: kiểm tra form thanh toán, tạo khoá chống trùng đơn,
 // kiểm tra mã đơn, lấy thông tin chuyển khoản và định dạng trạng thái đơn hàng.
 

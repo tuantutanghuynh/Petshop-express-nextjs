@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 11/11] Xem: docs/REBUILD_INDEX.md
 // Route BFF chuyển tiếp biểu mẫu liên hệ từ khách truy cập tới backend.
 
 import { relayPublic } from '../../../lib/bff/session';

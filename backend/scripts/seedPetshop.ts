@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend: Catalog Sản phẩm, Biến thể & Sổ kho Ledger | Bước 8/8] Xem: docs/REBUILD_INDEX.md
 // Script nạp danh mục và sản phẩm mẫu cho môi trường local (`npm run db:seed:petshop`).
 
 import { assertLocalDatabase } from './localDbGuard';

@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend: Catalog Sản phẩm, Biến thể & Sổ kho Ledger | Bước 8/8] Xem: docs/REBUILD_INDEX.md
 // Dữ liệu danh mục và sản phẩm mẫu cho môi trường phát triển cục bộ (chạy qua
 // scripts/seedPetshop.ts, từ chối mọi database không phải local).
 // Danh mục dùng cây chuẩn ở scripts/categoryTree.ts; tên sản phẩm giữ chung chung,

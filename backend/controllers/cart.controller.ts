@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend: Giỏ hàng, Đặt hàng, Idempotency & Worker Quá hạn | Bước 4/6] Xem: docs/REBUILD_INDEX.md
 // Controller quản lý giỏ hàng (mỗi người dùng có một giỏ riêng cho từng brand).
 // Giỏ chỉ lưu biến thể và số lượng, không lưu giá: giá luôn được đọc lại từ DB mỗi lần xem giỏ
 // và khi đặt hàng để tránh giữ giá cũ.

@@ -1,3 +1,4 @@
+// [Giai đoạn 6C — Backend: Đánh giá Người mua thật & Dọn ảnh mồ côi | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Controller quản lý đánh giá sản phẩm (theo spec 2026-11-10, ADR-027).
 // Mọi trường đầu vào đã được validate ở tầng route; các quy tắc nghiệp vụ nằm trong service.
 

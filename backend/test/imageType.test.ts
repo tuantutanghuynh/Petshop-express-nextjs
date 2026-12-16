@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend Test: Cây Danh mục & Upload Ảnh] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử tiện ích nhận diện định dạng ảnh dựa trên magic bytes (`detectImageType`).
  * Mục tiêu: đảm bảo ảnh người dùng tải lên được kiểm tra bằng chính các byte đầu tiên của file,

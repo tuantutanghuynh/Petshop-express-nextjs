@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend Test: Catalog, Giỏ hàng, Checkout & Đánh giá] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử các chức năng SEO và phân trang của khu vực danh mục & sản phẩm:
  * - Sinh dữ liệu có cấu trúc JSON-LD (Product, AggregateOffer, Rating/Review, BreadcrumbList).

@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend Test: Auth, Phân quyền & Refresh Token Race] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử đơn vị cho dịch vụ tạo nội dung và gửi email (`email.service.ts`).
  * Mục tiêu:

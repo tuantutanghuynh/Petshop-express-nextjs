@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend: Giỏ hàng, Đặt hàng, Idempotency & Worker Quá hạn | Bước 6/6] Xem: docs/REBUILD_INDEX.md
 // Worker chạy nền để tự động huỷ các đơn chuyển khoản quá hạn thanh toán và hoàn trả
 // lượng tồn kho đã giữ (`reservedQuantity`) về lại cho sản phẩm.
 

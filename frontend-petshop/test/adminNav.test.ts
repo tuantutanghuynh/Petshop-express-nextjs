@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ kiểm thử đơn vị cho cấu hình thanh điều hướng bên trái của trang quản trị (`lib/adminNav.ts`).
  *

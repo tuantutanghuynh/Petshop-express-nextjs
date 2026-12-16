@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend Test: Giỏ hàng, Đơn hàng & Chống Race Condition] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test tích hợp kiểm tra Transaction và Race Condition cho luồng đặt hàng & tồn kho
  * (chia theo 6 cấp độ từ L0 → L5).

@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend Test: Khung Express, Config, Logging & Rate Limit] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử các hành vi HTTP nền tảng của ứng dụng Express:
  * - Endpoint kiểm tra sức khỏe (/health) cho liveness probe.

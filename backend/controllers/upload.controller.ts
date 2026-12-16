@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 7/7] Xem: docs/REBUILD_INDEX.md
 // Controller tải ảnh lên Cloudinary cho ảnh bìa blog, thư viện ảnh và các mục dùng chung.
 // Ảnh được nhận từ middleware dưới dạng buffer trong RAM rồi stream thẳng lên Cloudinary,
 // không ghi ra đĩa để tránh làm đầy bộ nhớ tạm (ephemeral storage) trên Render.

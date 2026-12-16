@@ -1,3 +1,4 @@
+// [Giai đoạn 8 — Frontend: Lớp BFF, Cookie httpOnly & Proxy Bảo vệ Route | Bước 11/11] Xem: docs/REBUILD_INDEX.md
 // Route handler BFF tiếp nhận yêu cầu báo giá công khai từ khách truy cập (không cần tài khoản).
 
 import { relayPublic } from '../../../lib/bff/session';

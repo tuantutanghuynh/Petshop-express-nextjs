@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test tích hợp cho hành vi lưu dữ liệu an toàn trên các màn hình Admin
  * (`ProductEditor` và `ReviewsManager`).

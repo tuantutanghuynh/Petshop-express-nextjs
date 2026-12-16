@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Danh sách điều hướng khu vực quản trị, dùng chung cho sidebar desktop và drawer trên di động.
 
 import Link from 'next/link';

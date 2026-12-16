@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ kiểm thử đơn vị cho lớp xác thực trang quản trị (`lib/adminAuth.ts`).
  *

@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend Test: Cây Danh mục & Upload Ảnh] Xem: docs/REBUILD_INDEX.md
 import { beforeAll, describe, expect, it } from 'vitest';
 import { enableQueryStats, pool, resetQueryStats } from './helpers/db';
 import { call } from './helpers/http';

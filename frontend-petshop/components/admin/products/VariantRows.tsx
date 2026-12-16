@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Khối nhập liệu và quản lý danh sách biến thể, giá bán và tồn kho trong form sản phẩm.
 
 import { useState } from 'react';

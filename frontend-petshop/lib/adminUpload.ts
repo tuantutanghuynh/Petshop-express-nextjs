@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Tiện ích upload ảnh cho trang quản trị (POST /uploads/image → Cloudinary), dùng chung cho mọi trường ảnh.
 // Ảnh được nén trước khi gửi vì đi qua Next.js relay có giới hạn body khoảng 4.5MB trên Vercel (ADR-029).
 

@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12D — Frontend Admin: Bài viết, Gallery, Bản tin & Cấu hình Shop | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Màn hình báo cáo chỉ đọc cho chiến dịch bản tin đã bắt đầu gửi.
 
 import { useState } from 'react';

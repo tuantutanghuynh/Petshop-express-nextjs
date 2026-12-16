@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend: Giỏ hàng, Đặt hàng, Idempotency & Worker Quá hạn | Bước 3/6] Xem: docs/REBUILD_INDEX.md
 // Các hàm hỗ trợ xử lý danh sách dòng sản phẩm trong đơn hàng: chuẩn hoá thứ tự lock DB và lọc sản phẩm còn tồn tại.
 
 // Sắp xếp các item theo thứ tự variantId thống nhất cho mọi luồng đơn hàng (checkout, confirm, cancel, expiry) để chống deadlock.

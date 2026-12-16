@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Hiển thị danh sách sản phẩm và bảng tổng tiền của một đơn hàng.
 
 import Link from 'next/link';

@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 3/18] Xem: docs/REBUILD_INDEX.md
 // Các ngưỡng giới hạn tần suất (rate limit) cho API toàn cục (app.ts) và endpoint tạo đơn hàng.
 // Cách phân chia bucket theo user/IP xem tại middlewares/rateLimitKeys.ts.
 

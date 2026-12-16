@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Thẻ hiển thị tóm tắt một bài viết trong danh sách blog.
 import Image from 'next/image';
 import Link from 'next/link';

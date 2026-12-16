@@ -1,3 +1,4 @@
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Các hàm tiện ích gọi API quản trị sản phẩm và làm mới cache phía trang bán hàng.
 
 import { authFetch } from '../../../lib/adminAuth';

@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Quản lý trạng thái URL cho các trang danh sách sản phẩm (unit test tại test/catalogParams.test.ts).
 // URL là nguồn trạng thái duy nhất cho sắp xếp, phân trang và tìm kiếm để link chia sẻ được, nút
 // back/forward hoạt động đúng và server render chuẩn. Các giá trị mặc định được lược khỏi URL để

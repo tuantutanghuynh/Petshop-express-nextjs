@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 1/4] Xem: docs/REBUILD_INDEX.md
 // Các React hook đọc trạng thái trình duyệt (reduced motion, tab ẩn/hiện) bằng useSyncExternalStore thay cho setState trong useEffect.
 // Phía server luôn trả về giá trị mặc định false, sau đó client tự đồng bộ lại ngay khi hydrate.
 

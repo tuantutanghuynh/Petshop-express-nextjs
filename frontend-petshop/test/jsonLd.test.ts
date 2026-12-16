@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend Test: API Client, SEO, Markdown & Tiện ích lõi] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ kiểm thử đơn vị cho hàm `serializeJsonLd` (chuyển dữ liệu cấu trúc sang chuỗi JSON-LD an toàn).
  *

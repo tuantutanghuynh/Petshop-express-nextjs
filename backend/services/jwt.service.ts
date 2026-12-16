@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend: Xác thực (Auth), JWT, Refresh Rotation & Email | Bước 1/10] Xem: docs/REBUILD_INDEX.md
 // Ký và xác thực JWT access token cho người dùng đã đăng nhập.
 // Cố định thuật toán HS256 ở cả hai chiều ký và xác thực để token không thể tự chọn thuật toán kiểm tra.
 

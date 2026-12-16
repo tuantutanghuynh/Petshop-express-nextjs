@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Lưới hiển thị danh sách sản phẩm tự điều chỉnh số cột theo màn hình.
 
 import type { Product } from '../../lib/types';

@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 11 — Frontend: Blog, Gallery, Báo giá, Liên hệ, Chính sách & Bản tin | Bước 2/5] Xem: docs/REBUILD_INDEX.md
 // Lưới ảnh thư viện dạng masonry kèm hộp thoại lightbox phóng to ảnh, hỗ trợ phím mũi tên và vuốt cảm ứng.
 
 import Image from 'next/image';

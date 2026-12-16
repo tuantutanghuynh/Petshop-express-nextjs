@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend: Khung Express, Config, Logging & Hạ tầng Test | Bước 5/18] Xem: docs/REBUILD_INDEX.md
 // Nơi định dạng tập trung cho mọi phản hồi API thành công.
 // Giúp toàn bộ endpoint luôn trả về một cấu trúc thống nhất để frontend xử lý nhất quán.
 

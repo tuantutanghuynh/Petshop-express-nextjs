@@ -1,3 +1,4 @@
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Cấu hình trình soạn thảo rich text (TipTap) cho trang quản trị (ADR-024)
 // và các hàm kiểm tra an toàn cho liên kết, hình ảnh và tương thích Markdown.
 

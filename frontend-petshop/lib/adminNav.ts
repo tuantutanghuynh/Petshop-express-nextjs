@@ -1,3 +1,4 @@
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 1/5] Xem: docs/REBUILD_INDEX.md
 // Cấu hình thanh điều hướng bên trái của trang quản trị theo thứ tự wireframe (design/wireframes/layout.js).
 // Cờ `ready: false` đánh dấu trang chưa hoàn thiện (hiện nhãn "Sắp có", không tạo link để tránh vào 404).
 

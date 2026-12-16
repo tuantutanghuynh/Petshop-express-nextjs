@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 2/4] Xem: docs/REBUILD_INDEX.md
 // Form đăng ký nhận bản tin ở chân trang (theo spec 2026-11-07).
 // Chỉ tự điền email của khách đã đăng nhập khi focus lần đầu vào ô trống thay vì gọi API lúc tải trang,
 // vì khối đăng ký xuất hiện ở mọi trang trong khi đa số khách truy cập chưa đăng nhập.

@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Form viết mới hoặc chỉnh sửa đánh giá sản phẩm, hỗ trợ chọn số sao và tải ảnh thực tế qua BFF.
 
 import Image from 'next/image';

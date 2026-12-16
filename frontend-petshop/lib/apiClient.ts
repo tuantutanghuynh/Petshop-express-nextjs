@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 5/11] Xem: docs/REBUILD_INDEX.md
 // Client gọi API backend dùng chung trên server và trình duyệt, hỗ trợ timeout,
 // gắn header bí mật nội bộ cho SSR và chuẩn hoá lỗi trả về từ backend.
 

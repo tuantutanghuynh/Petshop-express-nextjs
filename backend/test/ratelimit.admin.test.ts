@@ -1,3 +1,4 @@
+// [Giai đoạn 1 — Backend Test: Khung Express, Config, Logging & Rate Limit] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử phân bổ hạn mức tốc độ (rate limit) toàn cục giữa admin và người dùng thường (ADR-019).
  * Quy tắc: token admin đã xác thực chữ ký hợp lệ được hưởng hạn mức cao (`ADMIN_API_RATE_LIMIT`)

@@ -1,3 +1,4 @@
+// [Giai đoạn 4 — Backend: Catalog Sản phẩm, Biến thể & Sổ kho Ledger | Bước 7/8] Xem: docs/REBUILD_INDEX.md
 // Controller quản lý toàn bộ luồng đọc và ghi sản phẩm cho cả storefront công khai và trang quản trị.
 // Mỗi sản phẩm gồm nhiều biến thể (giá, tồn kho) và được phân tách theo cây danh mục của từng shop.
 

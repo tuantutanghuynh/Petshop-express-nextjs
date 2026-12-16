@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 10/11] Xem: docs/REBUILD_INDEX.md
 // Tạo sitemap động cho công cụ tìm kiếm gồm bài viết, sản phẩm, danh mục và các trang nội dung.
 import type { MetadataRoute } from 'next';
 import {

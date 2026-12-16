@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12C — Frontend Admin: Quản trị Danh mục, Sản phẩm & Sổ kho | Bước 2/2] Xem: docs/REBUILD_INDEX.md
 // Trang chỉnh sửa chi tiết sản phẩm trong admin (/admin/san-pham/[id]),
 // hỗ trợ cập nhật thông tin chung, biến thể, ảnh, sản phẩm mua kèm và xoá sản phẩm.
 

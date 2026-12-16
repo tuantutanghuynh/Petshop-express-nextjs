@@ -1,3 +1,4 @@
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Quy tắc lọc, đồng bộ URL/API và kiểm tra phản hồi cho trang duyệt đánh giá /admin/danh-gia
 // (ADR-027, test/adminReviews.test.ts). Mặc định mở hàng chờ PENDING; bộ lọc sao dùng tham số "sao".
 

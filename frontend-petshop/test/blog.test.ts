@@ -1,3 +1,4 @@
+// [Giai đoạn 11 — Frontend Test: Blog, Báo giá, Liên hệ & Bản tin] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử các hàm tiện ích xử lý nội dung blog:
  * - `readingMinutes`: ước lượng thời gian đọc bài viết.

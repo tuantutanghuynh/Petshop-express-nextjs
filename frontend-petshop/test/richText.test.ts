@@ -1,3 +1,4 @@
+// [Giai đoạn 12 — Frontend Test: Cổng quản trị Admin Portal] Xem: docs/REBUILD_INDEX.md
 /**
  * Bộ test kiểm tra trình soạn thảo văn bản giàu định dạng (TipTap) và các hàm chuyển đổi Markdown.
  *

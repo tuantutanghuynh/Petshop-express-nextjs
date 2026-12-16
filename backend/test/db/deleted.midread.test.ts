@@ -1,3 +1,4 @@
+// [Giai đoạn 5 — Backend Test: Giỏ hàng, Đơn hàng & Chống Race Condition] Xem: docs/REBUILD_INDEX.md
 /**
  * Kiểm thử tình huống xung đột đồng thời (race condition) khi một sản phẩm bị xoá
  * đúng vào lúc khách hàng đang đọc giỏ hàng hoặc thực hiện thanh toán (checkout).

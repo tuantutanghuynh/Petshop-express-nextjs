@@ -1,3 +1,4 @@
+// [Giai đoạn 7 — Frontend: Nền móng Next.js, API Client, SEO & UI lõi | Bước 9/11] Xem: docs/REBUILD_INDEX.md
 // Component hiển thị giao diện thông báo sự cố cho các màn hình lỗi.
 import Link from 'next/link';
 

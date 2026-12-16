@@ -1,3 +1,4 @@
+// [Giai đoạn 2 — Backend: Xác thực (Auth), JWT, Refresh Rotation & Email | Bước 4/10] Xem: docs/REBUILD_INDEX.md
 // Middleware xác thực bắt buộc cho mọi endpoint yêu cầu người dùng đăng nhập.
 // Xác minh JWT access token và gắn danh tính người gọi vào `req.user` cho các middleware/controller sau.
 

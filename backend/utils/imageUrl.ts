@@ -1,3 +1,4 @@
+// [Giai đoạn 3 — Backend: Cây Danh mục, Brand Isolation & Upload Cloudinary | Bước 7/7] Xem: docs/REBUILD_INDEX.md
 // Kiểm tra tính hợp lệ và an toàn của đường dẫn ảnh được chọn từ trang quản trị.
 // Chỉ chấp nhận URL https (như Cloudinary) hoặc đường dẫn /uploads/ cũ trên server; từ chối javascript:, data:, http: và //host.
 

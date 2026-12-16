@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 1/4] Xem: docs/REBUILD_INDEX.md
 // Xây dựng và duyệt cây danh mục thuộc nhánh thương hiệu của cửa hàng (xem test/categoryTree.test.ts).
 // API GET /categories trả về danh sách phẳng của mọi storefront; file này lọc đúng nhánh của shop và sắp theo sortOrder.
 

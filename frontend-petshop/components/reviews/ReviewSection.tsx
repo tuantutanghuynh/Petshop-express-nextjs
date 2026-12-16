@@ -1,3 +1,4 @@
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 4/5] Xem: docs/REBUILD_INDEX.md
 // Khu vực "Đánh giá sản phẩm" (ADR-027) hiển thị thống kê sao, phân bố đánh giá,
 // form viết đánh giá và danh sách đánh giá đã duyệt.
 

@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 12A — Frontend Admin: Khung Admin, Auth, Upload & Trình soạn thảo Tiptap | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Khung giao diện dùng chung và cổng kiểm tra quyền cho toàn bộ khu vực quản trị (/admin).
 // Gồm sidebar 240px trên màn lớn (>= 1024px), drawer ☰ trên màn nhỏ và thanh tiêu đề cố định.
 

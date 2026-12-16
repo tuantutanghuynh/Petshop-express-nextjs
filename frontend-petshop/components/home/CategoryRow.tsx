@@ -1,3 +1,4 @@
+// [Giai đoạn 9 — Frontend: Khung Storefront, Mega Menu & Trang chủ | Bước 3/4] Xem: docs/REBUILD_INDEX.md
 // Khối "Tìm theo phân loại" trên trang chủ, hiển thị các danh mục dạng hình tròn có thể cuộn ngang.
 
 import Image from 'next/image';

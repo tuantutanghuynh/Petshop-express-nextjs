@@ -1,3 +1,4 @@
+// [Giai đoạn 12B — Frontend Admin: Tổng quan, Đơn hàng, Báo giá, Liên hệ & Đánh giá | Bước 3/5] Xem: docs/REBUILD_INDEX.md
 // Trang quản lý danh sách yêu cầu báo giá của khách hàng trong khu vực quản trị.
 import type { Metadata } from 'next';
 import { Suspense } from 'react';

@@ -1,3 +1,4 @@
+// [Giai đoạn 6D — Backend: Bản tin Email (Double Opt-in & Chiến dịch) | Bước 7/7] Xem: docs/REBUILD_INDEX.md
 // Worker chạy định kỳ để gửi các chiến dịch bản tin (newsletter) đã lên lịch
 // theo spec 2026-11-10 và ADR-025.
 

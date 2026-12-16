@@ -1,3 +1,4 @@
+// [Giai đoạn 6B — Backend: Liên hệ & Tư vấn Báo giá (Leads) | Bước 3/3] Xem: docs/REBUILD_INDEX.md
 // Khai báo các route API cho yêu cầu báo giá (khách gửi/xem yêu cầu của mình và admin quản lý).
 
 import { Router } from 'express';

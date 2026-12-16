@@ -1,5 +1,6 @@
 'use client';
 
+// [Giai đoạn 10 — Frontend: Luồng mua sắm Public (Catalog, Giỏ, Checkout, Tài khoản) | Bước 5/5] Xem: docs/REBUILD_INDEX.md
 // Màn hình chi tiết đơn hàng phía client: tải đơn qua BFF và hiển thị trạng thái, sản phẩm, giao nhận.
 
 import Link from 'next/link';
