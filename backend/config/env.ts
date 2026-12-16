@@ -1,15 +1,12 @@
+// Cổng tập trung đọc và kiểm tra biến môi trường (.env) cho toàn bộ backend.
+// Chỉ `port` có giá trị mặc định; các bí mật (DB URL, JWT secret...) cố tình không đặt fallback
+// để tránh server khởi động ngầm với cấu hình thiếu an toàn.
+
 import dotenv from 'dotenv';
+
 dotenv.config();
 
-// Single gateway between `.env` and the rest of the backend. Other modules import named
-// values from here instead of reading `process.env` directly, so every secret the app needs
-// is visible in one list and a missing variable surfaces in one place.
-//
-// Only `port` has a fallback, and deliberately so: a wrong port is harmless, whereas
-// defaulting a database URL or a JWT secret would let the server boot with a silently
-// insecure configuration instead of failing loudly. None of these values may be committed —
-// `.env` is gitignored and `.env.example` documents the shape with dummy values.
-
+// Kiểu cấu hình môi trường cốt lõi export mặc định của module.
 export interface EnvConfig {
   port: string | number;
   databaseUrl: string | undefined;
@@ -24,33 +21,37 @@ export interface EnvConfig {
 
 export const port: string | number = process.env.PORT || 4000;
 export const databaseUrl: string | undefined = process.env.DATABASE_URL;
-// Connections one backend process may open. With several instances (or a hosted Postgres with a
-// low connection cap) the total is instances × this, so it is set per deployment.
+
+// Số kết nối tối đa mỗi process backend được mở tới DB (tổng kết nối = số instance × giá trị này).
 export const dbPoolMax: number = Number(process.env.DB_POOL_MAX) || 10;
 export const jwtAccessSecret: string | undefined = process.env.JWT_ACCESS_SECRET;
-// Shared with the Next.js server only; lets its server-side requests skip the API rate limiter.
+
+// Bí mật dùng chung riêng với server Next.js để request SSR được miễn giới hạn rate limit của API.
 export const internalApiSecret: string | undefined = process.env.INTERNAL_API_SECRET || undefined;
+
 export const cloudinary = {
   cloudName: process.env.CLOUDINARY_CLOUD_NAME,
   apiKey: process.env.CLOUDINARY_API_KEY,
   apiSecret: process.env.CLOUDINARY_API_SECRET,
 };
 
-// Unset NODE_ENV counts as development, as in Express: `npm run dev` does not set it, while the
-// test scripts set "test" and the hosting platform sets "production".
+// Không đặt NODE_ENV thì mặc định coi là development (tương tự quy ước của Express).
 const nodeEnv = process.env.NODE_ENV || 'development';
 export const isProduction: boolean = nodeEnv === 'production';
 export const isDevelopment: boolean = nodeEnv === 'development';
 
-// Lowest log level written (pino: trace, debug, info, warn, error, fatal).
+// Mức log thấp nhất được ghi nhận (pino: trace, debug, info, warn, error, fatal).
 export const logLevel: string = process.env.LOG_LEVEL || (isProduction ? 'info' : 'debug');
 
-// Origin of the storefront, for links the backend writes into emails (password reset). Development
-// defaults to the local Next.js server; production must set it (assertProductionConfig).
-export const siteUrl: string = (process.env.PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/+$/, '');
+// Domain gốc của storefront dùng để tạo link trong email (như đặt lại mật khẩu).
+// Development mặc định trỏ về Next.js local; production bắt buộc khai báo trong assertProductionConfig.
+export const siteUrl: string = (process.env.PUBLIC_SITE_URL || 'http://localhost:3000').replace(
+  /\/+$/,
+  '',
+);
 
-// Outgoing email over SMTP (Gmail with an app password works before the shop has a domain; any
-// provider's SMTP later). Without a host, development prints emails to the console instead.
+// Cấu hình SMTP gửi email giao dịch (đơn hàng, đặt lại mật khẩu).
+// Nếu thiếu host ở môi trường development, email sẽ được in ra console thay vì gửi thật.
 export const smtp = {
   host: process.env.SMTP_HOST || undefined,
   port: Number(process.env.SMTP_PORT) || 587,
@@ -59,20 +60,20 @@ export const smtp = {
   from: process.env.MAIL_FROM || undefined,
 };
 
-// Newsletter campaigns go through their own SMTP (Brevo), so bulk mail can never get the order and
-// password-reset sender blocked (ADR-025). Optional: without a host, production refuses to schedule
-// a campaign and development prints it to the console. Limits default to Brevo's free plan (300 a
-// day); a value that is missing, not a number or below 1 falls back to the default.
+// Chiến dịch newsletter dùng SMTP riêng (Brevo) để mail gửi hàng loạt không ảnh hưởng uy tín
+// của mail đơn hàng và đặt lại mật khẩu (ADR-025). Mặc định theo gói miễn phí của Brevo (300/ngày).
 const DEFAULT_NEWSLETTER_DAILY_LIMIT = 300;
 const MAX_NEWSLETTER_DAILY_LIMIT = 100_000;
 const DEFAULT_NEWSLETTER_BATCH_SIZE = 20;
 const MAX_NEWSLETTER_BATCH_SIZE = 200;
 
+// Chuyển chuỗi cấu hình thành số nguyên dương trong khoảng [1, max]; nếu không hợp lệ thì dùng fallback.
 function positiveInt(raw: string | undefined, fallback: number, max: number): number {
   const n = Math.floor(Number(raw));
   return Number.isFinite(n) && n >= 1 ? Math.min(n, max) : fallback;
 }
 
+// Cấu hình đầy đủ cho hệ thống gửi email chiến dịch newsletter.
 export type NewsletterMailConfig = {
   host: string | undefined;
   port: number;
@@ -82,10 +83,11 @@ export type NewsletterMailConfig = {
   replyTo: string | undefined;
   dailyLimit: number;
   batchSize: number;
-  // Public origin of this API, for the one-click unsubscribe URL in the List-Unsubscribe header.
+  // Origin công khai của API, dùng tạo link huỷ đăng ký 1 chạm trong header List-Unsubscribe.
   publicApiUrl: string | undefined;
 };
 
+// Đọc và chuẩn hoá cấu hình SMTP cho newsletter từ đối tượng biến môi trường.
 export function parseNewsletterMail(env: NodeJS.ProcessEnv): NewsletterMailConfig {
   return {
     host: env.NEWSLETTER_SMTP_HOST || undefined,
@@ -94,8 +96,16 @@ export function parseNewsletterMail(env: NodeJS.ProcessEnv): NewsletterMailConfi
     pass: env.NEWSLETTER_SMTP_PASS || undefined,
     from: env.NEWSLETTER_MAIL_FROM || undefined,
     replyTo: env.NEWSLETTER_REPLY_TO || undefined,
-    dailyLimit: positiveInt(env.NEWSLETTER_DAILY_LIMIT, DEFAULT_NEWSLETTER_DAILY_LIMIT, MAX_NEWSLETTER_DAILY_LIMIT),
-    batchSize: positiveInt(env.NEWSLETTER_BATCH_SIZE, DEFAULT_NEWSLETTER_BATCH_SIZE, MAX_NEWSLETTER_BATCH_SIZE),
+    dailyLimit: positiveInt(
+      env.NEWSLETTER_DAILY_LIMIT,
+      DEFAULT_NEWSLETTER_DAILY_LIMIT,
+      MAX_NEWSLETTER_DAILY_LIMIT,
+    ),
+    batchSize: positiveInt(
+      env.NEWSLETTER_BATCH_SIZE,
+      DEFAULT_NEWSLETTER_BATCH_SIZE,
+      MAX_NEWSLETTER_BATCH_SIZE,
+    ),
     publicApiUrl: env.PUBLIC_API_URL ? env.PUBLIC_API_URL.replace(/\/+$/, '') : undefined,
   };
 }
@@ -103,29 +113,45 @@ export function parseNewsletterMail(env: NodeJS.ProcessEnv): NewsletterMailConfi
 export const newsletterMail: NewsletterMailConfig = parseNewsletterMail(process.env);
 
 const PRODUCTION_REQUIRED = [
-  // Emails (password reset, newsletter) and the links inside them.
-  'PUBLIC_SITE_URL', 'SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM',
-  // Without these the server boots and then fails per request: no database; logins answer 500;
-  // every visitor relayed by Next.js shares one rate-limit bucket (429 within minutes); CORS
-  // allows only localhost; uploads answer 500.
-  'DATABASE_URL', 'JWT_ACCESS_SECRET', 'INTERNAL_API_SECRET', 'FRONTEND_URLS',
-  'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET',
+  // Biến cho email (đặt lại mật khẩu, newsletter) và các đường dẫn bên trong email.
+  'PUBLIC_SITE_URL',
+  'SMTP_HOST',
+  'SMTP_USER',
+  'SMTP_PASS',
+  'MAIL_FROM',
+  // Biến hạ tầng cốt lõi: thiếu sẽ làm lỗi DB, đăng nhập 500, gộp chung rate-limit SSR,
+  // CORS chỉ cho localhost hoặc upload ảnh lỗi 500.
+  'DATABASE_URL',
+  'JWT_ACCESS_SECRET',
+  'INTERNAL_API_SECRET',
+  'FRONTEND_URLS',
+  'CLOUDINARY_CLOUD_NAME',
+  'CLOUDINARY_API_KEY',
+  'CLOUDINARY_API_SECRET',
 ] as const;
 
-// Secrets that sign or guard something must be too long to guess: anyone can try passwords against a
-// captured token offline, at billions per second. 32 characters is HS256's recommended key size.
+// Các bí mật dùng ký token/xác thực nội bộ phải đủ dài để chống brute-force offline (32 ký tự chuẩn HS256).
 const SECRET_MIN_LENGTH = 32;
 const LONG_SECRETS = ['JWT_ACCESS_SECRET', 'INTERNAL_API_SECRET'] as const;
 
-// Called before the server starts listening (bin/www.ts). In production a missing setting would
-// fail quietly (see the list above), so the server refuses to start and names what is missing —
-// names only, never values. `env` is a parameter so tests need not touch process.env.
+// Kiểm tra biến môi trường bắt buộc trên production trước khi mở port (gọi từ bin/www.ts).
+// Chỉ báo tên biến bị thiếu hoặc quá ngắn, tuyệt đối không in giá trị. Nhận `env` để dễ viết unit test.
 export function assertProductionConfig(env: NodeJS.ProcessEnv = process.env): void {
-  if (env.NODE_ENV !== 'production') return;
+  if (env.NODE_ENV !== 'production') {
+    return;
+  }
+
   const missing = PRODUCTION_REQUIRED.filter((name) => !env[name]);
-  if (missing.length > 0) throw new Error(`Thiếu biến môi trường cho production: ${missing.join(', ')}`);
+  if (missing.length > 0) {
+    throw new Error(`Thiếu biến môi trường cho production: ${missing.join(', ')}`);
+  }
+
   const short = LONG_SECRETS.filter((name) => (env[name] ?? '').length < SECRET_MIN_LENGTH);
-  if (short.length > 0) throw new Error(`Biến bí mật quá ngắn cho production: ${short.join(', ')} (cần ít nhất ${SECRET_MIN_LENGTH} ký tự)`);
+  if (short.length > 0) {
+    throw new Error(
+      `Biến bí mật quá ngắn cho production: ${short.join(', ')} (cần ít nhất ${SECRET_MIN_LENGTH} ký tự)`,
+    );
+  }
 }
 
 const config: EnvConfig = {

@@ -1,13 +1,21 @@
+// Trích xuất địa chỉ IP thật của người dùng từ header proxy để chuyển tiếp sang backend.
+
 import { isIP } from 'node:net';
 
-// The visitor's IP as seen by the platform in front of Next.js (Vercel sets X-Forwarded-For with
-// the client first; X-Real-IP as a fallback). The BFF passes it to Express as X-Client-IP so login
-// attempts are rate limited per visitor, not per Next.js server. Anything that does not parse as
-// an IP is dropped — Express then falls back to the connection address.
+// Lấy IP người truy cập do nền tảng đứng trước Next.js gắn vào (Vercel đặt IP khách đầu tiên
+// trong X-Forwarded-For, dự phòng bằng X-Real-IP). BFF gửi giá trị này qua X-Client-IP để
+// Express áp dụng rate limit đăng nhập theo từng khách thay vì theo IP máy chủ Next.js.
+// Chuỗi không đúng định dạng IP sẽ bị bỏ qua để Express tự fallback về địa chỉ kết nối.
 export function clientIpFrom(headers: Headers): string | undefined {
   const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  if (forwarded && isIP(forwarded)) return forwarded;
+  if (forwarded && isIP(forwarded)) {
+    return forwarded;
+  }
+
   const real = headers.get('x-real-ip')?.trim();
-  if (real && isIP(real)) return real;
+  if (real && isIP(real)) {
+    return real;
+  }
+
   return undefined;
 }

@@ -1,15 +1,12 @@
+// Middleware catch-all đặt sau tất cả route thực tế trong app.js.
+// Chuyển trạng thái không khớp route nào thành định dạng lỗi JSON chuẩn thay vì trang HTML mặc định của Express.
+
 import type { Request, Response, NextFunction } from 'express';
 import ApiError from '../utils/ApiError';
 
-// Catch-all mounted after every real route in app.js. It turns "no route matched" into the
-// same error envelope every other failure uses, instead of Express's default HTML page.
-
-// Raises a 404 ApiError naming the URL that was requested, then hands it to `next` so the
-// central error handler formats it. It must stay mounted after all routes but before
-// errorHandler — mounting it too early swallows routes declared below it, which is exactly
-// what once made every uploaded image 404 when the static `/uploads` mount sat after it.
-// The requested path is included in the message because a bare "not found" gives no clue
-// which URL the client actually called.
+// Ném ApiError 404 kèm đường dẫn được gọi (`req.originalUrl`) sang `next` để errorHandler định dạng.
+// Lưu ý thứ tự mount: bắt buộc đặt sau toàn bộ route nhưng trước errorHandler — nếu đặt sớm hơn sẽ nuốt
+// mất các route phía dưới (như sự cố trước đây khiến toàn bộ ảnh ở static `/uploads` bị 404).
 export function notFound(req: Request, res: Response, next: NextFunction) {
   next(new ApiError(404, 'NOT_FOUND', `Route ${req.originalUrl} không tồn tại`));
 }

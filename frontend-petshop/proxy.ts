@@ -1,33 +1,58 @@
-import { NextResponse, type NextRequest } from 'next/server';
-import { hasSessionCookie, loginRedirectPath, needsSignIn } from './lib/bff/privatePaths';
+// Middleware/proxy chặn sớm các route yêu cầu đăng nhập (/tai-khoan, /dat-hang, /admin)
+// để chuyển hướng khách chưa có session cookie sang trang đăng nhập trước khi tải trang riêng tư.
 
-// Signed-out visitors go straight to the login page instead of loading a private page first.
-// Only cookie presence is checked: no backend call, no token read. needsSignIn is checked again
-// so the function stays correct if the matcher is ever widened.
+import { NextResponse, type NextRequest } from 'next/server';
+import {
+  hasSessionCookie,
+  loginRedirectPath,
+  needsSignIn,
+} from './lib/bff/privatePaths';
+
+// Chuyển hướng người dùng chưa đăng nhập thẳng tới trang đăng nhập thay vì tải trang riêng tư trước.
+// Chỉ kiểm tra sự tồn tại của cookie (không gọi backend, không giải mã token); vẫn kiểm tra lại
+// needsSignIn để hành vi luôn đúng kể cả khi matcher được mở rộng về sau.
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (!needsSignIn(pathname) || hasSessionCookie((name) => request.cookies.get(name))) return NextResponse.next();
-  return NextResponse.redirect(new URL(loginRedirectPath(pathname, search), request.url));
+
+  if (
+    !needsSignIn(pathname) ||
+    hasSessionCookie((name) => request.cookies.get(name))
+  ) {
+    return NextResponse.next();
+  }
+
+  return NextResponse.redirect(
+    new URL(loginRedirectPath(pathname, search), request.url),
+  );
 }
 
-// Prefetches skip the proxy. The client router caches a prefetched redirect, so after signing in
-// router.replace('/tai-khoan') would replay the old redirect back to /dang-nhap. A prefetch gets the
-// static shell instead; a client navigation while signed out ends in SignInRedirect.
-// Literal values only: Next reads the matcher at build time and ignores variables.
+// Bỏ qua proxy đối với request prefetch vì router phía client có thể cache redirect:
+// nếu cache lại, sau khi đăng nhập xong router.replace('/tai-khoan') sẽ phát lại redirect cũ về /dang-nhap.
+// Khi đó prefetch chỉ nhận static shell, còn điều hướng client lúc chưa đăng nhập sẽ đi qua SignInRedirect.
+// Lưu ý: chỉ dùng giá trị literal vì Next.js đọc matcher tại thời điểm build và bỏ qua biến.
 export const config = {
   matcher: [
     {
       source: '/tai-khoan/:path*',
-      missing: [{ type: 'header', key: 'next-router-prefetch' }, { type: 'header', key: 'purpose', value: 'prefetch' }],
+      missing: [
+        { type: 'header', key: 'next-router-prefetch' },
+        { type: 'header', key: 'purpose', value: 'prefetch' },
+      ],
     },
     {
       source: '/dat-hang',
-      missing: [{ type: 'header', key: 'next-router-prefetch' }, { type: 'header', key: 'purpose', value: 'prefetch' }],
+      missing: [
+        { type: 'header', key: 'next-router-prefetch' },
+        { type: 'header', key: 'purpose', value: 'prefetch' },
+      ],
     },
-    // The admin area (ADR-029). /admin/login matches too; needsSignIn lets it through.
+    // Khu vực quản trị (ADR-029). /admin/login cũng khớp matcher nhưng needsSignIn sẽ cho đi qua.
     {
       source: '/admin/:path*',
-      missing: [{ type: 'header', key: 'next-router-prefetch' }, { type: 'header', key: 'purpose', value: 'prefetch' }],
+      missing: [
+        { type: 'header', key: 'next-router-prefetch' },
+        { type: 'header', key: 'purpose', value: 'prefetch' },
+      ],
     },
   ],
 };

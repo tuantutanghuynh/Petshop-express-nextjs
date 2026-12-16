@@ -1,10 +1,18 @@
+/**
+ * Kiểm thử hàm kiểm tra biến môi trường bắt buộc khi chạy production (`assertProductionConfig`).
+ *
+ * Mục đích:
+ * - Ở production, hệ thống bắt buộc phải gửi được email đặt lại mật khẩu (nếu không, tính năng
+ *   "quên mật khẩu" sẽ im lặng không hoạt động) và phải có đủ các biến nền tảng để tránh server
+ *   khởi động thành công nhưng lỗi âm thầm khi phục vụ request.
+ * - Khi thiếu biến, server phải dừng ngay lúc khởi động và báo rõ TÊN các biến bị thiếu, nhưng
+ *   tuyệt đối không bao giờ in ra GIÁ TRỊ bí mật của các biến đã cấu hình.
+ * - Ở ngoài môi trường production (như development), không bắt buộc các biến này.
+ */
 import { describe, expect, it } from 'vitest';
 import { assertProductionConfig } from '../config/env';
 
-// Production must be able to email password reset links, or "forgot password" silently does
-// nothing; and it must have the settings without which the server boots but fails quietly (see
-// the second describe). A missing setting stops the server at start-up, naming the variables but
-// never printing their values. Outside production nothing is required.
+// Bộ biến môi trường production đầy đủ và hợp lệ dùng làm mẫu chuẩn cho các kịch bản test.
 const FULL = {
   NODE_ENV: 'production',
   PUBLIC_SITE_URL: 'https://shop.example',
@@ -21,16 +29,23 @@ const FULL = {
   CLOUDINARY_API_SECRET: 'cloudinary-secret-value',
 };
 
+// Nhóm test hành vi cơ bản của assertProductionConfig (báo đủ tên biến, không lộ secret, chấp nhận cấu hình đủ và dev).
 describe('assertProductionConfig', () => {
+  // Đầu vào: NODE_ENV=production nhưng thiếu toàn bộ biến cấu hình
+  // → gọi assertProductionConfig → ném lỗi liệt kê rõ từng biến bắt buộc bị thiếu.
   it('names every missing variable in production', () => {
     expect(() => assertProductionConfig({ NODE_ENV: 'production' })).toThrow(
       /PUBLIC_SITE_URL.*SMTP_HOST.*SMTP_USER.*SMTP_PASS.*MAIL_FROM/,
     );
   });
 
+  // Đầu vào: cấu hình production đầy đủ nhưng xóa đi SMTP_HOST (vẫn giữ SMTP_PASS bí mật)
+  // → gọi assertProductionConfig → báo lỗi tên biến thiếu (SMTP_HOST) và không làm rò rỉ giá trị SMTP_PASS.
   it('never prints the values of the variables that are set', () => {
     const { SMTP_HOST: _host, ...missingHost } = FULL;
     expect(() => assertProductionConfig(missingHost)).toThrow(/SMTP_HOST/);
+
+    // Bắt trực tiếp đối tượng lỗi để kiểm tra chuỗi lỗi không chứa giá trị bí mật
     try {
       assertProductionConfig(missingHost);
     } catch (err) {
@@ -38,26 +53,38 @@ describe('assertProductionConfig', () => {
     }
   });
 
+  // Đầu vào: cấu hình production đầy đủ (FULL)
+  // → gọi assertProductionConfig → không ném lỗi.
   it('accepts a complete production configuration', () => {
     expect(() => assertProductionConfig(FULL)).not.toThrow();
   });
 
+  // Đầu vào: NODE_ENV=development và không có biến nào khác
+  // → gọi assertProductionConfig → không ném lỗi vì không phải môi trường production.
   it('requires nothing outside production', () => {
     expect(() => assertProductionConfig({ NODE_ENV: 'development' })).not.toThrow();
   });
 });
 
-// Each of these lets the server start and then fail per request: without the internal secret every
-// visitor relayed by Next.js shares ONE rate-limit bucket (the site answers 429 within minutes);
-// without the JWT secret logins answer 500; without FRONTEND_URLS CORS allows only localhost; without
-// Cloudinary every upload answers 500.
+// Nhóm test các biến nếu thiếu sẽ khiến server vẫn khởi động được nhưng lỗi âm thầm ở từng request:
+// - Thiếu INTERNAL_API_SECRET: mọi khách truy cập đi qua Next.js dùng chung MỘT bucket rate-limit (dính 429 chỉ sau vài phút).
+// - Thiếu JWT_ACCESS_SECRET: mọi yêu cầu đăng nhập trả lỗi 500.
+// - Thiếu FRONTEND_URLS: CORS chỉ cho phép localhost.
+// - Thiếu Cloudinary: mọi yêu cầu tải ảnh lên trả lỗi 500.
 describe('assertProductionConfig — settings that fail quietly', () => {
-  it.each(['DATABASE_URL', 'JWT_ACCESS_SECRET', 'INTERNAL_API_SECRET', 'FRONTEND_URLS', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'])(
-    'refuses to start without %s',
-    (name) => {
-      const env: NodeJS.ProcessEnv = { ...FULL };
-      delete env[name];
-      expect(() => assertProductionConfig(env)).toThrow(new RegExp(name));
-    },
-  );
+  // Đầu vào: cấu hình FULL nhưng lần lượt xóa từng biến quan trọng một
+  // → gọi assertProductionConfig → từ chối khởi động và ném lỗi nhắc đúng tên biến bị thiếu.
+  it.each([
+    'DATABASE_URL',
+    'JWT_ACCESS_SECRET',
+    'INTERNAL_API_SECRET',
+    'FRONTEND_URLS',
+    'CLOUDINARY_CLOUD_NAME',
+    'CLOUDINARY_API_KEY',
+    'CLOUDINARY_API_SECRET',
+  ])('refuses to start without %s', (name) => {
+    const env: NodeJS.ProcessEnv = { ...FULL };
+    delete env[name];
+    expect(() => assertProductionConfig(env)).toThrow(new RegExp(name));
+  });
 });

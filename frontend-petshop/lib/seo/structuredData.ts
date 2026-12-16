@@ -1,3 +1,8 @@
+// Các hàm tạo dữ liệu có cấu trúc JSON-LD (Schema.org) cho SEO.
+// Mỗi schema chỉ mô tả đúng những gì đang hiển thị trên trang (.claude/rules/seo.md):
+// giá là số nguyên VND thật, trạng thái tồn kho tính từ tồn kho trừ phần đang giữ chỗ,
+// và toàn bộ đầu ra được truyền qua component <JsonLd> để escape an toàn.
+
 import { excerptFromContent } from '../excerpt';
 import { imageSrc, priceSummary } from '../storefront';
 import { BRAND_LOGO } from '../brand';
@@ -5,37 +10,50 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from '../site';
 import { averageOf } from '../reviews';
 import type { BlogPost, Product, PublicReview } from '../types';
 
-// JSON-LD builders. Each describes only what the page shows (.claude/rules/seo.md): prices are
-// the real VND integers, availability comes from stock minus reservations, and there is never an
-// aggregateRating or review — the shop has no reviews. Output goes through <JsonLd>, which escapes it.
-
 const IN_STOCK = 'https://schema.org/InStock';
 const OUT_OF_STOCK = 'https://schema.org/OutOfStock';
 
+// Tạo đường dẫn tương đối cho trang chi tiết sản phẩm.
 export function productPath(slug: string): string {
   return `/san-pham/${encodeURIComponent(slug)}`;
 }
 
+// Tạo đường dẫn tương đối cho trang chi tiết bài viết blog.
 export function blogPath(slug: string): string {
   return `/blog/${encodeURIComponent(slug)}`;
 }
 
+// Tạo đường dẫn tương đối cho trang danh mục sản phẩm.
 export function categoryPath(slug: string): string {
   return `/danh-muc/${encodeURIComponent(slug)}`;
 }
 
-// `reviews` are the approved ones the page shows (first page): the schema describes only those, and
-// the rating appears only when approved reviews exist (ADR-027, .claude/rules/seo.md).
-export function productJsonLd(base: string, product: Product, reviews: PublicReview[] = []): Record<string, unknown> {
+// Tạo schema Product JSON-LD cho trang sản phẩm.
+// Tham số `reviews` chỉ gồm các đánh giá đã duyệt đang hiển thị (trang đầu tiên),
+// và phần điểm đánh giá chỉ xuất hiện khi sản phẩm thực sự có đánh giá đã duyệt (ADR-027, .claude/rules/seo.md).
+export function productJsonLd(
+  base: string,
+  product: Product,
+  reviews: PublicReview[] = [],
+): Record<string, unknown> {
   const url = `${base}${productPath(product.slug)}`;
   const summary = priceSummary(product.variants);
   const availability = summary && !summary.isOutOfStock ? IN_STOCK : OUT_OF_STOCK;
-  const images = product.images.map((i) => imageSrc(i.url)).filter((u): u is string => u !== null);
+  const images = product.images
+    .map((i) => imageSrc(i.url))
+    .filter((u): u is string => u !== null);
   const prices = product.variants.map((v) => v.price);
   const single = product.variants.length === 1 ? product.variants[0] : null;
 
+  // Một biến thể dùng Offer đơn; nhiều biến thể dùng AggregateOffer với khoảng giá thấp - cao.
   const offers = single
-    ? { '@type': 'Offer', url, price: single.price, priceCurrency: 'VND', availability }
+    ? {
+        '@type': 'Offer',
+        url,
+        price: single.price,
+        priceCurrency: 'VND',
+        availability,
+      }
     : {
         '@type': 'AggregateOffer',
         url,
@@ -62,26 +80,43 @@ export function productJsonLd(base: string, product: Product, reviews: PublicRev
 
 const RATING_SCALE = { bestRating: 5, worstRating: 1 } as const;
 
+// Tạo phần aggregateRating và danh sách review cho schema Product khi có đánh giá đã duyệt.
 function ratingJsonLd(product: Product, reviews: PublicReview[]): Record<string, unknown> {
   const average = averageOf(product);
-  if (average === null || !product.reviewCount) return {};
+  if (average === null || !product.reviewCount) {
+    return {};
+  }
+
   return {
-    aggregateRating: { '@type': 'AggregateRating', ratingValue: average, reviewCount: product.reviewCount, ...RATING_SCALE },
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: average,
+      reviewCount: product.reviewCount,
+      ...RATING_SCALE,
+    },
     ...(reviews.length > 0 && {
       review: reviews.map((r) => ({
         '@type': 'Review',
         author: { '@type': 'Person', name: r.authorName },
         datePublished: r.createdAt.slice(0, 10),
         reviewBody: r.content,
-        reviewRating: { '@type': 'Rating', ratingValue: r.rating, ...RATING_SCALE },
+        reviewRating: {
+          '@type': 'Rating',
+          ratingValue: r.rating,
+          ...RATING_SCALE,
+        },
       })),
     }),
   };
 }
 
-export type Crumb = { name: string; path?: string };
+// Một mục trong đường dẫn breadcrumb.
+export type Crumb = {
+  name: string;
+  path?: string;
+};
 
-// The last crumb is the current page and carries no `item`, as Google's examples do.
+// Tạo schema BreadcrumbList JSON-LD; mục cuối là trang hiện tại nên không có trường `item` theo chuẩn Google.
 export function breadcrumbJsonLd(base: string, crumbs: Crumb[]): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
@@ -95,9 +130,13 @@ export function breadcrumbJsonLd(base: string, crumbs: Crumb[]): Record<string, 
   };
 }
 
-// The shop as an Organization, for the homepage. The logo is the real brand file (PNG, as search
-// engines expect); sameAs only from configured social links; a contact point only with a phone.
-export function organizationJsonLd(base: string, shop: { socialLinks: string[]; phone?: string }): Record<string, unknown> {
+// Tạo schema Organization cho trang chủ.
+// Dùng file logo thương hiệu định dạng PNG theo khuyến nghị của công cụ tìm kiếm;
+// chỉ thêm sameAs khi có liên kết mạng xã hội và chỉ thêm contactPoint khi có số điện thoại.
+export function organizationJsonLd(
+  base: string,
+  shop: { socialLinks: string[]; phone?: string },
+): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
@@ -108,17 +147,26 @@ export function organizationJsonLd(base: string, shop: { socialLinks: string[]; 
     logo: `${base}${BRAND_LOGO.iconPng}`,
     description: SITE_DESCRIPTION,
     ...(shop.socialLinks.length > 0 && { sameAs: shop.socialLinks }),
-    ...(shop.phone && { contactPoint: { '@type': 'ContactPoint', telephone: shop.phone, contactType: 'customer service', availableLanguage: 'vi' } }),
+    ...(shop.phone && {
+      contactPoint: {
+        '@type': 'ContactPoint',
+        telephone: shop.phone,
+        contactType: 'customer service',
+        availableLanguage: 'vi',
+      },
+    }),
   };
 }
 
-// BlogPosting for an article page. The author is the real person when the post has one; otherwise
-// the shop itself, as an Organization — a made-up person would be worse than none for health
-// (YMYL) content. Description: seoDescription, then excerpt, then the start of the text.
+// Tạo schema BlogPosting cho trang bài viết.
+// Tác giả là người thật nếu bài có thông tin tác giả, ngược lại khai báo là cửa hàng (Organization)
+// vì với nội dung sức khỏe (YMYL), bịa tên tác giả gây hại hơn là dùng tên tổ chức.
+// Thứ tự lấy mô tả: seoDescription -> excerpt -> trích đoạn đầu nội dung.
 export function blogPostingJsonLd(base: string, post: BlogPost): Record<string, unknown> {
   const url = `${base}${blogPath(post.slug)}`;
   const shop = { '@type': 'Organization', name: SITE_NAME, url: base };
   const image = imageSrc(post.coverImageUrl);
+
   return {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
@@ -130,7 +178,9 @@ export function blogPostingJsonLd(base: string, post: BlogPost): Record<string, 
     dateModified: post.updatedAt,
     ...(image && { image: [image] }),
     inLanguage: 'vi',
-    author: post.author?.fullName ? { '@type': 'Person', name: post.author.fullName } : shop,
+    author: post.author?.fullName
+      ? { '@type': 'Person', name: post.author.fullName }
+      : shop,
     publisher: shop,
   };
 }

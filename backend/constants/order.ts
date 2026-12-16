@@ -1,10 +1,9 @@
-// Valid values for the order, payment and fulfilment columns, which are plain Strings in the schema
-// rather than Prisma enums. The database accepts any string, so these constants are the only thing
-// keeping the columns consistent, and every transition must be checked against them.
+// Định nghĩa các hằng số trạng thái đơn hàng, phương thức/trạng thái thanh toán,
+// luật chuyển trạng thái và tham số dọn đơn quá hạn.
+// Vì các cột trong DB là String thường (không dùng Prisma enum), mọi kiểm tra và cập nhật phải đi qua đây.
 
-// UPPERCASE here, unlike PRODUCT_STATUS which is lowercase. These are new tables with no legacy
-// rows to match, so they follow the convention used for state machines; Product and BlogPost keep
-// lowercase because changing them would mean migrating existing rows for no functional gain.
+// Trạng thái đơn hàng — dùng chữ HOA theo quy ước state machine (bảng mới, không vướng dữ liệu cũ
+// như Product hay BlogPost vốn giữ chữ thường để khỏi phải migrate).
 export const ORDER_STATUS = {
   PENDING_PAYMENT: 'PENDING_PAYMENT',
   CONFIRMED: 'CONFIRMED',
@@ -15,30 +14,30 @@ export const ORDER_STATUS = {
 
 export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];
 
+// Phương thức thanh toán được hỗ trợ.
 export const PAYMENT_METHOD = {
-  BANK_TRANSFER: 'BANK_TRANSFER', // gomsu: hold stock, wait for the transfer
-  COD: 'COD', // petshop: deduct stock now, courier collects cash
-  VNPAY: 'VNPAY', // reserved for the payment gateway work
+  BANK_TRANSFER: 'BANK_TRANSFER', // Giữ tồn kho và chờ khách chuyển khoản
+  COD: 'COD', // Trừ tồn kho ngay, đơn vị vận chuyển thu tiền mặt khi giao
+  VNPAY: 'VNPAY', // Dự phòng cho tích hợp cổng thanh toán trực tuyến
 } as const;
 
 export type PaymentMethod = (typeof PAYMENT_METHOD)[keyof typeof PAYMENT_METHOD];
 
+// Trạng thái thanh toán gắn với từng đơn hàng.
 export const PAYMENT_STATUS = {
-  PENDING: 'PENDING', // waiting for the customer to pay
+  PENDING: 'PENDING', // Đang chờ khách thanh toán
   PAID: 'PAID',
-  UNPAID: 'UNPAID', // COD — money is collected on delivery
-  FAILED: 'FAILED', // a payment was attempted and rejected
-  EXPIRED: 'EXPIRED', // never paid: the hold ran out, or the shop cancelled the order first
-  REFUND_PENDING: 'REFUND_PENDING', // paid, then cancelled: the shop owes the customer this money
-  REFUNDED: 'REFUNDED', // the shop has sent it back
+  UNPAID: 'UNPAID', // Đơn COD — thu tiền khi giao hàng
+  FAILED: 'FAILED', // Giao dịch thanh toán thất bại hoặc bị từ chối
+  EXPIRED: 'EXPIRED', // Chưa thanh toán: hết thời hạn giữ hàng hoặc shop huỷ trước
+  REFUND_PENDING: 'REFUND_PENDING', // Đã thanh toán nhưng sau đó huỷ đơn, đang chờ hoàn tiền
+  REFUNDED: 'REFUNDED', // Shop đã hoàn tiền xong cho khách
 } as const;
 
 export type PaymentStatus = (typeof PAYMENT_STATUS)[keyof typeof PAYMENT_STATUS];
 
-// Which order statuses may follow which. A transition not listed here is rejected rather than
-// written, so a bug cannot move an order from CANCELLED back to CONFIRMED and resurrect an order
-// whose stock has already been returned. Terminal states map to an empty list on purpose — that is
-// what makes them terminal.
+// Bảng chuyển trạng thái đơn hàng hợp lệ. Mọi chuyển đổi không nằm trong danh sách đều bị từ chối
+// (ví dụ không cho khôi phục đơn CANCELLED đã trả kho). Trạng thái kết thúc ánh xạ mảng rỗng.
 export const ORDER_TRANSITIONS: Record<string, readonly string[]> = {
   PENDING_PAYMENT: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['PROCESSING', 'CANCELLED'],
@@ -47,24 +46,17 @@ export const ORDER_TRANSITIONS: Record<string, readonly string[]> = {
   CANCELLED: [],
 } as const;
 
-// How long an unpaid bank-transfer order holds its stock before a cleanup job may cancel it and
-// release the reservation. Anything shorter punishes customers who pay by app outside banking
-// hours; anything longer keeps scarce hand-made pieces off the shelf for someone who has probably
-// changed their mind.
+// Thời hạn (giờ) giữ hàng cho đơn chuyển khoản chưa thanh toán trước khi worker tự động huỷ và nhả kho.
 export const PAYMENT_WINDOW_HOURS = 24;
 
-// Expired orders read into memory at a time, oldest first; a run repeats until none are left.
+// Số đơn hết hạn tối đa xử lý trong mỗi lượt quét (lấy từ đơn cũ nhất, lặp đến khi hết).
 export const SWEEP_BATCH_SIZE = 100;
 
-// How often the cleanup job looks for expired orders. It does not need to be precise — an order
-// held fifteen minutes past its deadline harms nobody — and running it rarely keeps the query off
-// the database most of the time.
+// Chu kỳ (phút) chạy worker quét đơn quá hạn — không cần quá dày để giảm tải truy vấn cho DB.
 export const SWEEP_INTERVAL_MINUTES = 15;
 
-// Shipping is not calculated yet — no carrier integration exists. This is deliberately a named
-// constant rather than a literal 0 inside the total, so the day a real rate table arrives there is
-// exactly one place to change, and so a reader can tell this is "not built yet" rather than
-// "delivery is free".
+// Phí vận chuyển tạm để 0 vì chưa tích hợp đơn vị vận chuyển; tách riêng thành hằng số có tên
+// để phân biệt "chưa tính phí ship" với "miễn phí vận chuyển" và dễ cập nhật sau này.
 export const SHIPPING_FEE_NOT_CALCULATED = 0;
 
 export default {

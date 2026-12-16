@@ -1,23 +1,32 @@
-// The shop is in Vietnam (UTC+7, no daylight saving): admin date fields are read and shown in that
-// time, whatever the admin's computer is set to. The API takes and returns UTC (ISO strings).
+// Tiện ích chuyển đổi và định dạng thời gian theo múi giờ Việt Nam (UTC+7, không có DST).
+// Các trường ngày giờ trong trang quản trị luôn hiển thị theo giờ VN bất kể múi giờ máy tính;
+// còn API nhận và trả về chuỗi ISO theo chuẩn UTC.
+
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
-// UTC instant → "YYYY-MM-DDTHH:mm" (a datetime-local value) in Vietnam time.
+// Chuyển mốc thời gian UTC (ISO) sang chuỗi "YYYY-MM-DDTHH:mm" theo giờ Việt Nam cho input datetime-local.
 export function toVietnamLocal(iso: string): string {
   return new Date(new Date(iso).getTime() + VN_OFFSET_MS).toISOString().slice(0, 16);
 }
 
-// null when the value is not a real date and time ("2026-02-30T10:00" rolls over in Date, so the
-// round trip has to give the same text back).
+// Chuyển chuỗi "YYYY-MM-DDTHH:mm" theo giờ Việt Nam về ISO UTC; trả về null nếu ngày giờ không hợp lệ.
 export function fromVietnamLocal(local: string): string | null {
-  if (!LOCAL_DATE_TIME.test(local)) return null;
+  if (!LOCAL_DATE_TIME.test(local)) {
+    return null;
+  }
+
   const ms = Date.parse(`${local}:00.000Z`);
-  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 16) !== local) return null;
+
+  // Kiểm tra khứ hồi để chặn ngày không tồn tại (vd "2026-02-30T10:00" bị Date tự cộng dồn sang tháng sau).
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 16) !== local) {
+    return null;
+  }
+
   return new Date(ms - VN_OFFSET_MS).toISOString();
 }
 
-// "08:30 10/11/2026" in Vietnam time, for lists and reports.
+// Định dạng mốc thời gian UTC sang dạng "HH:mm DD/MM/YYYY" (vd "08:30 10/11/2026") cho danh sách và báo cáo.
 export function formatVietnamDateTime(iso: string): string {
   const [date, time] = toVietnamLocal(iso).split('T');
   const [y, m, d] = date.split('-');

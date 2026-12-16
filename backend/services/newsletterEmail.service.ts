@@ -1,19 +1,31 @@
+// Dựng nội dung HTML và plain-text cho một email chiến dịch bản tin (spec 2026-11-10, ADR-025).
+// Toàn bộ là hàm thuần túy: dữ liệu do service gửi thu thập sẵn, file này chỉ kết xuất email.
+//
+// Do ứng dụng email hạn chế hơn trình duyệt (Gmail bỏ thẻ <style>, không tự hiểu URL tương đối và
+// không hiển thị SVG), mọi thẻ đều gắn inline style, mọi đường dẫn đều đổi thành tuyệt đối,
+// bố cục dùng bảng rộng tối đa 600px và logo dùng ảnh PNG. Nội dung markdown đi qua cùng allow-list
+// với storefront (frontend-petshop/lib/sanitize.ts) để loại bỏ HTML/inline style thô do admin nhập tay.
+
 import { marked } from 'marked';
 import sanitize from 'sanitize-html';
 import { ADVERTISING_PREFIX, TEST_SEND_PREFIX } from '../constants/newsletter';
 import { SHOP_NAME, escapeHtml } from './email.service';
 
-// The HTML and text of one campaign email (spec 2026-11-10, ADR-025). Pure functions: the sending
-// service gathers the data, this only builds the message.
-//
-// Mail clients are not browsers: Gmail strips <style>, nothing resolves relative URLs, and SVG is
-// not shown. So every tag gets its style inline, links and images are made absolute, the layout is
-// tables 600px wide, and the logo is the PNG. Content goes through the same allow-list as the
-// storefront (frontend-petshop/lib/sanitize.ts) — anything the admin typed as raw HTML, inline
-// styles included, is dropped or replaced.
+export type CampaignCard = {
+  kind: 'post' | 'product';
+  title: string;
+  url: string;
+  imageUrl: string | null;
+  summary?: string | null;
+  price?: number | null;
+};
 
-export type CampaignCard = { kind: 'post' | 'product'; title: string; url: string; imageUrl: string | null; summary?: string | null; price?: number | null };
-export type ShopContact = { address?: string; phone?: string; email?: string };
+export type ShopContact = {
+  address?: string;
+  phone?: string;
+  email?: string;
+};
+
 export type CampaignEmailInput = {
   subject: string;
   preheader?: string | null;
@@ -29,7 +41,7 @@ export type CampaignEmailInput = {
 const FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const INK = '#0B1B2B';
 const MUTED = '#4A5563';
-const LINK = '#087878'; // brand teal ink, 5.29:1 on white
+const LINK = '#087878'; // màu xanh thương hiệu, độ tương phản 5.29:1 trên nền trắng
 const LINE = '#D8EBEB';
 const BACKGROUND = '#F6F6F6';
 
@@ -52,33 +64,80 @@ const STYLES: Record<string, string> = {
   pre: `font-family:Menlo,Consolas,monospace;font-size:14px;background:${BACKGROUND};padding:12px;border-radius:8px;white-space:pre-wrap;margin:0 0 16px`,
 };
 
-const absolute = (url: string, siteUrl: string) => (url.startsWith('/') && !url.startsWith('//') ? `${siteUrl}${url}` : url);
+// Chuyển đường dẫn nội bộ (bắt đầu bằng '/' nhưng không phải '//') thành URL tuyệt đối
+const absolute = (url: string, siteUrl: string) =>
+  (url.startsWith('/') && !url.startsWith('//') ? `${siteUrl}${url}` : url);
 
+// Cấu hình sanitize-html riêng cho email: làm sạch HTML và gắn lại inline style chuẩn cho từng thẻ.
 function emailSanitizeOptions(siteUrl: string): sanitize.IOptions {
-  // Each transform replaces the attributes with an explicit set, so a style or handler written by
-  // hand never survives; the allow-list below then checks what is left.
+  // Mỗi transformer ghi đè toàn bộ thuộc tính bằng tập được phép, nên inline style hay event handler
+  // nhập tay sẽ không thể lọt qua; sau đó allow-list bên dưới tiếp tục kiểm tra phần còn lại.
   const styled = (tag: string): sanitize.Transformer => (_name, attribs) => {
     const out: sanitize.Attributes = {};
-    if (tag === 'a' && attribs.href) out.href = absolute(attribs.href, siteUrl);
-    if (tag === 'a' && attribs.title) out.title = attribs.title;
-    if (tag === 'ol' && attribs.start) out.start = attribs.start;
-    if ((tag === 'th' || tag === 'td') && attribs.align) out.align = attribs.align;
+
+    if (tag === 'a' && attribs.href) {
+      out.href = absolute(attribs.href, siteUrl);
+    }
+    if (tag === 'a' && attribs.title) {
+      out.title = attribs.title;
+    }
+    if (tag === 'ol' && attribs.start) {
+      out.start = attribs.start;
+    }
+    if ((tag === 'th' || tag === 'td') && attribs.align) {
+      out.align = attribs.align;
+    }
+
     return { tagName: tag, attribs: { ...out, style: STYLES[tag] } };
   };
+
   const image: sanitize.Transformer = (_name, attribs) => {
     const src = absolute(attribs.src ?? '', siteUrl);
-    // Not https → not an image at all (a <span> that is not allowed, so it disappears).
+    // Ảnh không phải https sẽ đổi thành thẻ <span> (không nằm trong allow-list) để bị loại bỏ hoàn toàn
     const none: sanitize.Attributes = {};
-    if (!src.startsWith('https://')) return { tagName: 'span', attribs: none };
+    if (!src.startsWith('https://')) {
+      return { tagName: 'span', attribs: none };
+    }
     return { tagName: 'img', attribs: { src, alt: attribs.alt ?? '', style: STYLES.img } };
   };
+
   const transformTags: Record<string, sanitize.Transformer> = { img: image, h1: styled('h2') };
-  for (const tag of Object.keys(STYLES)) if (tag !== 'img') transformTags[tag] = styled(tag);
+  for (const tag of Object.keys(STYLES))
+    if (tag !== 'img') {
+      transformTags[tag] = styled(tag);
+    }
 
   return {
-    allowedTags: ['p', 'br', 'hr', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'del', 's', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
-    // `style` only on the tags the transformers above write it for: they replace whatever was typed.
-    // On any other tag (strong, em, tr…) a style typed as raw HTML would pass through untouched.
+    allowedTags: [
+      'p',
+      'br',
+      'hr',
+      'h2',
+      'h3',
+      'h4',
+      'strong',
+      'b',
+      'em',
+      'i',
+      'del',
+      's',
+      'code',
+      'pre',
+      'blockquote',
+      'ul',
+      'ol',
+      'li',
+      'a',
+      'img',
+      'table',
+      'thead',
+      'tbody',
+      'tr',
+      'th',
+      'td',
+    ],
+    // Chỉ cho phép thuộc tính `style` trên các thẻ có transformer ghi đè ở trên.
+    // Nếu mở cho các thẻ khác (strong, em, tr...) thì style nhập tay dạng HTML thô sẽ lọt qua.
     allowedAttributes: {
       ...Object.fromEntries(Object.keys(STYLES).map((tag) => [tag, ['style']])),
       a: ['href', 'title', 'style'],
@@ -95,17 +154,24 @@ function emailSanitizeOptions(siteUrl: string): sanitize.IOptions {
   };
 }
 
+// Chuyển nội dung Markdown sang HTML an toàn, đã gắn sẵn inline style cho email.
 export function markdownToEmailHtml(markdown: string, siteUrl: string): string {
   const html = marked.parse(markdown, { async: false });
   return sanitize(html, emailSanitizeOptions(siteUrl));
 }
 
-// Markdown already reads well as plain text; only link / image syntax, emphasis marks, heading
-// hashes and stray HTML tags are turned into words.
+// Rút gọn Markdown thành văn bản thuần (plain-text): giữ nguyên cấu trúc dễ đọc,
+// chỉ đổi cú pháp ảnh/liên kết thành dạng chữ kèm URL tuyệt đối và bỏ ký hiệu định dạng/thẻ HTML.
 function markdownToText(markdown: string, siteUrl: string): string {
   return markdown
-    .replace(/!\[([^\]]*)\]\(\s*([^)\s]+)[^)]*\)/g, (_m, alt: string, url: string) => `${alt} (${absolute(url, siteUrl)})`)
-    .replace(/\[([^\]]+)\]\(\s*([^)\s]+)[^)]*\)/g, (_m, label: string, url: string) => `${label} (${absolute(url, siteUrl)})`)
+    .replace(
+      /!\[([^\]]*)\]\(\s*([^)\s]+)[^)]*\)/g,
+      (_m, alt: string, url: string) => `${alt} (${absolute(url, siteUrl)})`,
+    )
+    .replace(
+      /\[([^\]]+)\]\(\s*([^)\s]+)[^)]*\)/g,
+      (_m, label: string, url: string) => `${label} (${absolute(url, siteUrl)})`,
+    )
     .replace(/<[^>]+>/g, '')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/(\*\*|__|~~)/g, '')
@@ -114,14 +180,21 @@ function markdownToText(markdown: string, siteUrl: string): string {
 
 const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 
+// Dựng HTML cho một thẻ bài viết hoặc sản phẩm nổi bật bên trong email.
 function cardHtml(card: CampaignCard): string {
   const href = escapeHtml(card.url);
   const image = card.imageUrl?.startsWith('https://')
     ? `<a href="${href}"><img src="${escapeHtml(card.imageUrl)}" alt="${escapeHtml(card.title)}" width="552" style="display:block;width:100%;max-width:552px;height:auto;border:0;border-radius:12px 12px 0 0"></a>`
     : '';
-  const summary = card.summary ? `<p style="margin:4px 0 0;font-size:15px;line-height:1.5;color:${MUTED}">${escapeHtml(card.summary)}</p>` : '';
-  const price = typeof card.price === 'number' ? `<p style="margin:6px 0 0;font-size:16px;font-weight:700;color:${INK}">${escapeHtml(vnd.format(card.price))}</p>` : '';
+  const summary = card.summary
+    ? `<p style="margin:4px 0 0;font-size:15px;line-height:1.5;color:${MUTED}">${escapeHtml(card.summary)}</p>`
+    : '';
+  const price =
+    typeof card.price === 'number'
+      ? `<p style="margin:6px 0 0;font-size:16px;font-weight:700;color:${INK}">${escapeHtml(vnd.format(card.price))}</p>`
+      : '';
   const cta = card.kind === 'post' ? 'Đọc bài' : 'Xem sản phẩm';
+
   return `<tr><td style="padding:0 24px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${LINE};border-radius:12px">
 <tr><td>${image}</td></tr>
 <tr><td style="padding:12px 16px 16px;${FONT}"><a href="${href}" style="font-size:17px;line-height:1.35;font-weight:700;color:${INK};text-decoration:none">${escapeHtml(card.title)}</a>${summary}${price}
@@ -129,9 +202,13 @@ function cardHtml(card: CampaignCard): string {
 </table></td></tr>`;
 }
 
-const contactLines = (shop: ShopContact) => [shop.address, shop.phone, shop.email].filter((v): v is string => Boolean(v?.trim()));
+const contactLines = (shop: ShopContact) =>
+  [shop.address, shop.phone, shop.email].filter((v): v is string => Boolean(v?.trim()));
 
-export function renderCampaignEmail(input: CampaignEmailInput): { subject: string; html: string; text: string } {
+// Kết xuất trọn bộ tiêu đề, HTML và plain-text cho một email chiến dịch bản tin.
+export function renderCampaignEmail(
+  input: CampaignEmailInput,
+): { subject: string; html: string; text: string } {
   const subject = `${input.isTest ? TEST_SEND_PREFIX : ''}${input.isAdvertising ? ADVERTISING_PREFIX : ''}${input.subject}`;
   const site = escapeHtml(input.siteUrl);
   const unsubscribe = escapeHtml(input.unsubscribeUrl);
@@ -161,7 +238,10 @@ ${contacts.length ? `<p style="margin:0 0 8px">${contacts.map(escapeHtml).join('
   const text = [
     input.preheader?.trim(),
     markdownToText(input.content, input.siteUrl),
-    ...input.cards.map((c) => `- ${c.title}${typeof c.price === 'number' ? ` — ${vnd.format(c.price)}` : ''}: ${c.url}`),
+    ...input.cards.map(
+      (c) =>
+        `- ${c.title}${typeof c.price === 'number' ? ` — ${vnd.format(c.price)}` : ''}: ${c.url}`,
+    ),
     '',
     '—',
     `Bạn nhận email này vì đã đăng ký nhận tin tại ${SHOP_NAME}.`,
@@ -171,5 +251,6 @@ ${contacts.length ? `<p style="margin:0 0 8px">${contacts.map(escapeHtml).join('
     .filter((line) => line !== undefined)
     .join('\n\n')
     .replace(/\n{3,}/g, '\n\n');
+
   return { subject, html, text };
 }

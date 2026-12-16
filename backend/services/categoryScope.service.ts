@@ -1,14 +1,22 @@
+// Service mở rộng bộ lọc categorySlug sang toàn bộ nhánh con của danh mục đó.
+
 import prisma from './prisma';
 import ApiError from '../utils/ApiError';
 import { categorySubtreeIds } from '../utils/categoryTree';
 
-// Ids a `categorySlug` filter covers: the category and every level below it. Used by the product,
-// blog and gallery lists, so "Chó" lists the products filed under "Hạt cho chó" and the brand root
-// lists the whole shop. One query for the whole (small) tree, the category found in memory — the
-// same trade as resolveBrand: one round trip, nothing cached.
+// Trả về danh sách ID gồm chính danh mục ứng với `slug` và mọi tầng con bên dưới.
+// Dùng cho danh sách sản phẩm, bài viết và thư viện ảnh (ví dụ lọc "Chó" sẽ gồm cả "Hạt cho chó",
+// lọc gốc brand sẽ lấy toàn bộ shop). Đọc cả cây nhỏ trong 1 truy vấn rồi tìm trong bộ nhớ —
+// cùng cách đánh đổi như resolveBrand: một round-trip duy nhất, không dùng cache.
 export async function categoryScopeIds(slug: string): Promise<string[]> {
-  const all = await prisma.category.findMany({ select: { id: true, slug: true, parentId: true } });
+  const all = await prisma.category.findMany({
+    select: { id: true, slug: true, parentId: true },
+  });
   const category = all.find((c) => c.slug === slug);
-  if (!category) throw new ApiError(404, 'CATEGORY_NOT_FOUND', 'Không tìm thấy danh mục');
+
+  if (!category) {
+    throw new ApiError(404, 'CATEGORY_NOT_FOUND', 'Không tìm thấy danh mục');
+  }
+
   return categorySubtreeIds(all, category.id);
 }

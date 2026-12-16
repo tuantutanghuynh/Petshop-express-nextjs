@@ -1,22 +1,21 @@
+// Cầu nối giữa `express-validator` và chuẩn trả lỗi `ApiError` của hệ thống.
+// Đặt ở cuối mảng validator trên mỗi route để chặn request sai dữ liệu trước khi vào controller.
+
 import type { Request, Response, NextFunction } from 'express';
 import { validationResult, type ValidationError } from 'express-validator';
 import ApiError from '../utils/ApiError';
 
-// Bridge between express-validator and this project's error envelope. Route files declare
-// their validation rules inline and end the array with this middleware, which is what stops
-// an invalid request before it ever reaches a controller.
-
-// Only the rule's own fields are sent: express-validator also records `value`, what the client typed,
-// and echoing it put a rejected password in the response.
+// Chỉ giữ lại thông tin rule bị lỗi, bỏ trường `value` mà client gửi lên
+// để tránh vô tình trả ngược dữ liệu nhạy cảm (như mật khẩu bị từ chối) trong response.
 const publicError = (e: ValidationError) =>
-  e.type === 'field' ? { type: e.type, path: e.path, msg: e.msg, location: e.location } : { type: e.type, msg: e.msg };
+  e.type === 'field'
+    ? { type: e.type, path: e.path, msg: e.msg, location: e.location }
+    : { type: e.type, msg: e.msg };
 
-// Collects whatever the preceding express-validator rules recorded on the request and, if
-// anything failed, raises a 422 `VALIDATION_ERROR` carrying the full list of field errors
-// in `details` so the frontend can show which input was wrong. If nothing failed it simply
-// calls `next`. Rules alone do not reject anything — they only record results — so leaving
-// this middleware out means invalid data silently reaches the controller and usually
-// surfaces much later as a confusing Prisma error instead of a clean 422.
+// Gom toàn bộ lỗi do các rule express-validator trước đó ghi nhận và trả 422 `VALIDATION_ERROR`
+// kèm danh sách chi tiết trong `details` để frontend hiển thị đúng trường sai.
+// Lưu ý: các rule express-validator chỉ ghi nhận lỗi chứ không tự dừng request, nên thiếu middleware
+// này dữ liệu sai sẽ lọt thẳng xuống controller/Prisma.
 export function validate(req: Request, res: Response, next: NextFunction) {
   const errors = validationResult(req);
 

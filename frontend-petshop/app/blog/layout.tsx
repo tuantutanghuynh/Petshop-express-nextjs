@@ -1,6 +1,7 @@
+// Layout khung chung cho các trang thuộc khu vực blog kiến thức.
 import type { ReactNode } from 'react';
 
-// Same page frame (max-w-page) as the shop pages (it used to be a narrow max-w-3xl column).
+// Dùng cùng khung độ rộng trang (max-w-page) như các trang cửa hàng (trước đây dùng cột hẹp max-w-3xl).
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <main id="main" className="mx-auto max-w-page px-4 pb-8 md:px-6">

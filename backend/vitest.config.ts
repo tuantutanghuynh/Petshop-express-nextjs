@@ -1,15 +1,16 @@
+// Cấu hình Vitest cho bộ test nhanh không cần cơ sở dữ liệu (chạy bằng `npm test`).
+// DATABASE_URL cố tình trỏ tới địa chỉ không kết nối được để test nào lỡ gọi Prisma sẽ fail ngay
+// thay vì chạm vào DB thật. Các biến `env` dưới đây được nạp trước `dotenv.config()` trong config/env.ts,
+// và dotenv không ghi đè biến đã tồn tại nên file `backend/.env` của môi trường dev không bao giờ bị dùng.
+
 import { defineConfig } from 'vitest/config';
 
-// DB-free suite: DATABASE_URL points at an unreachable "petshop_test" database on purpose, so a
-// test that accidentally reaches Prisma fails fast instead of touching a real database. These
-// values are injected before `dotenv.config()` runs in config/env.ts, and dotenv never
-// overrides variables that already exist, so backend/.env (the dev database) is never used.
 export default defineConfig({
   test: {
     environment: 'node',
     setupFiles: ['./test/setup.ts'],
     include: ['test/**/*.test.ts'],
-    // test/db/** needs a real PostgreSQL; it runs through vitest.db.config.ts (`npm run test:db`).
+    // Thư mục test/db/** cần PostgreSQL thật nên chạy riêng bằng vitest.db.config.ts (`npm run test:db`).
     exclude: ['test/db/**', 'node_modules/**'],
     env: {
       NODE_ENV: 'test',
@@ -17,13 +18,19 @@ export default defineConfig({
       JWT_ACCESS_SECRET: 'test_access_secret_do_not_use_elsewhere',
       JWT_REFRESH_SALT: 'test_refresh_secret_do_not_use_elsewhere',
       FRONTEND_URLS: 'http://localhost:3000',
-      // Review photos must be on this cloud (services/review.service.ts); never the real one from .env.
+      // Ảnh đánh giá phải nằm trên cloud giả lập này (services/review.service.ts), không dùng cloud thật từ .env.
       CLOUDINARY_CLOUD_NAME: 'test-cloud',
     },
     coverage: {
       provider: 'v8',
       reporter: ['text'],
-      include: ['app.ts', 'middlewares/**', 'routes/**', 'services/jwt.service.ts', 'utils/**'],
+      include: [
+        'app.ts',
+        'middlewares/**',
+        'routes/**',
+        'services/jwt.service.ts',
+        'utils/**',
+      ],
     },
   },
 });

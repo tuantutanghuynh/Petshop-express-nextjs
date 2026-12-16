@@ -1,13 +1,43 @@
-import { relayPublic } from '../../../lib/bff/session';
-import { badRequest, readJson, rejectCrossOrigin, requestContext, sessionJar, toResponse } from '../../../lib/server/bff';
+// Route BFF chuyển tiếp biểu mẫu liên hệ từ khách truy cập tới backend.
 
-// Contact message from a visitor. Backend: required name, email, message; honeypot website_url;
-// 5 messages / 15 min per visitor IP.
+import { relayPublic } from '../../../lib/bff/session';
+import {
+  badRequest,
+  readJson,
+  rejectCrossOrigin,
+  requestContext,
+  sessionJar,
+  toResponse,
+} from '../../../lib/server/bff';
+
+// Gửi tin nhắn liên hệ từ khách truy cập.
+// Backend yêu cầu name, email, message, kiểm tra trường honeypot website_url và giới hạn 5 tin / 15 phút theo IP.
 export async function POST(request: Request) {
   const blocked = rejectCrossOrigin(request);
-  if (blocked) return blocked;
+  if (blocked) {
+    return blocked;
+  }
+
   const b = (await readJson(request)) as Record<string, unknown> | null;
-  if (b === null || typeof b !== 'object') return badRequest();
-  const body = { name: b.name, email: b.email, phone: b.phone, subject: b.subject, message: b.message, website_url: b.website_url };
-  return toResponse(await relayPublic(await sessionJar(), { path: '/contact', method: 'POST', body }, await requestContext()));
+  if (b === null || typeof b !== 'object') {
+    return badRequest();
+  }
+
+  // Chỉ trích xuất các trường hợp lệ của form liên hệ và trường honeypot chống bot.
+  const body = {
+    name: b.name,
+    email: b.email,
+    phone: b.phone,
+    subject: b.subject,
+    message: b.message,
+    website_url: b.website_url,
+  };
+
+  return toResponse(
+    await relayPublic(
+      await sessionJar(),
+      { path: '/contact', method: 'POST', body },
+      await requestContext(),
+    ),
+  );
 }

@@ -1,13 +1,24 @@
 'use client';
 
+// Nhóm trường nhập thông số kỹ thuật động của sản phẩm theo danh mục đang chọn.
+
 import { TextField } from '../../ui/TextField';
 
-export type AttributeDef = { attributeKey: string; attributeLabel: string; attributeType: string };
+export type AttributeDef = {
+  attributeKey: string;
+  attributeLabel: string;
+  attributeType: string;
+};
 
-type Props = { defs: AttributeDef[] | null; values: Record<string, string>; onChange: (next: Record<string, string>) => void };
+type Props = {
+  defs: AttributeDef[] | null;
+  values: Record<string, string>;
+  onChange: (next: Record<string, string>) => void;
+};
 
-// Spec fields of the chosen category (set up in /admin/danh-muc). Values are kept by key, so
-// switching category and back does not lose what was typed for a shared key.
+// Hiển thị các trường thông số của danh mục đã chọn (được cấu hình tại /admin/danh-muc).
+// Giá trị được giữ theo từng key nên đổi sang danh mục khác rồi quay lại vẫn không mất dữ liệu
+// đã nhập cho những thông số dùng chung.
 export function AttributeFields({ defs, values, onChange }: Props) {
   return (
     <fieldset className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
@@ -19,9 +30,14 @@ export function AttributeFields({ defs, values, onChange }: Props) {
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {defs.map((d) => (
-            <TextField key={d.attributeKey} name={`attr-${d.attributeKey}`} label={d.attributeLabel}
+            <TextField
+              key={d.attributeKey}
+              name={`attr-${d.attributeKey}`}
+              label={d.attributeLabel}
               inputMode={d.attributeType === 'number' ? 'decimal' : undefined}
-              value={values[d.attributeKey] ?? ''} onChange={(e) => onChange({ ...values, [d.attributeKey]: e.target.value })} />
+              value={values[d.attributeKey] ?? ''}
+              onChange={(e) => onChange({ ...values, [d.attributeKey]: e.target.value })}
+            />
           ))}
         </div>
       )}

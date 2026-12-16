@@ -1,3 +1,5 @@
+// Khai báo các route API cho yêu cầu báo giá (khách gửi/xem yêu cầu của mình và admin quản lý).
+
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { ipBucket } from '../middlewares/rateLimitKeys';
@@ -12,31 +14,37 @@ import * as ctrl from '../controllers/quoteRequest.controller';
 
 const router = Router();
 
-// The sign-in checks run BEFORE resolveBrand: checking a token costs no database round-trip, while
-// resolveBrand queries Category. In the reverse order every anonymous probe of /admin/* hit the
-// database first (and answered 500 instead of 401 whenever the database was unavailable).
+// Bước kiểm tra đăng nhập phải chạy TRƯỚC resolveBrand: kiểm tra token không tốn query DB,
+// trong khi resolveBrand phải truy vấn bảng Category. Nếu đảo ngược, request ẩn danh vào /admin/*
+// sẽ đánh vào DB trước (và trả 500 thay vì 401 khi DB gặp sự cố).
 router.use('/admin', authenticate, requireRole('admin'));
 router.use('/mine', authenticate);
 
-// Rộng tay hơn form liên hệ (5 lượt) vì khách hỏi giá nhiều món trong một buổi là bình thường,
-// nhưng vẫn đủ chặt để một con bot không đổ rác vào danh sách nhân viên phải gọi.
-// Keyed by the visitor's IP, also when the form is relayed by the Next.js BFF (X-Client-IP + secret);
-// req.ip alone would make every visitor share the Next.js server's bucket.
+// Giới hạn tần suất gửi báo giá: rộng tay hơn form liên hệ (5 lượt) vì khách hỏi nhiều món là
+// bình thường, nhưng vẫn đủ chặn bot spam. Tính theo IP thật của khách kể cả khi đi qua Next.js
+// BFF (X-Client-IP + secret), tránh dùng req.ip khiến mọi khách bị gom chung vào IP server Next.js.
 const submitLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   keyGenerator: ipBucket,
   max: 10,
-  // Through ApiError: the form shows error.message, which a plain limiter answer does not have.
-  handler: (_req, _res, next) => next(new ApiError(429, 'RATE_LIMIT_EXCEEDED', 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 15 phút.')),
+  // Trả lỗi qua ApiError để form frontend đọc được error.message thay vì phản hồi thô của limiter.
+  handler: (_req, _res, next) =>
+    next(
+      new ApiError(
+        429,
+        'RATE_LIMIT_EXCEEDED',
+        'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 15 phút.',
+      ),
+    ),
 });
 
-// Before the brand lookup, so a flood of requests is turned away without touching the database.
+// Đặt limiter trước resolveBrand để chặn lưu lượng spam ngay mà không chạm vào DB.
 router.post('/', submitLimiter);
 
-// Mọi endpoint ở đây đều cần biết yêu cầu thuộc storefront nào, kể cả đường công khai — nếu
-// không thì khi storefront thứ hai chạy, hai bên sẽ đọc lẫn yêu cầu của nhau.
+// Mọi endpoint ở đây đều cần xác định storefront để tách biệt dữ liệu yêu cầu giữa các cửa hàng.
 router.use(resolveBrand);
 
+// Gửi yêu cầu báo giá công khai (có thể đính kèm tài khoản nếu khách đang đăng nhập).
 router.post(
   '/',
   [
@@ -51,9 +59,10 @@ router.post(
   ctrl.submit,
 );
 
-// Đơn của chính mình — bắt buộc đăng nhập (kiểm tra ở đầu file), khác đường gửi ở trên.
+// Danh sách yêu cầu của chính người dùng — bắt buộc đăng nhập (đã gắn middleware ở đầu file).
 router.get('/mine', ctrl.listMine);
 
+// Các endpoint quản trị yêu cầu báo giá (đã kiểm tra quyền admin ở đầu file).
 router.get('/admin/list', ctrl.adminList);
 router.get('/admin/stats', ctrl.stats);
 router.patch('/admin/:id/status', ctrl.updateStatus);

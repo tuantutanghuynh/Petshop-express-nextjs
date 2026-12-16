@@ -1,8 +1,11 @@
+// Client gọi API backend dùng chung trên server và trình duyệt, hỗ trợ timeout,
+// gắn header bí mật nội bộ cho SSR và chuẩn hoá lỗi trả về từ backend.
+
 import type { ApiEnvelope } from './types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
-// Error thrown for any non-2xx response, carrying the HTTP status and the backend's error code.
+// Lỗi ném ra cho mọi phản hồi non-2xx, mang theo HTTP status và mã lỗi từ backend
 export class ApiRequestError extends Error {
   status: number;
   code?: string;
@@ -14,18 +17,22 @@ export class ApiRequestError extends Error {
   }
 }
 
-// Longest wait for the backend. Render puts a free service to sleep and needs 30–60 s to wake it, so
-// anything shorter would fail the first visit; without a limit a stuck backend kept pages waiting
-// until the platform cut them.
+// Thời gian chờ tối đa khi gọi backend. Dịch vụ free trên Render ngủ đông cần 30–60 giây để khởi động lại,
+// nên đặt ngắn hơn sẽ làm lỗi lượt truy cập đầu tiên; đồng thời vẫn có trần để tránh treo trang vô hạn.
 export const BACKEND_TIMEOUT_MS = 75_000;
 
-// A timer next to the request rather than an AbortSignal in it: React shares one fetch between
-// generateMetadata and the page only when no signal is passed.
+// Chạy hẹn giờ song song với request thay vì truyền AbortSignal vào fetch:
+// React chỉ gộp (deduplicate) một lần fetch giữa generateMetadata và trang khi không truyền signal.
 async function withTimeout<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+
   const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new ApiRequestError('Máy chủ không trả lời', 504, 'BACKEND_TIMEOUT')), BACKEND_TIMEOUT_MS);
+    timer = setTimeout(
+      () => reject(new ApiRequestError('Máy chủ không trả lời', 504, 'BACKEND_TIMEOUT')),
+      BACKEND_TIMEOUT_MS,
+    );
   });
+
   try {
     return await Promise.race([work, limit]);
   } finally {
@@ -33,14 +40,17 @@ async function withTimeout<T>(work: Promise<T>): Promise<T> {
   }
 }
 
-// On the Next.js server, identifies the request as ours so the backend skips its rate limiter:
-// every page is rendered from the server's single IP, and limiting that IP would block the whole
-// storefront after a few dozen visitors (backend/middlewares/rateLimitKeys.ts). INTERNAL_API_SECRET
-// has no NEXT_PUBLIC_ prefix, so Next never bundles it for the browser; the `window` check is a
-// second guard because apiFetch also runs client-side (admin login), where the header must not go.
+// Trên server Next.js, gắn secret nội bộ để backend nhận diện và bỏ qua rate limiter:
+// mọi trang SSR đều đi từ một IP duy nhất của server, nếu giới hạn theo IP đó sẽ chặn toàn bộ
+// cửa hàng sau vài chục lượt xem (backend/middlewares/rateLimitKeys.ts).
+// INTERNAL_API_SECRET không có tiền tố NEXT_PUBLIC_ nên không bị bundle xuống trình duyệt;
+// kiểm tra thêm `typeof window` để bảo đảm header này không bao giờ được gắn khi chạy ở client.
 function withServerSecret(options: RequestInit): RequestInit {
   const secret = process.env.INTERNAL_API_SECRET;
-  if (typeof window !== 'undefined' || !secret) return options;
+  if (typeof window !== 'undefined' || !secret) {
+    return options;
+  }
+
   const headers = new Headers(options.headers);
   headers.set('X-Internal-Secret', secret);
   return { ...options, headers };
@@ -49,16 +59,24 @@ function withServerSecret(options: RequestInit): RequestInit {
 // Gọi API backend bằng fetch gốc (không dùng axios) để tận dụng cơ chế cache/revalidate
 // tích hợp sẵn của Next.js (`next: { revalidate, tags }`) — axios không tham gia được
 // cơ chế này vì nó không chạy qua hàm fetch mà Next.js đã "độ" lại.
-export function apiFetch<T, M = null>(path: string, options: RequestInit = {}): Promise<ApiEnvelope<T, M>> {
+export function apiFetch<T, M = null>(
+  path: string,
+  options: RequestInit = {},
+): Promise<ApiEnvelope<T, M>> {
   return withTimeout(request<T, M>(path, options));
 }
 
+// Thực thi HTTP request và chuyển phản hồi lỗi thành ApiRequestError
 async function request<T, M>(path: string, options: RequestInit): Promise<ApiEnvelope<T, M>> {
   const res = await fetch(`${API_URL}${path}`, withServerSecret(options));
   const json = await res.json();
 
   if (!res.ok) {
-    throw new ApiRequestError(json.error?.message || 'Yêu cầu thất bại', res.status, json.error?.code);
+    throw new ApiRequestError(
+      json.error?.message || 'Yêu cầu thất bại',
+      res.status,
+      json.error?.code,
+    );
   }
 
   return json; // { data, meta, error: null }

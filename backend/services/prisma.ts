@@ -1,24 +1,20 @@
+// Khởi tạo và export instance PrismaClient dùng chung cho toàn bộ backend.
+// Mọi service/controller phải import từ đây thay vì tự tạo PrismaClient riêng.
+
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { databaseUrl, dbPoolMax } from '../config/env';
 
-// The one Prisma client the whole backend shares. Every controller imports this module
-// rather than constructing its own client.
-
-// Prisma 7 no longer opens the connection itself — it requires a driver adapter, so the
-// `pg` pool is wired in here and the datasource block in schema.prisma carries no `url`
-// (that moved to prisma.config.ts). Constructing `new PrismaClient()` anywhere else would
-// both throw for the missing adapter and open a second connection pool, so this module
-// stays the only place it happens and everything else reuses the exported instance.
-
+// Prisma 7 không tự mở kết nối mà bắt buộc dùng driver adapter (`pg` pool gắn tại đây, phần
+// datasource trong schema.prisma không còn `url` mà đã chuyển sang prisma.config.ts). Tự gọi
+// `new PrismaClient()` ở nơi khác sẽ lỗi thiếu adapter hoặc mở thêm connection pool thứ hai.
 if (!databaseUrl) {
   throw new Error('Thiếu DATABASE_URL — server không thể khởi động mà không có database.');
 }
 
-// Bounds on the pool (spec v2 §3.3). Without them a request waits forever for a free connection
-// and a stuck query holds its connection forever. The statement limit stays below the 15 s
-// timeout of the checkout transaction, so a hung statement fails that request instead of
-// keeping its row locks; long one-off jobs (seeds, reports) must not run through this client.
+// Giới hạn cho connection pool (spec v2 §3.3) để tránh request chờ kết nối vô hạn hoặc query treo
+// giữ kết nối mãi mãi. `statement_timeout` đặt thấp hơn timeout 15 giây của transaction checkout
+// để câu lệnh treo tự fail và nhả row lock; các job dài (seed, báo cáo) không chạy qua client này.
 const CONNECT_TIMEOUT_MS = 5_000;
 const IDLE_TIMEOUT_MS = 30_000;
 const STATEMENT_TIMEOUT_MS = 10_000;
@@ -30,6 +26,7 @@ const adapter = new PrismaPg({
   idleTimeoutMillis: IDLE_TIMEOUT_MS,
   statement_timeout: STATEMENT_TIMEOUT_MS,
 });
+
 export const prisma = new PrismaClient({ adapter });
 
 export default prisma;

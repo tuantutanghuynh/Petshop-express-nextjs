@@ -1,20 +1,21 @@
+// Service giữ trường Product.minPrice luôn khớp với giá biến thể thấp nhất
+// (dùng làm khoá sắp xếp cho "price" / "-price").
+
 import type { Prisma } from '@prisma/client';
 
 type Tx = Prisma.TransactionClient;
 
-// Keeps Product.minPrice equal to the cheapest variant price (the sort key for "price" / "-price").
-// Every write that adds, removes or reprices a variant calls lockProduct() first and
-// refreshMinPrice() last, inside one transaction.
-//
-// Why the lock: two admins repricing two variants of the same product at the same moment would
-// each compute MIN() without seeing the other's uncommitted change, and whichever committed last
-// would store a minimum that ignores the other price. Locking the product row makes writes to one
-// product's variants run one after another, so the second MIN() sees the first change.
-// Tested with concurrent requests in test/db/catalog.search.test.ts.
+// Khoá dòng Product theo kiểu FOR UPDATE trước khi thêm, xoá hoặc đổi giá biến thể.
+// Lý do cần khoá: nếu hai admin sửa giá hai biến thể của cùng một sản phẩm cùng lúc,
+// mỗi bên sẽ tính MIN() khi chưa thấy thay đổi chưa commit của bên kia, khiến bên commit
+// sau ghi đè giá thấp nhất sai. Khoá Product buộc các cập nhật biến thể chạy tuần tự
+// trong cùng transaction (đã kiểm thử đồng thời ở test/db/catalog.search.test.ts).
 export async function lockProduct(tx: Tx, productId: string): Promise<void> {
   await tx.$queryRaw`SELECT 1 FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
 }
 
+// Tính lại và cập nhật Product.minPrice từ giá thấp nhất của các biến thể hiện có;
+// luôn gọi ở cuối transaction sau khi đã lockProduct().
 export async function refreshMinPrice(tx: Tx, productId: string): Promise<void> {
   await tx.$executeRaw`
     UPDATE "Product" p

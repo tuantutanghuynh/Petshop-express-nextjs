@@ -1,30 +1,48 @@
+// Ký và xác thực JWT access token cho người dùng đã đăng nhập.
+// Cố định thuật toán HS256 ở cả hai chiều ký và xác thực để token không thể tự chọn thuật toán kiểm tra.
+
 import jwt, { type JwtPayload, type SignOptions } from 'jsonwebtoken';
 import { jwtAccessSecret } from '../config/env';
 
-export type AccessPayload = { sub: string; role: string };
+export type AccessPayload = {
+  sub: string;
+  role: string;
+};
 
-// Named on both sides, so a token can never choose how it is checked.
+// Chỉ định rõ thuật toán ở cả lúc ký và xác thực để tránh tấn công đổi thuật toán (algorithm confusion)
 const ALGORITHM = 'HS256';
 const ACCESS_TOKEN_TTL: SignOptions['expiresIn'] = '15m';
 
-// Signs a payload — `{ sub, role }` in this project — into an access token valid for 15
-// minutes. The TTL is deliberately short because a stateless JWT cannot be revoked once
-// issued: a stolen token stays usable until it expires, so the window is kept small and the
-// refresh-token rotation in token.service.js handles long-lived sessions instead. Keeping
-// the role inside the payload lets requireRole authorise a request without a database read.
+// Ký payload ({ sub, role }) thành access token có hiệu lực 15 phút.
+// TTL ngắn vì JWT không trạng thái không thể thu hồi sau khi cấp; phiên đăng nhập dài hạn
+// được xử lý bằng cơ chế xoay vòng refresh token trong token.service. Gắn sẵn role vào payload
+// giúp middleware requireRole phân quyền mà không cần truy vấn DB.
 export function signAccessToken(payload: AccessPayload): string {
-    if (!jwtAccessSecret) throw new Error('Thiếu JWT_ACCESS_SECRET');
-    return jwt.sign(payload, jwtAccessSecret, { expiresIn: ACCESS_TOKEN_TTL, algorithm: ALGORITHM });
+  if (!jwtAccessSecret) {
+    throw new Error('Thiếu JWT_ACCESS_SECRET');
+  }
+
+  return jwt.sign(payload, jwtAccessSecret, {
+    expiresIn: ACCESS_TOKEN_TTL,
+    algorithm: ALGORITHM,
+  });
 }
 
-// Verifies a token's signature and expiry and returns its decoded payload. It deliberately
-// does not catch anything: `jsonwebtoken` throws `TokenExpiredError` or `JsonWebTokenError`
-// on failure, and the caller — middlewares/authenticate.js — converts both into the same
-// 401 so the client cannot distinguish an expired token from a forged one. Callers must
-// therefore always wrap this in try/catch rather than checking a return value.
+// Xác thực chữ ký cùng thời hạn của access token và trả về payload đã giải mã.
+// Cố ý không bắt lỗi tại đây: jsonwebtoken sẽ ném TokenExpiredError hoặc JsonWebTokenError,
+// để middlewares/authenticate quy cả hai về cùng mã 401 (client không phân biệt được token hết hạn hay giả mạo).
+// Caller bắt buộc phải bọc hàm này trong try/catch.
 export function verifyAccessToken(token: string): JwtPayload {
-    if (!jwtAccessSecret) throw new Error('Thiếu JWT_ACCESS_SECRET');
-    return jwt.verify(token, jwtAccessSecret, { algorithms: [ALGORITHM] }) as JwtPayload;
+  if (!jwtAccessSecret) {
+    throw new Error('Thiếu JWT_ACCESS_SECRET');
+  }
+
+  return jwt.verify(token, jwtAccessSecret, {
+    algorithms: [ALGORITHM],
+  }) as JwtPayload;
 }
 
-export default { signAccessToken, verifyAccessToken };
+export default {
+  signAccessToken,
+  verifyAccessToken,
+};

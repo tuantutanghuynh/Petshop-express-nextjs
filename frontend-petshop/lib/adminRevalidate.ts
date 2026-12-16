@@ -1,22 +1,34 @@
+// Hỗ trợ làm mới cache trang storefront sau khi admin lưu thay đổi dữ liệu.
+
 import { sharedRefresh } from './bffClient';
 
-// After an admin save, refresh the cached storefront pages that show it (POST /api/revalidate,
-// which checks with the backend that the session cookie belongs to an admin — ADR-029). Called
-// right after a successful authFetch, but the access cookie can run out in between (a photo upload, a
-// slow save): then the session is renewed through the shared queue and the call made once more. A
-// failure is only logged: the save itself succeeded, and the cache expires on its own within 5
-// minutes.
-export async function revalidateStorefront(tags: Array<'blog' | 'gallery' | 'products' | 'categories' | 'settings' | 'reviews'>): Promise<void> {
+// Gọi POST /api/revalidate để xoá cache các tag trang bán hàng tương ứng (route này tự kiểm tra
+// session cookie thuộc quyền admin với backend — ADR-029).
+// Thường được gọi ngay sau một authFetch thành công, nhưng access cookie vẫn có thể hết hạn
+// ở giữa chừng (upload ảnh, lưu chậm): khi đó sẽ làm mới phiên qua hàng đợi chung rồi gọi lại 1 lần.
+// Nếu thất bại chỉ ghi cảnh báo vì bản thân dữ liệu đã lưu thành công và cache sẽ tự hết hạn sau 5 phút.
+export async function revalidateStorefront(
+  tags: Array<'blog' | 'gallery' | 'products' | 'categories' | 'settings' | 'reviews'>,
+): Promise<void> {
   try {
-    const send = () => fetch('/api/revalidate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
-      body: JSON.stringify({ tags }),
-    });
+    const send = () =>
+      fetch('/api/revalidate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ tags }),
+      });
+
     let res = await send();
-    if ((res.status === 401 || res.status === 403) && (await sharedRefresh())) res = await send();
-    if (!res.ok) console.warn('revalidateStorefront: refresh refused', res.status);
+
+    // Nếu gặp 401/403 do cookie vừa hết hạn, thử refresh phiên dùng chung rồi gửi lại một lần.
+    if ((res.status === 401 || res.status === 403) && (await sharedRefresh())) {
+      res = await send();
+    }
+
+    if (!res.ok) {
+      console.warn('revalidateStorefront: refresh refused', res.status);
+    }
   } catch (err) {
     console.warn('revalidateStorefront: refresh failed', err);
   }

@@ -1,17 +1,20 @@
 'use client';
 
+// Danh sách liên kết điều hướng chính trên thanh header màn hình desktop.
+
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { isActive, type NavLink } from './navLinks';
 
-// Desktop menu links. Client component only for the current-page highlight; the links are plain
-// anchors in the server HTML, so crawlers see them.
+// Dùng client component chỉ để đánh dấu trang đang xem; các link vẫn là thẻ <a> chuẩn trong HTML server cho crawler.
 export function MainNav({ links }: { links: NavLink[] }) {
   const pathname = usePathname();
+
   return (
     <ul className="flex min-w-0 items-center gap-1 overflow-x-auto">
       {links.map((link) => {
         const active = isActive(pathname, link.href);
+
         return (
           <li key={link.href} className="shrink-0">
             <Link

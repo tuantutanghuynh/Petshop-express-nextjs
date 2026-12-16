@@ -1,20 +1,22 @@
-// Reasons recorded in "InventoryMovement" (ADR-007). Plain strings in the schema, so these constants
-// are the only thing keeping the column consistent.
+// Định nghĩa các hằng số lý do và loại biến động tồn kho lưu trong bảng InventoryMovement (ADR-007).
+// Vì cột trong schema là String thường nên mọi thao tác đọc/ghi phải dùng qua bộ hằng số này.
+
+// Lý do biến động tồn kho ghi nhận trong lịch sử kho.
 export const MOVEMENT_REASON = {
-  OPENING: 'OPENING', // stock a variant was created with
-  PURCHASE: 'PURCHASE', // goods received
-  DAMAGED: 'DAMAGED', // broken, expired, lost
-  RETURN: 'RETURN', // a customer brought goods back outside an order cancellation
-  OTHER: 'OTHER', // anything else; the note says what
-  STOCKTAKE: 'STOCKTAKE', // physical count minus system stock
-  SALE: 'SALE', // stock left with an order (COD checkout or confirmed bank transfer)
-  CANCEL_RESTOCK: 'CANCEL_RESTOCK', // a cancelled order whose stock had already left
+  OPENING: 'OPENING', // Tồn kho ban đầu khi tạo biến thể sản phẩm
+  PURCHASE: 'PURCHASE', // Nhập hàng mới vào kho
+  DAMAGED: 'DAMAGED', // Hàng hỏng, hết hạn hoặc thất thoát
+  RETURN: 'RETURN', // Khách trả hàng ngoài luồng huỷ đơn hàng
+  OTHER: 'OTHER', // Lý do khác (chi tiết ghi trong phần ghi chú)
+  STOCKTAKE: 'STOCKTAKE', // Chênh lệch kiểm kê thực tế so với hệ thống
+  SALE: 'SALE', // Xuất kho theo đơn hàng (COD hoặc đã xác nhận chuyển khoản)
+  CANCEL_RESTOCK: 'CANCEL_RESTOCK', // Hoàn kho khi huỷ đơn hàng đã trừ tồn trước đó
 } as const;
 
 export type MovementReason = (typeof MOVEMENT_REASON)[keyof typeof MOVEMENT_REASON];
 
-// Reasons an admin may pick for a manual delta. SALE, CANCEL_RESTOCK and OPENING are written only
-// by the system, so a manual adjustment can never be disguised as an order movement in reports.
+// Các lý do admin được phép chọn khi điều chỉnh tồn kho thủ công.
+// SALE, CANCEL_RESTOCK và OPENING chỉ do hệ thống ghi để tránh sai lệch báo cáo đơn hàng.
 export const ADJUST_REASONS = [
   MOVEMENT_REASON.PURCHASE,
   MOVEMENT_REASON.DAMAGED,
@@ -22,6 +24,14 @@ export const ADJUST_REASONS = [
   MOVEMENT_REASON.OTHER,
 ] as const;
 
-export const STOCK_MOVEMENT_TYPE = { ADJUST: 'ADJUST', STOCKTAKE: 'STOCKTAKE' } as const;
+// Phân loại thao tác biến động kho: điều chỉnh tăng/giảm (ADJUST) hoặc chốt số kiểm kê (STOCKTAKE).
+export const STOCK_MOVEMENT_TYPE = {
+  ADJUST: 'ADJUST',
+  STOCKTAKE: 'STOCKTAKE',
+} as const;
 
-export default { MOVEMENT_REASON, ADJUST_REASONS, STOCK_MOVEMENT_TYPE };
+export default {
+  MOVEMENT_REASON,
+  ADJUST_REASONS,
+  STOCK_MOVEMENT_TYPE,
+};

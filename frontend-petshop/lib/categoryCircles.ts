@@ -1,15 +1,21 @@
+// Quản lý cấu hình các vòng tròn "Tìm theo phân loại" trên trang chủ.
+// Dữ liệu được chỉnh sửa tại /admin/cau-hinh và lưu dạng JSON trong setting homepage_category_circles
+// (xem test/settings.test.ts); nếu chủ shop chưa lưu, hệ thống hiển thị 6 vòng tròn mặc định.
+
 import { isSafeHref } from './storefront';
 
-// "Tìm theo phân loại" circles on the homepage, edited in /admin/cau-hinh and stored as a JSON list in
-// homepage_category_circles (test/settings.test.ts). Each circle is a name, a link and an optional
-// image, so a circle can point at any category (Pate exists for dogs and for cats). Until the owner
-// saves a list, the six wireframe circles show.
 export const CATEGORY_CIRCLES_KEY = 'homepage_category_circles';
 export const MAX_CATEGORY_CIRCLES = 8;
 export const MAX_CIRCLE_LABEL = 40;
 
-export type CategoryCircle = { label: string; href: string; image: string | null };
+// Cấu trúc một vòng tròn phân loại hiển thị trên trang chủ (nhãn, đường dẫn, ảnh tuỳ chọn).
+export type CategoryCircle = {
+  label: string;
+  href: string;
+  image: string | null;
+};
 
+// 6 vòng tròn mặc định dùng khi cửa hàng chưa cấu hình danh sách riêng.
 export const DEFAULT_CATEGORY_CIRCLES: { label: string; href: string }[] = [
   { label: 'Mèo', href: '/danh-muc/meo' },
   { label: 'Chó', href: '/danh-muc/cho' },
@@ -19,23 +25,51 @@ export const DEFAULT_CATEGORY_CIRCLES: { label: string; href: string }[] = [
   { label: 'Sức khoẻ', href: '/danh-muc/cho-ve-sinh-suc-khoe' },
 ];
 
+// Chuẩn hoá giá trị chuỗi, trả về rỗng nếu không phải string.
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+
+// Chỉ chấp nhận URL ảnh dùng giao thức HTTPS.
 const httpsUrl = (v: unknown) => (text(v).startsWith('https://') ? text(v) : null);
 
-// legacyImages: homepage_category_images ({ slug: url }), the older per-category circle images;
-// they still dress the default Chó / Mèo circles.
-export function parseCategoryCircles(raw: string | undefined, legacyImages: Record<string, string>): CategoryCircle[] {
+// Đọc và lọc danh sách vòng tròn phân loại từ JSON setting; nếu trống hoặc lỗi thì dùng danh sách mặc định.
+// legacyImages là ảnh cũ từ homepage_category_images ({ slug: url }), vẫn dùng làm ảnh mặc định cho Chó / Mèo.
+export function parseCategoryCircles(
+  raw: string | undefined,
+  legacyImages: Record<string, string>,
+): CategoryCircle[] {
   let value: unknown;
+
   try {
     value = raw ? JSON.parse(raw) : undefined;
   } catch {
-    value = undefined; // malformed setting = not set
+    // Setting bị lỗi định dạng JSON thì xem như chưa thiết lập.
+    value = undefined;
   }
+
+  // Lọc các mục hợp lệ: nhãn trong giới hạn độ dài, đường dẫn an toàn và tối đa MAX_CATEGORY_CIRCLES mục.
   const saved = (Array.isArray(value) ? value : [])
     .filter((v): v is Record<string, unknown> => typeof v === 'object' && v !== null)
-    .map((v) => ({ label: text(v.label), href: text(v.href), image: httpsUrl(v.image) }))
-    .filter((c) => c.label.length > 0 && c.label.length <= MAX_CIRCLE_LABEL && c.href && isSafeHref(c.href))
+    .map((v) => ({
+      label: text(v.label),
+      href: text(v.href),
+      image: httpsUrl(v.image),
+    }))
+    .filter(
+      (c) =>
+        c.label.length > 0 &&
+        c.label.length <= MAX_CIRCLE_LABEL &&
+        c.href &&
+        isSafeHref(c.href),
+    )
     .slice(0, MAX_CATEGORY_CIRCLES);
-  if (saved.length > 0) return saved;
-  return DEFAULT_CATEGORY_CIRCLES.map((c) => ({ ...c, image: legacyImages[c.href.replace('/danh-muc/', '')] ?? null }));
+
+  if (saved.length > 0) {
+    return saved;
+  }
+
+  // Fallback về 6 vòng tròn mặc định, ghép thêm ảnh cũ theo slug nếu có.
+  return DEFAULT_CATEGORY_CIRCLES.map((c) => ({
+    ...c,
+    image: legacyImages[c.href.replace('/danh-muc/', '')] ?? null,
+  }));
 }

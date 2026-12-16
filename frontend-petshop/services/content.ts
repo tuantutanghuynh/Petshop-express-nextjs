@@ -1,106 +1,178 @@
+// Dịch vụ đọc nội dung công khai của cửa hàng: bài viết blog, thư viện ảnh, cài đặt chung,
+// thông tin liên hệ, mega menu, tài khoản ngân hàng và các trang nội dung tĩnh.
+
 import { apiFetch } from '../lib/apiClient';
 import { bankInfo, type BankInfo } from '../lib/orders';
-import { MEGA_MENU_SLUGS, megaMenuKey, parseMegaMenu, type MegaMenuExtras } from '../lib/megaMenu';
-import { CONTENT_PAGES, SETTING_KEYS, parseAnnouncements, type ContentPage } from '../lib/settings';
+import {
+  MEGA_MENU_SLUGS,
+  megaMenuKey,
+  parseMegaMenu,
+  type MegaMenuExtras,
+} from '../lib/megaMenu';
+import {
+  CONTENT_PAGES,
+  SETTING_KEYS,
+  parseAnnouncements,
+  type ContentPage,
+} from '../lib/settings';
 import { parseSocialLinks } from '../lib/storefront';
 import { ApiRequestError } from '../lib/apiClient';
-import type { BlogPost, GalleryItem, PageMeta, SiteSettings } from '../lib/types';
+import type {
+  BlogPost,
+  GalleryItem,
+  PageMeta,
+  SiteSettings,
+} from '../lib/types';
 
 const REVALIDATE_SECONDS = 300;
-const MAX_PAGE_SIZE = 50; // backend cap for GET /blog
+// Giới hạn pageSize tối đa phía backend cho GET /blog.
+const MAX_PAGE_SIZE = 50;
 
-// Public blog and gallery reads. Cached like the catalogue (5 minutes) and tagged, so the admin
-// pages can refresh them the moment something is published (POST /api/revalidate). They used
-// `cache: 'no-store'` before, because without that refresh a new post stayed invisible until the
-// cache expired.
+// Lấy danh sách bài viết công khai (tối đa 50 bài).
+// Được cache ISR 5 phút kèm tag để trang admin làm mới ngay khi xuất bản qua POST /api/revalidate.
 export async function getPostList(): Promise<BlogPost[]> {
-  const { data } = await apiFetch<BlogPost[], PageMeta>(`/blog?page=1&pageSize=${MAX_PAGE_SIZE}`, {
-    next: { revalidate: REVALIDATE_SECONDS, tags: ['blog'] },
-  });
+  const { data } = await apiFetch<BlogPost[], PageMeta>(
+    `/blog?page=1&pageSize=${MAX_PAGE_SIZE}`,
+    {
+      next: { revalidate: REVALIDATE_SECONDS, tags: ['blog'] },
+    },
+  );
   return data;
 }
 
-// A published post, or null when the API says it does not exist (404). Any other failure is
-// thrown: the page must not answer "not found" for a post that exists just because the API had a
-// bad moment — that would be a soft 404 telling search engines the article is gone.
+// Lấy chi tiết một bài viết đã xuất bản, hoặc trả null nếu API báo 404.
+// Mọi lỗi khác đều được ném ra thay vì trả null để tránh tạo soft 404 khi API gặp sự cố tạm thời
+// (khiến công cụ tìm kiếm hiểu nhầm bài viết đã bị xóa).
 export async function getPost(slug: string): Promise<BlogPost | null> {
   try {
-    const { data } = await apiFetch<BlogPost>(`/blog/${encodeURIComponent(slug)}`, {
-      next: { revalidate: REVALIDATE_SECONDS, tags: ['blog', `post:${slug}`] },
-    });
+    const { data } = await apiFetch<BlogPost>(
+      `/blog/${encodeURIComponent(slug)}`,
+      {
+        next: {
+          revalidate: REVALIDATE_SECONDS,
+          tags: ['blog', `post:${slug}`],
+        },
+      },
+    );
     return data;
   } catch (err) {
-    if (err instanceof ApiRequestError && err.status === 404) return null;
+    if (err instanceof ApiRequestError && err.status === 404) {
+      return null;
+    }
     throw err;
   }
 }
 
+// Số bài viết blog và ảnh thư viện mặc định trên mỗi trang.
 export const BLOG_PAGE_SIZE = 12;
 export const GALLERY_PAGE_SIZE = 24;
 
-// One page of published posts, optionally of one topic. null when the topic slug does not exist
-// (the page answers 404), never an empty page pretending the topic is real.
-export async function getPostPage(page: number, topic?: string): Promise<{ posts: BlogPost[]; total: number } | null> {
-  const params = new URLSearchParams({ page: String(page), pageSize: String(BLOG_PAGE_SIZE) });
-  if (topic) params.set('categorySlug', topic);
+// Lấy một trang bài viết công khai, có thể lọc theo chủ đề (topic).
+// Trả về null nếu slug chủ đề không tồn tại để trang đáp 404, không trả trang rỗng giả mạo chủ đề hợp lệ.
+export async function getPostPage(
+  page: number,
+  topic?: string,
+): Promise<{ posts: BlogPost[]; total: number } | null> {
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: String(BLOG_PAGE_SIZE),
+  });
+
+  if (topic) {
+    params.set('categorySlug', topic);
+  }
+
   try {
-    const { data, meta } = await apiFetch<BlogPost[], PageMeta>(`/blog?${params}`, {
-      next: { revalidate: REVALIDATE_SECONDS, tags: ['blog'] },
-    });
+    const { data, meta } = await apiFetch<BlogPost[], PageMeta>(
+      `/blog?${params}`,
+      {
+        next: { revalidate: REVALIDATE_SECONDS, tags: ['blog'] },
+      },
+    );
     return { posts: data, total: meta.total };
   } catch (err) {
-    if (err instanceof ApiRequestError && err.code === 'CATEGORY_NOT_FOUND') return null;
+    if (err instanceof ApiRequestError && err.code === 'CATEGORY_NOT_FOUND') {
+      return null;
+    }
     throw err;
   }
 }
 
-// One page of the gallery, in the admin's order (position).
-export async function getGalleryPage(page: number): Promise<{ items: GalleryItem[]; total: number }> {
-  const { data, meta } = await apiFetch<GalleryItem[], PageMeta>(`/gallery?page=${page}&pageSize=${GALLERY_PAGE_SIZE}`, {
-    next: { revalidate: REVALIDATE_SECONDS, tags: ['gallery'] },
-  });
+// Lấy một trang ảnh trong thư viện theo thứ tự sắp xếp (position) do admin cấu hình.
+export async function getGalleryPage(
+  page: number,
+): Promise<{ items: GalleryItem[]; total: number }> {
+  const { data, meta } = await apiFetch<GalleryItem[], PageMeta>(
+    `/gallery?page=${page}&pageSize=${GALLERY_PAGE_SIZE}`,
+    {
+      next: { revalidate: REVALIDATE_SECONDS, tags: ['gallery'] },
+    },
+  );
   return { items: data, total: meta.total };
 }
 
+// Lấy danh sách bài viết mới nhất theo số lượng giới hạn (dùng cho trang chủ / widget).
 export async function getLatestPosts(limit: number): Promise<BlogPost[]> {
-  const { data } = await apiFetch<BlogPost[], PageMeta>(`/blog?page=1&pageSize=${limit}`, {
-    next: { revalidate: REVALIDATE_SECONDS, tags: ['blog'] },
-  });
+  const { data } = await apiFetch<BlogPost[], PageMeta>(
+    `/blog?page=1&pageSize=${limit}`,
+    {
+      next: { revalidate: REVALIDATE_SECONDS, tags: ['blog'] },
+    },
+  );
   return data;
 }
 
-// Every published post's slug and updatedAt, for the sitemap. Walks all pages: the API caps a
-// page at 50, and the old sitemap silently stopped at the first 50 posts.
-export async function getAllPostEntries(): Promise<{ slug: string; updatedAt: string }[]> {
+// Duyệt qua toàn bộ các trang bài viết công khai để lấy slug và updatedAt cho sitemap
+// (API giới hạn tối đa 50 bài/trang nên cần phân trang lặp cho tới hết).
+export async function getAllPostEntries(): Promise<
+  { slug: string; updatedAt: string }[]
+> {
   const out: { slug: string; updatedAt: string }[] = [];
+
   for (let page = 1; ; page += 1) {
-    const { data, meta } = await apiFetch<BlogPost[], PageMeta>(`/blog?page=${page}&pageSize=${MAX_PAGE_SIZE}`, {
-      next: { revalidate: 3600, tags: ['blog'] },
-    });
+    const { data, meta } = await apiFetch<BlogPost[], PageMeta>(
+      `/blog?page=${page}&pageSize=${MAX_PAGE_SIZE}`,
+      {
+        next: { revalidate: 3600, tags: ['blog'] },
+      },
+    );
     out.push(...data.map((p) => ({ slug: p.slug, updatedAt: p.updatedAt })));
-    if (data.length === 0 || page * MAX_PAGE_SIZE >= meta.total) return out;
+
+    if (data.length === 0 || page * MAX_PAGE_SIZE >= meta.total) {
+      return out;
+    }
   }
 }
 
+// Đọc tập hợp giá trị cấu hình trang web theo danh sách khóa, có cache ISR theo tag `settings`.
 export async function getSettings(keys: string[]): Promise<SiteSettings> {
-  const { data } = await apiFetch<SiteSettings>(`/settings?keys=${keys.map(encodeURIComponent).join(',')}`, {
-    next: { revalidate: REVALIDATE_SECONDS, tags: ['settings'] },
-  });
+  const { data } = await apiFetch<SiteSettings>(
+    `/settings?keys=${keys.map(encodeURIComponent).join(',')}`,
+    {
+      next: { revalidate: REVALIDATE_SECONDS, tags: ['settings'] },
+    },
+  );
   return data;
 }
 
-// Banner and brands for each species mega menu. The menu also works without them, so a failure
-// logs and returns nothing instead of breaking the layout.
+// Lấy banner và danh sách thương hiệu nổi bật cho mega menu của từng nhóm thú cưng.
+// Menu vẫn hoạt động bình thường khi thiếu dữ liệu này nên lỗi chỉ được ghi log và trả về object rỗng.
 export async function getMegaMenus(): Promise<Record<string, MegaMenuExtras>> {
   try {
     const s = await getSettings(MEGA_MENU_SLUGS.map(megaMenuKey));
-    return Object.fromEntries(MEGA_MENU_SLUGS.map((slug) => [slug, parseMegaMenu(s[megaMenuKey(slug)])]));
+    return Object.fromEntries(
+      MEGA_MENU_SLUGS.map((slug) => [
+        slug,
+        parseMegaMenu(s[megaMenuKey(slug)]),
+      ]),
+    );
   } catch (err) {
     console.error('getMegaMenus: could not load menu settings', err);
     return {};
   }
 }
 
+// Thông tin liên hệ, mạng xã hội và thanh thông báo của cửa hàng.
 export type ShopInfo = {
   phone?: string;
   zalo?: string;
@@ -108,15 +180,22 @@ export type ShopInfo = {
   address?: string;
   hours?: string;
   socialLinks: string[];
-  // Announcement bar lines from /admin/cau-hinh, or null for the built-in defaults.
+  // Các dòng trên thanh thông báo cấu hình tại /admin/cau-hinh, hoặc null để dùng mặc định.
   announcements: string[] | null;
 };
 
-const SHOP_KEYS = ['shop_phone', 'shop_zalo', 'shop_email', 'shop_address', 'shop_hours', 'shop_social_links', SETTING_KEYS.announcements];
+const SHOP_KEYS = [
+  'shop_phone',
+  'shop_zalo',
+  'shop_email',
+  'shop_address',
+  'shop_hours',
+  'shop_social_links',
+  SETTING_KEYS.announcements,
+];
 
-// Contact details shown in the header, footer and Organization JSON-LD. Used by the root layout,
-// so a failure here must not take every page down: it logs and returns no details, and the
-// chrome simply leaves those lines out.
+// Lấy thông tin cửa hàng hiển thị ở header, footer và dữ liệu cấu trúc Organization JSON-LD.
+// Vì được gọi ở root layout nên lỗi không được làm sập toàn trang: chỉ ghi log và trả dữ liệu tối thiểu.
 export async function getShopInfo(): Promise<ShopInfo> {
   try {
     const s = await getSettings(SHOP_KEYS);
@@ -135,23 +214,29 @@ export async function getShopInfo(): Promise<ShopInfo> {
   }
 }
 
-// Account for bank transfers, or null — then checkout offers COD only (lib/orders.ts bankInfo).
-// A failure is logged and treated as "not configured": better no transfer option than a wrong one.
+// Lấy thông tin tài khoản chuyển khoản ngân hàng; trả về null nếu chưa cấu hình (khi đó checkout chỉ hiện COD).
+// Nếu đọc cấu hình lỗi thì ghi log và xem như chưa cấu hình để tránh hiển thị sai thông tin chuyển khoản.
 export async function getBankInfo(): Promise<BankInfo | null> {
   try {
-    return bankInfo(await getSettings(['bank_name', 'bank_account', 'bank_holder']));
+    return bankInfo(
+      await getSettings(['bank_name', 'bank_account', 'bank_holder']),
+    );
   } catch (err) {
     console.error('getBankInfo: could not load bank settings', err);
     return null;
   }
 }
 
-// Owner-written pages that have text (CONTENT_PAGES), with their Markdown. Used by the pages, the
-// footer links and the sitemap; an empty page is simply absent.
-export async function getContentPages(): Promise<Array<ContentPage & { markdown: string }>> {
+// Lấy các trang nội dung do chủ shop biên soạn (CONTENT_PAGES) kèm Markdown.
+// Chỉ giữ lại các trang có nội dung để dùng cho trang tĩnh, liên kết footer và sitemap.
+export async function getContentPages(): Promise<
+  Array<ContentPage & { markdown: string }>
+> {
   try {
     const s = await getSettings(CONTENT_PAGES.map((p) => p.key));
-    return CONTENT_PAGES.flatMap((p) => (s[p.key]?.trim() ? [{ ...p, markdown: s[p.key] }] : []));
+    return CONTENT_PAGES.flatMap((p) => (
+      s[p.key]?.trim() ? [{ ...p, markdown: s[p.key] }] : []
+    ));
   } catch (err) {
     console.error('getContentPages: could not load page texts', err);
     return [];

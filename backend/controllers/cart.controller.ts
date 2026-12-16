@@ -1,3 +1,7 @@
+// Controller quản lý giỏ hàng (mỗi người dùng có một giỏ riêng cho từng brand).
+// Giỏ chỉ lưu biến thể và số lượng, không lưu giá: giá luôn được đọc lại từ DB mỗi lần xem giỏ
+// và khi đặt hàng để tránh giữ giá cũ.
+
 import crypto from 'crypto';
 import type { Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
@@ -8,35 +12,37 @@ import { sendSuccess } from '../utils/ApiResponse';
 import { PRODUCT_STATUS } from '../constants/product';
 import { hasProduct } from '../utils/orderItems';
 
-// Upper bound for one cart line, matching the `max: 99` rule in routes/cart.route.ts.
+// Số lượng tối đa cho một dòng sản phẩm, khớp với ràng buộc `max: 99` ở routes/cart.route.ts.
 const MAX_LINE_QUANTITY = 99;
 
-// Different products in one cart. Checkout locks and updates every one of them inside a single
-// transaction, so the list must have an end; no real basket in this shop comes close.
+// Số dòng sản phẩm khác nhau tối đa trong một giỏ (checkout cần khóa và cập nhật toàn bộ các
+// dòng này trong một transaction nên cần giới hạn chặn trên).
 const MAX_CART_LINES = 50;
 
-// The shopping cart, one per user per brand. A cart row stores only which variant and how many —
-// never a price. Prices are read back from the database on every display and again when the order
-// is placed, so a cart left open for a week can never lock in yesterday's price.
-
-// Loads the caller's cart for the current brand, or an empty shell if they have none yet, and
-// recomputes every line total from today's prices. Each line carries its own warnings instead of
-// failing the whole request: a cart holding one sold-out item should still render, with that item
-// flagged, rather than returning an error and showing the customer nothing. Availability is
-// `stockQuantity - reservedQuantity`, because units held for someone else's pending order are not
-// ours to sell. `hasIssues` lets the storefront disable the checkout button without re-scanning
-// every line itself.
+// Lấy giỏ hàng hiện tại của người dùng theo brand (trả về giỏ rỗng nếu chưa có) và tính lại
+// thành tiền theo giá mới nhất. Mỗi dòng tự gắn cảnh báo thay vì làm lỗi cả request để giao diện
+// vẫn hiển thị được giỏ hàng; `hasIssues` giúp frontend khóa nút thanh toán mà không cần tự duyệt.
 export const getCart = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.user || !req.brand) throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa xác thực');
+  if (!req.user || !req.brand) {
+    throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa xác thực');
+  }
 
   const cart = await prisma.cart.findUnique({
-    where: { userId_brandSlug: { userId: req.user.id, brandSlug: req.brand.slug } },
+    where: {
+      userId_brandSlug: { userId: req.user.id, brandSlug: req.brand.slug },
+    },
     include: {
       items: {
         orderBy: { createdAt: 'asc' },
         include: {
           variant: {
-            include: { product: { include: { images: { orderBy: { position: 'asc' }, take: 1 } } } },
+            include: {
+              product: {
+                include: {
+                  images: { orderBy: { position: 'asc' }, take: 1 },
+                },
+              },
+            },
           },
         },
       },
@@ -44,17 +50,28 @@ export const getCart = asyncHandler(async (req: Request, res: Response) => {
   });
 
   if (!cart) {
-    return sendSuccess(res, { id: null, brandSlug: req.brand.slug, items: [], subtotal: 0, hasIssues: false });
+    return sendSuccess(res, {
+      id: null,
+      brandSlug: req.brand.slug,
+      items: [],
+      subtotal: 0,
+      hasIssues: false,
+    });
   }
 
   const items = cart.items.filter(hasProduct).map((item) => {
     const { variant } = item;
+    // Tồn kho khả dụng trừ đi phần đang được giữ chỗ (reservedQuantity) cho các đơn chờ xử lý khác.
     const available = variant.stockQuantity - variant.reservedQuantity;
     const warnings: string[] = [];
 
-    if (variant.product.status !== PRODUCT_STATUS.ACTIVE) warnings.push('UNAVAILABLE');
-    else if (available <= 0) warnings.push('OUT_OF_STOCK');
-    else if (item.quantity > available) warnings.push('INSUFFICIENT_STOCK');
+    if (variant.product.status !== PRODUCT_STATUS.ACTIVE) {
+      warnings.push('UNAVAILABLE');
+    } else if (available <= 0) {
+      warnings.push('OUT_OF_STOCK');
+    } else if (item.quantity > available) {
+      warnings.push('INSUFFICIENT_STOCK');
+    }
 
     return {
       id: item.id,
@@ -86,45 +103,42 @@ export const getCart = asyncHandler(async (req: Request, res: Response) => {
   });
 });
 
-// Adds a variant to the cart, creating the cart on first use. Stock is checked leniently here —
-// exceeding it is reported back as a warning rather than refused — because the real check belongs
-// at checkout, where stock is actually reserved. Blocking now would be both too strict (the item
-// may be restocked before they pay) and not strict enough (stock can sell out between now and
-// checkout anyway), so only one of the two checks can be trusted, and it is the later one.
-// Adding a variant that is already in the cart increments the existing line rather than creating a
-// duplicate, which is what the unique index on (cartId, variantId) enforces.
+// Thêm một biến thể vào giỏ hàng (tự tạo giỏ nếu chưa có, cộng dồn nếu biến thể đã nằm trong giỏ).
+// Tồn kho chỉ trả về cảnh báo mềm ở bước này vì bước kiểm tra và giữ tồn kho chính thức diễn ra
+// lúc checkout.
 export const addItem = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.user || !req.brand) throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa xác thực');
+  if (!req.user || !req.brand) {
+    throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa xác thực');
+  }
+
   const { variantId } = req.body;
-  // The route accepts "2" as well as 2 (isInt); the raw INSERT below needs a real integer.
+  // Route validator (isInt) chấp nhận cả chuỗi số như "2", nhưng câu INSERT raw cần số nguyên thật.
   const quantity = Number(req.body.quantity ?? 1);
 
   const variant = await prisma.productVariant.findUnique({
     where: { id: variantId },
     include: { product: true },
   });
-  if (!variant || !hasProduct({ variant })) throw new ApiError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy biến thể sản phẩm');
+  if (!variant || !hasProduct({ variant })) {
+    throw new ApiError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy biến thể sản phẩm');
+  }
 
   if (variant.product.status !== PRODUCT_STATUS.ACTIVE) {
     throw new ApiError(409, 'PRODUCT_UNAVAILABLE', 'Sản phẩm hiện không bán');
   }
 
-  // A variant from another brand must never land in this cart, or the petshop storefront could be
-  // used to buy pottery by posting a guessed id.
+  // Chặn thêm biến thể thuộc brand khác vào giỏ hiện tại để tránh mua nhầm hàng sang brand khác.
   if (!req.brand.categoryIds.includes(variant.product.categoryId)) {
     throw new ApiError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy biến thể sản phẩm');
   }
 
   const userId = req.user.id;
   const brandSlug = req.brand.slug;
-  // Both writes are single `INSERT … ON CONFLICT` statements rather than Prisma's upsert. Prisma's
-  // upsert is a SELECT followed by an INSERT, so a customer tapping "add" several times on a slow
-  // connection sent concurrent first-adds that all saw "no cart yet", all inserted, and all but one
-  // died on the unique index. ON CONFLICT lets PostgreSQL resolve that race inside one statement.
-  //
-  // One transaction, because writing the cart row also locks it: a checkout of this cart then runs
-  // wholly before or wholly after the add. Between two separate statements it could read the old
-  // quantity, let the add raise it, and then empty the cart — the added units were gone.
+
+  // Dùng `INSERT ... ON CONFLICT` trong cùng một transaction thay vì Prisma upsert (vốn là SELECT
+  // rồi INSERT dễ đụng unique index khi người dùng bấm thêm nhiều lần song song trên mạng chậm).
+  // Ghi vào dòng Cart cũng đồng thời khóa dòng này để tuần tự hóa với luồng checkout, tránh trường
+  // hợp checkout đọc giỏ cũ rồi xóa sạch sau khi lệnh add vừa cộng thêm số lượng.
   const item = await prisma.$transaction(async (tx) => {
     const [cart] = await tx.$queryRaw<{ id: string }[]>`
       INSERT INTO "Cart" ("id", "userId", "brandSlug", "updatedAt")
@@ -132,13 +146,19 @@ export const addItem = asyncHandler(async (req: Request, res: Response) => {
       ON CONFLICT ("userId", "brandSlug") DO UPDATE SET "updatedAt" = now()
       RETURNING "id"`;
 
-    const otherLines = await tx.cartItem.count({ where: { cartId: cart.id, variantId: { not: variantId } } });
+    const otherLines = await tx.cartItem.count({
+      where: { cartId: cart.id, variantId: { not: variantId } },
+    });
     if (otherLines >= MAX_CART_LINES) {
-      throw new ApiError(409, 'CART_FULL', `Giỏ hàng chỉ chứa tối đa ${MAX_CART_LINES} sản phẩm khác nhau`);
+      throw new ApiError(
+        409,
+        'CART_FULL',
+        `Giỏ hàng chỉ chứa tối đa ${MAX_CART_LINES} sản phẩm khác nhau`,
+      );
     }
 
-    // LEAST keeps the 99-per-line cap on the accumulated quantity too. The route only caps a single
-    // request, so "add 99" twice used to produce a line of 198.
+    // Dùng LEAST để giới hạn tối đa 99 sản phẩm trên cả tổng cộng dồn (tránh bấm thêm 99 hai lần
+    // thành 198 do validator route chỉ kiểm tra từng request riêng lẻ).
     const [line] = await tx.$queryRaw<{ id: string; quantity: number }[]>`
       INSERT INTO "CartItem" ("id", "cartId", "variantId", "quantity")
       VALUES (${crypto.randomUUID()}, ${cart.id}, ${variantId}, ${quantity})
@@ -151,40 +171,53 @@ export const addItem = asyncHandler(async (req: Request, res: Response) => {
   const available = variant.stockQuantity - variant.reservedQuantity;
   const warning = item.quantity > available ? 'INSUFFICIENT_STOCK' : null;
 
-  sendSuccess(res, { id: item.id, quantity: item.quantity, available, warning }, null, 201);
+  sendSuccess(
+    res,
+    { id: item.id, quantity: item.quantity, available, warning },
+    null,
+    201,
+  );
 });
 
-// Sets a line to an exact quantity, used by the stepper control in the cart page. The line is
-// fetched through its cart so a crafted id belonging to somebody else's cart answers 404 rather
-// than letting one customer edit another's basket. Quantity is replaced, not incremented, because
-// the client sends the value it wants to end up with; incrementing here would double up whenever a
-// request is retried after a flaky connection.
-// Locks the caller's cart row for the rest of the transaction — the lock createOrder takes before
-// reading the cart. Every write to an existing cart line goes through it, so line edits and a
-// checkout of the same cart are serialised instead of interleaved.
-async function lockCart(tx: Prisma.TransactionClient, userId: string, brandSlug: string): Promise<void> {
+// Khóa dòng Cart của người dùng (`FOR UPDATE`) trong transaction hiện tại — trùng với khóa mà
+// createOrder dùng trước khi đọc giỏ, giúp tuần tự hóa thao tác sửa/xóa dòng với luồng checkout.
+async function lockCart(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  brandSlug: string,
+): Promise<void> {
   await tx.$queryRaw`SELECT "id" FROM "Cart" WHERE "userId" = ${userId} AND "brandSlug" = ${brandSlug} FOR UPDATE`;
 }
 
+// Đặt lại chính xác số lượng cho một dòng trong giỏ (thay thế thay vì cộng dồn để an toàn khi
+// client retry). Dòng luôn được tra cứu gắn với giỏ của người dùng hiện tại để tránh sửa nhầm giỏ
+// của tài khoản khác.
 export const updateItem = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.user || !req.brand) throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa xác thực');
+  if (!req.user || !req.brand) {
+    throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa xác thực');
+  }
+
   const { quantity } = req.body;
   const id = req.params.id as string;
   const { userId, brandSlug } = { userId: req.user.id, brandSlug: req.brand.slug };
 
   const { item, updated } = await prisma.$transaction(async (tx) => {
-    // Take the same cart row lock checkout takes. Without it, a quantity change landing while a
-    // checkout runs was applied to a line the checkout had already read: the order kept the old
-    // quantity, the line was then deleted with the cart, and the customer's "3" simply vanished.
-    // With the lock this waits for the checkout; if the line became part of the order it is gone,
-    // and the honest answer is 404 rather than a 200 nobody will ever see the effect of.
+    // Khóa dòng Cart trước để chờ nếu checkout đang chạy: tránh trường hợp cập nhật số lượng vào
+    // dòng mà checkout đã đọc xong rồi bị xóa mất. Nếu checkout đã lấy dòng đó thì trả về 404.
     await lockCart(tx, userId, brandSlug);
+
     const item = await tx.cartItem.findFirst({
       where: { id, cart: { userId, brandSlug } },
       include: { variant: true },
     });
-    if (!item) throw new ApiError(404, 'CART_ITEM_NOT_FOUND', 'Không tìm thấy sản phẩm trong giỏ');
-    const updated = await tx.cartItem.update({ where: { id: item.id }, data: { quantity } });
+    if (!item) {
+      throw new ApiError(404, 'CART_ITEM_NOT_FOUND', 'Không tìm thấy sản phẩm trong giỏ');
+    }
+
+    const updated = await tx.cartItem.update({
+      where: { id: item.id },
+      data: { quantity },
+    });
     return { item, updated };
   });
 
@@ -194,22 +227,27 @@ export const updateItem = asyncHandler(async (req: Request, res: Response) => {
   sendSuccess(res, { id: updated.id, quantity: updated.quantity, available, warning });
 });
 
-// Removes one line from the cart. Like `updateItem`, the lookup is scoped to the caller's own cart
-// so the id alone is not enough to delete somebody else's line. Deleting the last item leaves an
-// empty cart row rather than removing it, which keeps the next `addItem` from having to recreate
-// one and costs a single unused row per user.
+// Xóa một dòng sản phẩm khỏi giỏ hàng của người dùng hiện tại.
+// Xóa dòng cuối cùng vẫn giữ lại bản ghi Cart rỗng để lần thêm sau không phải tạo mới.
 export const removeItem = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.user || !req.brand) throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa xác thực');
+  if (!req.user || !req.brand) {
+    throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa xác thực');
+  }
+
   const id = req.params.id as string;
   const { userId, brandSlug } = { userId: req.user.id, brandSlug: req.brand.slug };
 
   await prisma.$transaction(async (tx) => {
-    // Same lock as updateItem: a removal racing a checkout either happens before the checkout reads
-    // the cart (the item is not ordered) or after it (the line is gone → 404). Previously it could
-    // answer "removed" while the item still went into the order.
+    // Khóa dòng Cart giống updateItem để tránh race condition với checkout: hoặc xóa trước khi
+    // đơn đọc giỏ (món hàng không vào đơn), hoặc sau khi checkout xong (món đã mất -> trả 404).
     await lockCart(tx, userId, brandSlug);
-    const { count } = await tx.cartItem.deleteMany({ where: { id, cart: { userId, brandSlug } } });
-    if (count === 0) throw new ApiError(404, 'CART_ITEM_NOT_FOUND', 'Không tìm thấy sản phẩm trong giỏ');
+
+    const { count } = await tx.cartItem.deleteMany({
+      where: { id, cart: { userId, brandSlug } },
+    });
+    if (count === 0) {
+      throw new ApiError(404, 'CART_ITEM_NOT_FOUND', 'Không tìm thấy sản phẩm trong giỏ');
+    }
   });
 
   sendSuccess(res, { message: 'Đã xoá khỏi giỏ hàng' });

@@ -1,11 +1,17 @@
-// Description outlines for the product form (test/productTemplates.test.ts). H2 sections, so the
-// page reads answer-first and every part is visible (no tabs hiding content, .claude/rules/seo.md).
-// Lines to fill in start with ✎; the form refuses to save while one is left, so a hint can never be
-// published as if it were product information. No tables: the rich editor cannot hold them.
+// Khung mẫu mô tả sản phẩm dạng Markdown cho form quản trị (thức ăn, phụ kiện).
+// Dùng các mục H2 hiển thị trực tiếp để tối ưu đọc nhanh và SEO (không ẩn nội dung trong tab theo .claude/rules/seo.md).
+// Không dùng bảng vì trình soạn thảo rich text không hỗ trợ.
+
+// Ký tự đánh dấu các dòng gợi ý cần điền; form sẽ chặn lưu nếu vẫn còn sót ký tự này.
 export const TEMPLATE_HINT = '✎';
 
-export type DescriptionTemplate = { key: string; label: string; markdown: string };
+export type DescriptionTemplate = {
+  key: string;
+  label: string;
+  markdown: string;
+};
 
+// Danh sách các khung mô tả có sẵn để quản trị viên chèn nhanh vào mô tả sản phẩm.
 export const DESCRIPTION_TEMPLATES: DescriptionTemplate[] = [
   {
     key: 'food',
@@ -61,9 +67,11 @@ export const DESCRIPTION_TEMPLATES: DescriptionTemplate[] = [
   },
 ];
 
-// An empty description gets the outline; existing text keeps its place and the outline goes below.
+// Áp dụng khung mẫu vào nội dung hiện tại: nếu đang trống thì thay bằng khung,
+// nếu đã có chữ thì giữ nguyên nội dung cũ và nối khung mẫu xuống bên dưới.
 export function applyTemplate(current: string, template: string): string {
   return current.trim() ? `${current.trimEnd()}\n\n${template}` : template;
 }
 
+// Kiểm tra nội dung mô tả có còn sót dòng gợi ý (ký tự ✎) chưa được điền hay không.
 export const hasTemplateHints = (text: string): boolean => text.includes(TEMPLATE_HINT);

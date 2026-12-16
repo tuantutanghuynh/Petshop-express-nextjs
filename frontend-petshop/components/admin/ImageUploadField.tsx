@@ -1,33 +1,58 @@
 'use client';
 
+// Trường chọn và tải một ảnh lên Cloudinary dùng trong các form quản trị, có xem trước ảnh hiện tại.
+
 import Image from 'next/image';
 import { useState, type ChangeEvent } from 'react';
 import { uploadAdminImage } from '../../lib/adminUpload';
 import { imageSrc } from '../../lib/storefront';
 
-type Props = { name: string; label: string; value: string; error?: string; hint?: string; onChange: (url: string) => void; onUploading?: (busy: boolean) => void };
+type Props = {
+  name: string;
+  label: string;
+  value: string;
+  error?: string;
+  hint?: string;
+  onChange: (url: string) => void;
+  onUploading?: (busy: boolean) => void;
+};
 
-// One image for a form (gallery photo, post cover): uploads to POST /uploads/image (Cloudinary) and
-// hands back the URL; the form saves it with the rest. A preview shows what is set. The file input
-// carries `name` so focusFirstError can land on this field.
-export function ImageUploadField({ name, label, value, error, hint, onChange, onUploading }: Props) {
+// Upload một ảnh (ảnh thư viện, ảnh bìa bài viết...) qua POST /uploads/image rồi trả URL về cho form lưu.
+// Input file giữ thuộc tính `name` để hàm focusFirstError có thể focus vào đúng trường này khi báo lỗi.
+export function ImageUploadField({
+  name,
+  label,
+  value,
+  error,
+  hint,
+  onChange,
+  onUploading,
+}: Props) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const id = `f-${name}`;
   const src = imageSrc(value);
   const message = uploadError ?? error;
 
+  // Xử lý sự kiện chọn file ảnh và gọi API upload lên Cloudinary.
   async function onFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    e.target.value = ''; // picking the same file again still fires onChange
-    if (!file) return;
+    // Xoá giá trị input để nếu người dùng chọn lại đúng file cũ thì sự kiện onChange vẫn chạy.
+    e.target.value = '';
+    if (!file) {
+      return;
+    }
+
     setUploadError(null);
     setUploading(true);
     onUploading?.(true);
     try {
       const res = await uploadAdminImage(file);
-      if (res.error || !res.data) setUploadError(res.error?.message || 'Chưa tải được ảnh lên.');
-      else onChange(res.data.url);
+      if (res.error || !res.data) {
+        setUploadError(res.error?.message || 'Chưa tải được ảnh lên.');
+      } else {
+        onChange(res.data.url);
+      }
     } catch {
       setUploadError('Chưa tải được ảnh lên. Kiểm tra mạng rồi thử lại.');
     } finally {
@@ -41,18 +66,46 @@ export function ImageUploadField({ name, label, value, error, hint, onChange, on
       <span className="text-sm font-bold text-ink">{label}</span>
       {src ? (
         <div className="relative aspect-[4/3] w-full max-w-sm overflow-hidden rounded-card border border-line bg-surface-alt">
-          <Image src={src} alt="" fill sizes="(min-width: 768px) 384px, 100vw" className="object-contain" />
+          <Image
+            src={src}
+            alt=""
+            fill
+            sizes="(min-width: 768px) 384px, 100vw"
+            className="object-contain"
+          />
         </div>
       ) : (
-        <p className="grid aspect-[4/3] w-full max-w-sm place-items-center rounded-card border border-dashed border-line text-sm text-muted">Chưa có ảnh</p>
+        <p className="grid aspect-[4/3] w-full max-w-sm place-items-center rounded-card border border-dashed border-line text-sm text-muted">
+          Chưa có ảnh
+        </p>
       )}
-      <label htmlFor={id} className={`inline-flex min-h-11 w-fit cursor-pointer items-center rounded-full border border-brand-ink px-5 font-bold text-brand-ink focus-within:outline-2 ${uploading ? 'opacity-60' : ''}`}>
+      <label
+        htmlFor={id}
+        className={`inline-flex min-h-11 w-fit cursor-pointer items-center rounded-full border border-brand-ink px-5 font-bold text-brand-ink focus-within:outline-2 ${uploading ? 'opacity-60' : ''}`}
+      >
         {uploading ? 'Đang tải ảnh lên…' : src ? 'Đổi ảnh' : 'Chọn ảnh'}
-        <input id={id} name={name} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploading} onChange={(e) => void onFile(e)}
-          aria-invalid={message ? true : undefined} aria-describedby={message ? `${id}-error` : hint ? `${id}-hint` : undefined} />
+        <input
+          id={id}
+          name={name}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          disabled={uploading}
+          onChange={(e) => void onFile(e)}
+          aria-invalid={message ? true : undefined}
+          aria-describedby={message ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        />
       </label>
-      {hint && <p id={`${id}-hint`} className="text-xs text-muted">{hint}</p>}
-      {message && <p id={`${id}-error`} className="text-sm text-pink-ink">{message}</p>}
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs text-muted">
+          {hint}
+        </p>
+      )}
+      {message && (
+        <p id={`${id}-error`} className="text-sm text-pink-ink">
+          {message}
+        </p>
+      )}
     </div>
   );
 }

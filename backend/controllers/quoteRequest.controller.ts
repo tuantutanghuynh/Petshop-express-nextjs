@@ -1,3 +1,6 @@
+// Controller xử lý yêu cầu tư vấn mua hàng: khách chọn sản phẩm, để lại thông tin để nhân viên gọi chốt đơn.
+// Không có thanh toán, không trừ kho hay giữ hàng nên không dùng transaction và không thao tác lên tồn kho.
+
 import type { Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import prisma from '../services/prisma';
@@ -7,10 +10,6 @@ import { sendSuccess } from '../utils/ApiResponse';
 import { hasProduct } from '../utils/orderItems';
 import { parsePagination } from '../utils/pagination';
 import { MAX_DB_INT, PRODUCT_STATUS } from '../constants/product';
-
-// Yêu cầu tư vấn mua hàng: khách chọn sản phẩm, để lại số điện thoại, nhân viên gọi lại và
-// chốt đơn thủ công. Không có thanh toán, không trừ kho, không giữ hàng — nên ở đây không có
-// transaction và không có bất kỳ thao tác nào lên tồn kho.
 
 export const QUOTE_STATUS = {
   NEW: 'NEW',
@@ -22,29 +21,41 @@ export type QuoteStatus = (typeof QUOTE_STATUS)[keyof typeof QUOTE_STATUS];
 
 const MAX_ITEMS = 50;
 
-// The only accepted status values. A whitelist rather than `status in QUOTE_STATUS`: the `in`
-// operator also sees Object.prototype, so "toString" or "constructor" passed and were written to
-// the status column.
+// Danh sách trắng các trạng thái hợp lệ.
+// Không dùng `status in QUOTE_STATUS` vì toán tử `in` khớp cả thuộc tính trên Object.prototype
+// (ví dụ "toString", "constructor"), từng gây lọt dữ liệu sai vào cột status.
 const QUOTE_STATUS_VALUES: readonly string[] = Object.values(QUOTE_STATUS);
-const isQuoteStatus = (v: unknown): v is QuoteStatus => typeof v === 'string' && QUOTE_STATUS_VALUES.includes(v);
+const isQuoteStatus = (v: unknown): v is QuoteStatus =>
+  typeof v === 'string' && QUOTE_STATUS_VALUES.includes(v);
 
-// Trimmed text, or '' for anything that is not a string. This endpoint is public and has no
-// express-validator chain, so a field posted as a number or array used to reach `.trim()` and
-// crash the request with a 500 instead of the 400 below.
+// Chuẩn hóa chuỗi đã trim, trả về '' nếu không phải kiểu string.
+// Endpoint công khai không đi qua express-validator, nên cần chặn trường hợp client gửi số/mảng gây lỗi 500 ở `.trim()`.
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
-// One requested line, or null for anything that is not `{ variantId: string }`. The quantity is a
-// whole number from 1 to 99 whatever was sent.
+// Trích xuất một dòng sản phẩm hợp lệ (`{ variantId, quantity }`), trả về null nếu sai định dạng.
+// Số lượng luôn được ép thành số nguyên trong khoảng từ 1 đến 99.
 function requestedItem(raw: unknown): { variantId: string; quantity: number } | null {
-  if (typeof raw !== 'object' || raw === null) return null;
+  if (typeof raw !== 'object' || raw === null) {
+    return null;
+  }
+
   const { variantId, quantity } = raw as { variantId?: unknown; quantity?: unknown };
-  if (typeof variantId !== 'string' || !variantId) return null;
-  return { variantId, quantity: Math.min(Math.max(Math.floor(Number(quantity)) || 1, 1), 99) };
+  if (typeof variantId !== 'string' || !variantId) {
+    return null;
+  }
+
+  return {
+    variantId,
+    quantity: Math.min(Math.max(Math.floor(Number(quantity)) || 1, 1), 99),
+  };
 }
 
-// Nhận yêu cầu từ khách vãng lai.
+// Nhận yêu cầu tư vấn từ khách vãng lai hoặc người dùng đã đăng nhập.
 export const submit = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.brand) throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  if (!req.brand) {
+    throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  }
+
   const { items, website_url } = req.body;
   const customerName = text(req.body.customerName);
   const phone = text(req.body.phone);
@@ -52,7 +63,8 @@ export const submit = asyncHandler(async (req: Request, res: Response) => {
   const email = text(req.body.email);
   const note = text(req.body.note);
 
-  // Bot điền vào trường ẩn -> trả 200 giả rồi vứt đi. Báo lỗi tử tế chỉ dạy bot lần sau né.
+  // Trường honeypot chống spam: nếu bot điền vào trường ẩn thì trả 201 giả rồi bỏ qua,
+  // tránh báo lỗi cụ thể khiến bot học cách né.
   if (website_url) {
     return sendSuccess(res, { message: 'Đã nhận yêu cầu tư vấn.' }, null, 201);
   }
@@ -74,22 +86,36 @@ export const submit = asyncHandler(async (req: Request, res: Response) => {
     throw new ApiError(400, 'EMPTY_ITEMS', 'Chưa có sản phẩm nào trong yêu cầu.');
   }
 
+  // Chỉ lấy biến thể thuộc sản phẩm đang bán (ACTIVE) của đúng thương hiệu hiện tại.
+  // Dữ liệu snapshot sẽ hiển thị lại ở GET /mine, nên cần chặn lộ tên/giá sản phẩm nháp khi biết id.
   const variants = await prisma.productVariant.findMany({
-    // Only what this storefront is selling right now: the answer is shown back to the sender
-    // (GET /mine), so a draft's name and price would otherwise be readable by anyone with its id.
     where: {
       id: { in: [...new Set(requested.map((i) => i.variantId))] },
-      product: { status: PRODUCT_STATUS.ACTIVE, categoryId: { in: req.brand.categoryIds } },
+      product: {
+        status: PRODUCT_STATUS.ACTIVE,
+        categoryId: { in: req.brand.categoryIds },
+      },
     },
-    include: { product: { include: { images: { orderBy: { position: 'asc' }, take: 1 } } } },
+    include: {
+      product: {
+        include: {
+          images: { orderBy: { position: 'asc' }, take: 1 },
+        },
+      },
+    },
   });
 
-  const byId = new Map(variants.filter((variant) => hasProduct({ variant })).map((v) => [v.id, v]));
+  const byId = new Map(
+    variants.filter((variant) => hasProduct({ variant })).map((v) => [v.id, v])
+  );
 
+  // Lưu snapshot thông tin và giá sản phẩm tại thời điểm khách gửi yêu cầu.
   const snapshot = requested
     .map(({ variantId, quantity }) => {
       const variant = byId.get(variantId);
-      if (!variant) return null;
+      if (!variant) {
+        return null;
+      }
 
       const variantAttrs = (variant.variantAttributes as Record<string, unknown> | null) ?? {};
       return {
@@ -126,21 +152,31 @@ export const submit = asyncHandler(async (req: Request, res: Response) => {
   sendSuccess(res, { id: created.id, createdAt: created.createdAt }, null, 201);
 });
 
-// Danh sách yêu cầu của chính người đang đăng nhập, cho trang cá nhân.
+// Lấy danh sách yêu cầu tư vấn của người dùng đang đăng nhập (hiển thị ở trang cá nhân).
 export const listMine = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.user || !req.brand) throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa xác thực');
+  if (!req.user || !req.brand) {
+    throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa xác thực');
+  }
+
   const rows = await prisma.quoteRequest.findMany({
     where: { userId: req.user.id, brandSlug: req.brand.slug },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: 50,
   });
 
-  sendSuccess(res, rows.map(({ finalAmount, ...rest }) => rest));
+  // Ẩn trường doanh thu nội bộ (finalAmount) trước khi trả về cho khách hàng.
+  sendSuccess(
+    res,
+    rows.map(({ finalAmount, ...rest }) => rest)
+  );
 });
 
-// Danh sách cho nhân viên, mới nhất trước.
+// Lấy danh sách yêu cầu tư vấn cho trang quản trị, sắp xếp mới nhất trước và có phân trang.
 export const adminList = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.brand) throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  if (!req.brand) {
+    throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  }
+
   const { status } = req.query;
   const { page, take, skip } = parsePagination(req.query, 20, 100);
 
@@ -150,16 +186,24 @@ export const adminList = asyncHandler(async (req: Request, res: Response) => {
   }
 
   const [rows, total] = await Promise.all([
-    prisma.quoteRequest.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip, take }),
+    prisma.quoteRequest.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip,
+      take,
+    }),
     prisma.quoteRequest.count({ where }),
   ]);
 
   sendSuccess(res, rows, { page, pageSize: take, total });
 });
 
-// Nhân viên đánh dấu đã gọi hoặc đã chốt.
+// Cập nhật trạng thái xử lý yêu cầu (đã gọi hoặc đã chốt đơn) cho nhân viên.
 export const updateStatus = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.brand) throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  if (!req.brand) {
+    throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  }
+
   const { status, finalAmount } = req.body;
   if (!isQuoteStatus(status)) {
     throw new ApiError(400, 'INVALID_STATUS', 'Trạng thái không hợp lệ.');
@@ -168,11 +212,12 @@ export const updateStatus = asyncHandler(async (req: Request, res: Response) => 
   const data: Prisma.QuoteRequestUpdateInput = { status };
 
   if (status === QUOTE_STATUS.CLOSED) {
-    // A number, not something that converts to one: Number(null) and Number('') are 0, so a close
-    // without an amount was recorded as a sale of 0₫.
+    // Phải kiểm tra đúng kiểu số nguyên thay vì ép Number(...),
+    // vì Number(null) và Number('') đều bằng 0 dễ ghi nhầm thành đơn chốt 0₫.
     if (!Number.isInteger(finalAmount) || finalAmount < 0 || finalAmount > MAX_DB_INT) {
       throw new ApiError(400, 'INVALID_AMOUNT', 'Vui lòng nhập số tiền đã chốt.');
     }
+
     data.finalAmount = finalAmount;
     data.closedAt = new Date();
   } else {
@@ -185,14 +230,20 @@ export const updateStatus = asyncHandler(async (req: Request, res: Response) => 
     where: { id, brandSlug: req.brand.slug },
     data,
   });
-  if (count === 0) throw new ApiError(404, 'QUOTE_NOT_FOUND', 'Không tìm thấy yêu cầu.');
+
+  if (count === 0) {
+    throw new ApiError(404, 'QUOTE_NOT_FOUND', 'Không tìm thấy yêu cầu.');
+  }
 
   sendSuccess(res, { id, ...data });
 });
 
-// Doanh thu và tỉ lệ chốt theo khoảng thời gian.
+// Thống kê doanh thu, giá trị đơn trung bình và tỉ lệ chốt đơn theo khoảng thời gian.
 export const stats = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.brand) throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  if (!req.brand) {
+    throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  }
+
   const { from, to } = req.query;
 
   const closedWhere: Prisma.QuoteRequestWhereInput = {
@@ -237,10 +288,15 @@ export const stats = asyncHandler(async (req: Request, res: Response) => {
   });
 });
 
-// Xoá hẳn, dùng để dọn spam lọt qua honeypot.
+// Xóa hẳn yêu cầu tư vấn ở trạng thái NEW (dùng để dọn spam lọt qua honeypot).
 export const remove = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.brand) throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  if (!req.brand) {
+    throw new ApiError(400, 'BRAND_REQUIRED', 'Thiếu thông tin thương hiệu');
+  }
+
   const id = req.params.id as string;
+
+  // Xóa có điều kiện nguyên tử: chỉ cho phép xóa bản ghi đang ở trạng thái NEW.
   const { count } = await prisma.quoteRequest.deleteMany({
     where: { id, brandSlug: req.brand.slug, status: QUOTE_STATUS.NEW },
   });
@@ -249,6 +305,7 @@ export const remove = asyncHandler(async (req: Request, res: Response) => {
     const existing = await prisma.quoteRequest.findFirst({
       where: { id, brandSlug: req.brand.slug },
     });
+
     if (existing) {
       throw new ApiError(
         409,
@@ -256,6 +313,7 @@ export const remove = asyncHandler(async (req: Request, res: Response) => {
         'Chỉ xoá được yêu cầu chưa gọi. Yêu cầu đã gọi hoặc đã chốt là dữ liệu bán hàng.'
       );
     }
+
     throw new ApiError(404, 'QUOTE_NOT_FOUND', 'Không tìm thấy yêu cầu.');
   }
 

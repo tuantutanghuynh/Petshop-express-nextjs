@@ -1,16 +1,38 @@
+// Cấu hình quy tắc robots.txt cho khu vực công khai và riêng tư của website.
+
 import type { MetadataRoute } from 'next';
 
-// Private areas: useless in search results and full of per-user data. Disallow only stops
-// crawling; each of these pages must also send `robots: { index: false }` (a disallowed URL that is
-// linked from elsewhere can still be indexed without its content).
-export const PRIVATE_PATHS = ['/admin', '/api', '/gio-hang', '/dat-hang', '/tai-khoan', '/dang-nhap', '/dang-ky', '/quen-mat-khau', '/dat-lai-mat-khau', '/xac-nhan-dang-ky', '/huy-dang-ky', '/tim-kiem'];
+// Các khu vực riêng tư chứa dữ liệu theo từng người dùng, không có giá trị trên kết quả tìm kiếm.
+// Lưu ý: disallow chỉ chặn bot thu thập dữ liệu; mỗi trang trong danh sách này vẫn phải gắn
+// `robots: { index: false }` vì URL bị chặn vẫn có thể bị lập chỉ mục không nội dung nếu có link trỏ tới.
+export const PRIVATE_PATHS = [
+  '/admin',
+  '/api',
+  '/gio-hang',
+  '/dat-hang',
+  '/tai-khoan',
+  '/dang-nhap',
+  '/dang-ky',
+  '/quen-mat-khau',
+  '/dat-lai-mat-khau',
+  '/xac-nhan-dang-ky',
+  '/huy-dang-ky',
+  '/tim-kiem',
+];
 
-// robots.txt rules. Every crawler is allowed, AI search and training bots included — a business
-// decision recorded as ADR-001; changing it is a LARGE task with a new ADR. /_next/ is never
-// blocked: it serves the CSS and JS search engines need to render the pages.
+// Tạo đối tượng cấu hình robots.txt.
+// Cho phép mọi crawler truy cập (kể cả bot tìm kiếm và huấn luyện AI) — đây là quyết định
+// nghiệp vụ ghi nhận tại ADR-001; nếu muốn thay đổi cần mở ADR mới.
+// Không bao giờ chặn /_next/ vì máy tìm kiếm cần tải CSS và JS tại đây để render trang.
 export function buildRobots(base: string): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: '*', allow: '/', disallow: PRIVATE_PATHS }],
+    rules: [
+      {
+        userAgent: '*',
+        allow: '/',
+        disallow: PRIVATE_PATHS,
+      },
+    ],
     sitemap: `${base}/sitemap.xml`,
   };
 }

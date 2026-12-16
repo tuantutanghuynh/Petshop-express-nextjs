@@ -1,5 +1,7 @@
 'use client';
 
+// Trang tổng quan tài khoản khách hàng: hiển thị thông tin cá nhân, nút đăng xuất và danh sách đơn hàng có phân trang.
+
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -11,55 +13,128 @@ import { SignInRedirect } from '../orders/SignInRedirect';
 import { useBffResource, type Loadable } from '../orders/useBff';
 import { EmptyState } from '../ui/EmptyState';
 
-const PAGE_SIZE = 10; // app/api/orders/route.ts
-const DATE = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+// Số đơn hàng trên mỗi trang (đồng bộ với app/api/orders/route.ts)
+const PAGE_SIZE = 10;
+const DATE = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'short',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
 
-function OrderList({ orders, page, setPage }: { orders: Loadable<Order[]>; page: number; setPage: (page: number) => void }) {
-  if (orders.state === 'loading') return <div key="loading" aria-busy="true" aria-label="Đang tải đơn hàng" className="h-32 animate-pulse rounded-card bg-surface-alt" />;
-  if (orders.state === 'signedOut') return null;
-  if (orders.state === 'error') return <EmptyState tone="error" message="Chưa tải được đơn hàng." />;
+// Hiển thị danh sách đơn hàng theo trang kèm nút chuyển trang mới hơn / cũ hơn.
+function OrderList({
+  orders,
+  page,
+  setPage,
+}: {
+  orders: Loadable<Order[]>;
+  page: number;
+  setPage: (page: number) => void;
+}) {
+  if (orders.state === 'loading') {
+    return (
+      <div
+        key="loading"
+        aria-busy="true"
+        aria-label="Đang tải đơn hàng"
+        className="h-32 animate-pulse rounded-card bg-surface-alt"
+      />
+    );
+  }
+  if (orders.state === 'signedOut') {
+    return null;
+  }
+  if (orders.state === 'error') {
+    return <EmptyState tone="error" message="Chưa tải được đơn hàng." />;
+  }
   if (orders.data.length === 0 && page === 1) {
     return (
       <div className="flex flex-col items-start gap-3">
         <EmptyState message="Bạn chưa có đơn hàng nào." />
-        <Link href="/" className="inline-flex min-h-11 items-center font-bold text-brand-ink underline">Bắt đầu mua sắm</Link>
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center font-bold text-brand-ink underline"
+        >
+          Bắt đầu mua sắm
+        </Link>
       </div>
     );
   }
+
   return (
     <div key="orders" className="flex flex-col gap-4">
       <ul className="flex flex-col gap-3 tabular-nums">
         {orders.data.map((o) => (
           <li key={o.id}>
-            <Link href={`/tai-khoan/don-hang/${encodeURIComponent(o.code)}`} className="flex flex-col gap-1 rounded-card border border-line p-4 hover:bg-surface-alt">
-              <span className="flex flex-wrap items-center justify-between gap-2"><b className="text-ink">{o.code}</b><OrderStatusBadge order={o} /></span>
-              <span className="flex justify-between text-sm"><span>{DATE.format(new Date(o.createdAt))} · {o.items.length} sản phẩm</span><b className="text-ink">{formatVnd(o.grandTotal)}</b></span>
+            <Link
+              href={`/tai-khoan/don-hang/${encodeURIComponent(o.code)}`}
+              className="flex flex-col gap-1 rounded-card border border-line p-4 hover:bg-surface-alt"
+            >
+              <span className="flex flex-wrap items-center justify-between gap-2">
+                <b className="text-ink">{o.code}</b>
+                <OrderStatusBadge order={o} />
+              </span>
+              <span className="flex justify-between text-sm">
+                <span>
+                  {DATE.format(new Date(o.createdAt))} · {o.items.length} sản phẩm
+                </span>
+                <b className="text-ink">{formatVnd(o.grandTotal)}</b>
+              </span>
             </Link>
           </li>
         ))}
       </ul>
       <div className="flex gap-3">
-        {page > 1 && <button type="button" onClick={() => setPage(page - 1)} className="min-h-11 rounded-full border border-line px-5 font-bold">‹ Mới hơn</button>}
-        {page * PAGE_SIZE < (orders.total ?? 0) && <button type="button" onClick={() => setPage(page + 1)} className="min-h-11 rounded-full border border-line px-5 font-bold">Cũ hơn ›</button>}
+        {page > 1 && (
+          <button
+            type="button"
+            onClick={() => setPage(page - 1)}
+            className="min-h-11 rounded-full border border-line px-5 font-bold"
+          >
+            ‹ Mới hơn
+          </button>
+        )}
+        {page * PAGE_SIZE < (orders.total ?? 0) && (
+          <button
+            type="button"
+            onClick={() => setPage(page + 1)}
+            className="min-h-11 rounded-full border border-line px-5 font-bold"
+          >
+            Cũ hơn ›
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
+// Giao diện chính trang tài khoản: tải thông tin khách hàng song song với danh sách đơn hàng.
 export function AccountView() {
   const me = useBffResource<Customer>('/api/auth/me');
-  // Asked here, next to the customer, and not inside OrderList: the list is only mounted once the
-  // customer is known, so its request used to start after that answer.
+  // Gọi API đơn hàng ngay tại đây song song với thông tin khách hàng thay vì đặt trong OrderList
+  // (tránh tình trạng phải đợi tải xong thông tin khách hàng rồi mới bắt đầu tải đơn hàng).
   const [page, setPage] = useState(1);
   const orders = useBffResource<Order[]>(`/api/orders?page=${page}`);
   const { logout } = useCart();
   const router = useRouter();
 
-  if (me.state === 'loading') return <div key="loading" aria-busy="true" aria-label="Đang tải" className="h-24 animate-pulse rounded-card bg-surface-alt" />;
-  if (me.state === 'signedOut') return <SignInRedirect next="/tai-khoan" />;
-  if (me.state === 'error') return <EmptyState tone="error" message="Chưa tải được tài khoản." />;
+  if (me.state === 'loading') {
+    return (
+      <div
+        key="loading"
+        aria-busy="true"
+        aria-label="Đang tải"
+        className="h-24 animate-pulse rounded-card bg-surface-alt"
+      />
+    );
+  }
+  if (me.state === 'signedOut') {
+    return <SignInRedirect next="/tai-khoan" />;
+  }
+  if (me.state === 'error') {
+    return <EmptyState tone="error" message="Chưa tải được tài khoản." />;
+  }
 
-  // key: see OrderDetailView — mount the account as new content instead of reusing the skeleton node.
+  // Dùng key để ép React mount mới nội dung tài khoản thay vì tái sử dụng node skeleton (giống OrderDetailView).
   return (
     <div key="account" className="flex flex-col gap-8">
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-panel bg-surface-alt p-5">
@@ -79,7 +154,9 @@ export function AccountView() {
         </button>
       </section>
       <section aria-labelledby="orders-title">
-        <h2 id="orders-title" className="mb-4 text-lg font-extrabold">Đơn hàng của tôi</h2>
+        <h2 id="orders-title" className="mb-4 text-lg font-extrabold">
+          Đơn hàng của tôi
+        </h2>
         <OrderList orders={orders} page={page} setPage={setPage} />
       </section>
     </div>

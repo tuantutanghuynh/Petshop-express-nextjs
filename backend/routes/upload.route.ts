@@ -1,3 +1,5 @@
+// Khai báo route API tải ảnh lên dành cho quản trị viên.
+
 import { Router } from 'express';
 import authenticate from '../middlewares/authenticate';
 import requireRole from '../middlewares/requireRole';
@@ -6,6 +8,13 @@ import * as ctrl from '../controllers/upload.controller';
 
 const router = Router();
 
-router.post('/image', authenticate, requireRole('admin'), upload.single('image'), ctrl.uploadImage);
+// Chỉ admin mới được phép tải ảnh lên qua endpoint này.
+router.post(
+  '/image',
+  authenticate,
+  requireRole('admin'),
+  upload.single('image'),
+  ctrl.uploadImage,
+);
 
 export default router;

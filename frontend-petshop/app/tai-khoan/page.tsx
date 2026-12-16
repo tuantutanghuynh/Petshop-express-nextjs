@@ -1,8 +1,14 @@
+// Trang tài khoản cá nhân của khách hàng.
 import type { Metadata } from 'next';
 import { AccountView } from '../../components/account/AccountView';
 
-export const metadata: Metadata = { title: 'Tài khoản', robots: { index: false, follow: false } };
+// Trang riêng tư của người dùng: không cho công cụ tìm kiếm index hay follow.
+export const metadata: Metadata = {
+  title: 'Tài khoản',
+  robots: { index: false, follow: false },
+};
 
+// Hiển thị giao diện quản lý thông tin tài khoản và lịch sử đơn hàng.
 export default function AccountPage() {
   return (
     <main id="main" className="mx-auto min-h-dvh max-w-3xl px-4 md:px-6 py-6">

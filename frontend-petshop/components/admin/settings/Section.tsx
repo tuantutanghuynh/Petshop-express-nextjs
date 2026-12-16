@@ -1,6 +1,17 @@
+// Khối hiển thị một nhóm cài đặt dùng chung trong trang cấu hình quản trị.
+
 import type { ReactNode } from 'react';
 
-export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+// Khung nhóm cài đặt gồm tiêu đề, mô tả gợi ý tùy chọn và nội dung bên trong.
+export function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-4 rounded-panel bg-surface p-4 shadow-card md:p-6">
       <div>

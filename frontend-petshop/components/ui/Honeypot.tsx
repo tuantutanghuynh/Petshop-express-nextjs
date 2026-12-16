@@ -1,11 +1,22 @@
-// Spam trap: real visitors never see or reach this field (off-screen, not focusable, hidden from
-// screen readers) but form-filling bots do. Not display:none — some bots skip hidden fields.
-// The backend silently drops any submission where it is filled.
+// Component trường ẩn bẫy spam (honeypot) giúp lọc các bot tự động điền form.
+
+// Bẫy spam: người dùng thật không thấy hay di chuyển tới trường này (đẩy ra ngoài màn hình, bỏ tab,
+// ẩn khỏi trình đọc màn hình) nhưng bot tự động điền form vẫn sẽ nhập vào. Không dùng display:none
+// vì một số bot bỏ qua trường bị ẩn kiểu đó; backend sẽ âm thầm hủy mọi yêu cầu có điền trường này.
 export function Honeypot() {
   return (
-    <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+    <div
+      aria-hidden="true"
+      className="absolute -left-[9999px] h-px w-px overflow-hidden"
+    >
       <label htmlFor="website_url">Website</label>
-      <input id="website_url" name="website_url" type="text" tabIndex={-1} autoComplete="off" />
+      <input
+        id="website_url"
+        name="website_url"
+        type="text"
+        tabIndex={-1}
+        autoComplete="off"
+      />
     </div>
   );
 }

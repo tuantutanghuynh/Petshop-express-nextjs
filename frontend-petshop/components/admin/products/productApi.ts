@@ -1,14 +1,23 @@
+// Các hàm tiện ích gọi API quản trị sản phẩm và làm mới cache phía trang bán hàng.
+
 import { authFetch } from '../../../lib/adminAuth';
 import { revalidateStorefront } from '../../../lib/adminRevalidate';
 import { BRAND_SLUG } from '../../../lib/site';
 import type { ApiEnvelope } from '../../../lib/types';
 
-// Product admin calls carry X-Brand-Slug: the backend answers 404 for anything outside this shop.
+// Mọi yêu cầu quản trị sản phẩm đều gửi kèm X-Brand-Slug để backend trả 404 cho dữ liệu ngoài shop này.
 export function productApi<T>(path: string, init: RequestInit = {}): Promise<ApiEnvelope<T>> {
-  return authFetch<T>(`/products${path}`, { ...init, headers: { 'X-Brand-Slug': BRAND_SLUG } });
+  return authFetch<T>(`/products${path}`, {
+    ...init,
+    headers: { 'X-Brand-Slug': BRAND_SLUG },
+  });
 }
 
-export const jsonBody = (method: 'POST' | 'PATCH' | 'PUT', body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+// Tạo tuỳ chọn RequestInit chứa body JSON cho các yêu cầu POST, PATCH, PUT.
+export const jsonBody = (method: 'POST' | 'PATCH' | 'PUT', body: unknown): RequestInit => ({
+  method,
+  body: JSON.stringify(body),
+});
 
-// Product, category and home pages (featured products) all show product data.
+// Làm mới cache trang sản phẩm, danh mục và trang chủ (sản phẩm nổi bật) sau khi thay đổi dữ liệu.
 export const refreshProducts = () => revalidateStorefront(['products', 'categories']);

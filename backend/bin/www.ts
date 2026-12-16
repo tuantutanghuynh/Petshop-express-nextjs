@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Điểm khởi chạy chính của HTTP server, các tác vụ nền định kỳ và quy trình tắt server an toàn.
+
 import app from '../app';
 import { assertProductionConfig, port } from '../config/env';
 import prisma from '../services/prisma';
@@ -10,46 +12,62 @@ import { startPendingSubscriberPurge } from '../workers/purgePendingSubscribers'
 import { startNewsletterSender } from '../workers/sendNewsletters';
 import { startReviewImageCleanup } from '../workers/cleanupReviewImages';
 
-// Longest a deploy waits for in-flight requests before the process is cut anyway.
+// Thời gian chờ tối đa (15 giây) để các request và job đang chạy hoàn tất trước khi buộc thoát.
 const SHUTDOWN_GRACE_MS = 15_000;
 
-// Refuse to start in production without what password reset emails need (names the missing variables).
+// Trên production, từ chối khởi động nếu thiếu biến môi trường bắt buộc (in rõ tên biến thiếu).
 assertProductionConfig();
 
 const server = app.listen(port, () => {
   logger.info({ port }, `Server đang chạy tại http://localhost:${port}`);
 });
 
-// Runs inside the web process rather than as a separate service. That is enough while there is
-// one instance, and the job claims each order with a conditional UPDATE so it stays correct if a
-// second instance ever appears. It should move to a real scheduler once the deployment grows.
+// Khởi chạy các background worker ngay trong web process (đủ dùng cho mô hình 1 instance;
+// worker xử lý đơn dùng conditional UPDATE nên vẫn an toàn nếu mở rộng nhiều instance).
 const sweeper = startExpiredOrderSweeper();
 const newsletterPurge = startPendingSubscriberPurge();
 const newsletterSender = startNewsletterSender();
 const tokenPruning = startRefreshTokenPruning();
-const reviewImageCleanup = startReviewImageCleanup(); // production only (see the worker)
+const reviewImageCleanup = startReviewImageCleanup(); // Chỉ chạy trên production (xem chi tiết trong worker)
 
-// SIGTERM (platform stopping the instance on deploy) or SIGINT (Ctrl+C): /health/ready turns 503,
-// the sweeper stops, no new connections are accepted and the requests already running finish
-// (server.close also closes idle keep-alive sockets, Node ≥ 19), as does a background job in the
-// middle of its work, then the database pool is released. A transaction cut by the grace timeout is rolled back by Postgres, never half-written.
+// Xử lý tắt server an toàn khi nhận SIGTERM (deploy dừng instance) hoặc SIGINT (Ctrl+C):
+// chuyển /health/ready sang 503, dừng mọi lịch chạy worker, ngừng nhận kết nối mới,
+// đợi các request và job đang chạy hoàn tất rồi mới đóng kết nối DB.
+// Nếu quá thời gian chờ và buộc thoát, Postgres sẽ tự rollback mọi transaction đang dở dang.
 function shutdown(signal: string): void {
-  if (isShuttingDown()) return;
+  if (isShuttingDown()) {
+    return;
+  }
+
   markShuttingDown();
   logger.info({ signal }, `${signal}: stopping — finishing in-flight requests`);
+
+  // Dừng tất cả các interval worker để không phát sinh tác vụ nền mới.
   clearInterval(sweeper);
   clearInterval(newsletterPurge);
   clearInterval(newsletterSender);
   clearInterval(tokenPruning);
-  if (reviewImageCleanup) clearInterval(reviewImageCleanup);
+
+  if (reviewImageCleanup) {
+    clearInterval(reviewImageCleanup);
+  }
+
+  // Đóng HTTP server (ngừng nhận kết nối mới, chờ request hiện tại xong) rồi giải phóng kết nối DB.
   server.close((err) => {
-    if (err) logger.error({ err }, 'Closing the HTTP server failed');
+    if (err) {
+      logger.error({ err }, 'Closing the HTTP server failed');
+    }
+
     waitForJobs()
       .then(() => prisma.$disconnect())
       .finally(() => process.exit(err ? 1 : 0));
   });
+
+  // Bộ đếm dự phòng: nếu vẫn còn request/job treo quá thời gian cho phép thì buộc thoát.
   setTimeout(() => {
-    logger.error(`Requests or jobs still running after ${SHUTDOWN_GRACE_MS / 1000} s — exiting`);
+    logger.error(
+      `Requests or jobs still running after ${SHUTDOWN_GRACE_MS / 1000} s — exiting`,
+    );
     process.exit(1);
   }, SHUTDOWN_GRACE_MS).unref();
 }

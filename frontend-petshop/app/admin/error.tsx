@@ -1,10 +1,18 @@
 'use client';
 
+// Error boundary của khu vực quản trị, hiển thị lỗi nhưng vẫn giữ nguyên menu điều hướng.
 import { useEffect } from 'react';
 import { ErrorNotice } from '../../components/ui/ErrorNotice';
 
-// An admin page that fails to load; the menu stays.
-export default function AdminError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+// Bắt lỗi khi tải trang admin, ghi log ra console và hiển thị giao diện cho phép thử lại.
+export default function AdminError({
+  error,
+  retry,
+}: {
+  error: Error & { digest?: string };
+  retry: () => void;
+}) {
   useEffect(() => console.error(error), [error]);
+
   return <ErrorNotice digest={error.digest} retry={retry} homeHref="/admin" />;
 }

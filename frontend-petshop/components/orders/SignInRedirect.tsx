@@ -1,20 +1,26 @@
 'use client';
 
+// Tự động chuyển hướng người dùng sang trang đăng nhập khi phiên truy cập đã hết hạn.
+
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { loginRedirectPath } from '../../lib/bff/privatePaths';
 
-// Reached when a session cookie existed (so proxy.ts let the request through) but the session
-// turned out dead. replace(), not push(): Back must not return to a page that redirects again.
+// Được gọi khi cookie phiên vẫn còn (nên proxy.ts cho yêu cầu đi qua) nhưng phiên thực tế đã chết.
+// Dùng replace() thay vì push() để người dùng bấm Back không quay lại trang lại tiếp tục redirect.
 export function SignInRedirect({ next }: { next: string }) {
   const router = useRouter();
   const href = loginRedirectPath(next);
+
   useEffect(() => router.replace(href), [router, href]);
+
   return (
     <p role="status">
       Đang chuyển tới trang đăng nhập…{' '}
-      <Link href={href} className="font-bold text-brand-deep underline">Đăng nhập</Link>
+      <Link href={href} className="font-bold text-brand-deep underline">
+        Đăng nhập
+      </Link>
     </p>
   );
 }

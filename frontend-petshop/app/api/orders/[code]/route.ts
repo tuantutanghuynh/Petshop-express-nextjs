@@ -1,10 +1,31 @@
+// Route handler BFF lấy chi tiết một đơn hàng theo mã cho khách hàng đang đăng nhập.
+
 import { proxy } from '../../../../lib/bff/session';
 import { isOrderCode } from '../../../../lib/orders';
-import { badRequest, requestContext, sessionJar, toResponse } from '../../../../lib/server/bff';
+import {
+  badRequest,
+  requestContext,
+  sessionJar,
+  toResponse,
+} from '../../../../lib/server/bff';
 
-// One of the customer's own orders (the backend matches code AND user, so a guessed code is 404).
-export async function GET(_request: Request, { params }: { params: Promise<{ code: string }> }) {
+// Lấy thông tin một đơn hàng của khách hàng (backend kiểm tra khớp cả mã đơn và user, nên đoán mã sẽ trả 404).
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ code: string }> },
+) {
   const { code } = await params;
-  if (!isOrderCode(code)) return badRequest();
-  return toResponse(await proxy(await sessionJar(), { path: `/orders/${code}`, method: 'GET' }, await requestContext()));
+
+  // Từ chối sớm nếu mã đơn hàng không đúng định dạng hợp lệ.
+  if (!isOrderCode(code)) {
+    return badRequest();
+  }
+
+  return toResponse(
+    await proxy(
+      await sessionJar(),
+      { path: `/orders/${code}`, method: 'GET' },
+      await requestContext(),
+    ),
+  );
 }

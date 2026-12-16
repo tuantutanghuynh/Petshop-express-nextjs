@@ -1,7 +1,8 @@
+// Trang chuyển hướng từ đường dẫn cũ /admin/gallery/new sang /admin/gallery/moi.
 import { redirect } from 'next/navigation';
 
-// The add form moved to /admin/gallery/moi (Vietnamese path, like /admin/san-pham/moi); old links
-// and bookmarks still land on it.
+// Form thêm ảnh đã chuyển sang /admin/gallery/moi (đường dẫn tiếng Việt giống
+// /admin/san-pham/moi); giữ route này để các liên kết và bookmark cũ vẫn truy cập được.
 export default function OldNewGalleryItemPage() {
   redirect('/admin/gallery/moi');
 }

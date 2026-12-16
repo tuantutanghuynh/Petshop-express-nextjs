@@ -1,14 +1,12 @@
-// The one order in which every order flow (checkout, confirm, cancel, expiry) takes variant rows. Two
-// transactions touching the same products then queue behind each other; with different orders each
-// could hold what the other waits for, a deadlock PostgreSQL resolves by killing one of them.
-// Compared in JavaScript on purpose: the database may sort text by other rules (its collation).
+// Các hàm hỗ trợ xử lý danh sách dòng sản phẩm trong đơn hàng: chuẩn hoá thứ tự lock DB và lọc sản phẩm còn tồn tại.
+
+// Sắp xếp các item theo thứ tự variantId thống nhất cho mọi luồng đơn hàng (checkout, confirm, cancel, expiry) để chống deadlock.
+// Chủ đích so sánh trong JS vì PostgreSQL có thể sắp xếp chuỗi khác nhau tuỳ collation; cùng thứ tự lock giúp transaction xếp hàng tuần tự.
 export function inLockOrder<T extends { variantId: string | null }>(items: readonly T[]): T[] {
   return [...items].sort((a, b) => ((a.variantId ?? '') < (b.variantId ?? '') ? -1 : 1));
 }
 
-// False for a line whose variant or product was deleted while it was being read. Prisma loads a line,
-// its variant and its product with separate statements, so one deleted in between comes back as null
-// although the types say it cannot.
+// Kiểm tra dòng hàng vẫn còn đủ variant và product (trả về false nếu bị xoá xen giữa lúc Prisma truy vấn tách nhiều câu lệnh).
 export function hasProduct(line: { variant: { product: unknown } | null }): boolean {
   return Boolean(line.variant?.product);
 }

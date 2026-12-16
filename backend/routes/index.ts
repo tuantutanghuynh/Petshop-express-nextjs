@@ -1,3 +1,4 @@
+// Bộ định tuyến gốc gom toàn bộ các nhóm route API của backend.
 import { Router } from 'express';
 import authRoute from './auth.route';
 import categoryRoute from './category.route';
@@ -15,6 +16,7 @@ import reviewRoute from './review.route';
 
 const router = Router();
 
+// Nhóm route bán hàng, xác thực và cấu hình cửa hàng.
 router.use('/auth', authRoute);
 router.use('/categories', categoryRoute);
 router.use('/products', productRoute);
@@ -23,6 +25,7 @@ router.use('/orders', orderRoute);
 router.use('/settings', settingRoute);
 router.use('/quote-requests', quoteRequestRoute);
 
+// Nhóm route nội dung, tương tác khách hàng và tải tệp.
 router.use('/blog', blogRoute);
 router.use('/uploads', uploadRoute);
 router.use('/gallery', galleryRoute);

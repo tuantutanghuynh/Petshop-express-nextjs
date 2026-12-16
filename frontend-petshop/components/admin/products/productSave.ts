@@ -1,10 +1,18 @@
-import { attributeValues, normalizeErrorKeys, parseMoney, variantChanges, type ProductFormValues, type VariantForm } from '../../../lib/adminProducts';
+// Các hàm chuẩn hoá dữ liệu gửi API và ánh xạ lỗi lưu sản phẩm dùng chung cho màn hình tạo và sửa.
+
+import {
+  attributeValues,
+  normalizeErrorKeys,
+  parseMoney,
+  variantChanges,
+  type ProductFormValues,
+  type VariantForm,
+} from '../../../lib/adminProducts';
 import { fieldErrors } from '../../../lib/forms';
 import type { ApiError } from '../../../lib/types';
 import type { SaveResult } from './ProductForm';
 
-// Request bodies and error mapping shared by the create and edit screens.
-
+// Chuyển một dòng biến thể trên form sang payload gửi lên API.
 export function variantBody(r: VariantForm) {
   return {
     sku: r.sku.trim(),
@@ -15,14 +23,18 @@ export function variantBody(r: VariantForm) {
   };
 }
 
-// Every row of the edit form in order, so an error path ("variants[2].price") names its row. A saved
-// variant carries only what was changed here: an untouched price must not overwrite a newer one.
+// Giữ nguyên thứ tự từng dòng biến thể của form sửa để đường dẫn lỗi ("variants[2].price") khớp đúng dòng.
+// Với biến thể đã lưu, chỉ gửi các trường có thay đổi để giá chưa sửa không ghi đè giá mới hơn trên server.
 export function variantRows(before: VariantForm[], after: VariantForm[]) {
   const changes = new Map(variantChanges(before, after).map((c) => [c.id, c.body]));
   return after.map((r) => (r.id === null ? variantBody(r) : { id: r.id, ...changes.get(r.id) }));
 }
 
-export function productFields(v: ProductFormValues, defs: { attributeKey: string; attributeType: string }[]) {
+// Gom và chuẩn hoá các trường thông tin chính cùng danh sách thuộc tính của sản phẩm.
+export function productFields(
+  v: ProductFormValues,
+  defs: { attributeKey: string; attributeType: string }[],
+) {
   return {
     categoryId: v.categoryId,
     name: v.name.trim(),
@@ -33,13 +45,18 @@ export function productFields(v: ProductFormValues, defs: { attributeKey: string
   };
 }
 
-// 422 → messages under the fields; a taken slug under the slug field; anything else on top.
+// Chuyển lỗi từ API thành SaveResult: lỗi 422 gắn vào từng trường, trùng slug gắn vào ô slug,
+// các lỗi còn lại hiển thị thành thông báo chung ở đầu form.
 export function errorResult(error: ApiError | null, fallback: string): SaveResult {
-  if (!error) return { message: fallback };
+  if (!error) {
+    return { message: fallback };
+  }
   if (error.code === 'VALIDATION_ERROR') {
     const errors = normalizeErrorKeys(fieldErrors(error.details));
     return Object.keys(errors).length > 0 ? { errors } : { message: error.message };
   }
-  if (error.code === 'SLUG_TAKEN') return { errors: { slug: error.message } };
+  if (error.code === 'SLUG_TAKEN') {
+    return { errors: { slug: error.message } };
+  }
   return { message: error.message || fallback };
 }

@@ -1,3 +1,4 @@
+// Định tuyến API giỏ hàng của người dùng: xem, thêm, cập nhật và xoá sản phẩm.
 import { Router } from 'express';
 import { body } from 'express-validator';
 import validate from '../middlewares/validate';
@@ -7,26 +8,36 @@ import * as ctrl from '../controllers/cart.controller';
 
 const router = Router();
 
-// Cart routes. Every endpoint needs both a logged-in user and a brand, so the two middlewares are
-// applied to the whole router rather than repeated on each line.
+// Mọi endpoint giỏ hàng đều cần người dùng đăng nhập và xác định thương hiệu,
+// nên gắn chung hai middleware cho toàn bộ router thay vì lặp lại ở từng route.
 router.use(authenticate, resolveBrand);
 
+// Lấy giỏ hàng hiện tại của người dùng.
 router.get('/', ctrl.getCart);
 
-// Quantity is capped at 99 per line. Without an upper bound a typo (or a script) could post a
-// quantity large enough that `price * quantity` overflows the Int column at checkout.
+// Giới hạn tối đa 99 sản phẩm mỗi dòng để tránh gõ nhầm hoặc script gửi số lượng quá lớn
+// làm phép nhân `price * quantity` tràn kiểu Int lúc thanh toán.
 router.post(
   '/items',
-  [body('variantId').notEmpty(), body('quantity').optional().isInt({ min: 1, max: 99 }), validate],
+  [
+    body('variantId').notEmpty(),
+    body('quantity').optional().isInt({ min: 1, max: 99 }),
+    validate,
+  ],
   ctrl.addItem
 );
 
+// Cập nhật số lượng của một dòng sản phẩm trong giỏ.
 router.patch(
   '/items/:id',
-  [body('quantity').isInt({ min: 1, max: 99 }), validate],
+  [
+    body('quantity').isInt({ min: 1, max: 99 }),
+    validate,
+  ],
   ctrl.updateItem
 );
 
+// Xoá một dòng sản phẩm khỏi giỏ hàng.
 router.delete('/items/:id', ctrl.removeItem);
 
 export default router;

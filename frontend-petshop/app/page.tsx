@@ -1,3 +1,4 @@
+// Trang chủ cửa hàng: tổng hợp banner, danh mục, khuyến mãi, sản phẩm mới, bài viết và dữ liệu SEO.
 import type { Metadata } from 'next';
 import { CategoryRow } from '../components/home/CategoryRow';
 import { FeatureStrip } from '../components/home/FeatureStrip';
@@ -17,34 +18,55 @@ import { parsePromo } from '../lib/storefront';
 import { getNewestProducts } from '../services/catalog';
 import { getLatestPosts, getSettings, getShopInfo } from '../services/content';
 
-// Search intent: navigational. Title comes from the root layout's default.
+// Metadata cho trang chủ (nhóm tìm kiếm điều hướng); tiêu đề mặc định kế thừa từ root layout.
 export const metadata: Metadata = {
   alternates: { canonical: '/' },
-  openGraph: { url: '/', title: HOME_TITLE, description: SITE_DESCRIPTION },
+  openGraph: {
+    url: '/',
+    title: HOME_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
-// Two full rows of the 6-column grid on wide screens (also full rows at 2, 3 and 4 columns).
+// Hiển thị đủ 2 hàng trên lưới 6 cột màn hình lớn (cũng chia chẵn cho lưới 2, 3 và 4 cột).
 const FEATURED_COUNT = 12;
+
+// Danh sách khoá cấu hình cho 5 thẻ khuyến mãi trên trang chủ.
 const PROMO_KEYS = [1, 2, 3, 4, 5].map((n) => `homepage_promo_${n}`);
-// A failed section must not take the page down: it is logged and shown as an error state, and
-// the rest of the homepage still renders.
+
+// Trích xuất kết quả từ Promise.allSettled; nếu một khối bị lỗi thì ghi log và trả null
+// để phần còn lại của trang chủ vẫn hiển thị bình thường.
 function settled<T>(result: PromiseSettledResult<T>, label: string): T | null {
-  if (result.status === 'fulfilled') return result.value;
+  if (result.status === 'fulfilled') {
+    return result.value;
+  }
   console.error(`homepage: could not load ${label}`, result.reason);
   return null;
 }
 
+// Trang chủ tải song song cấu hình, sản phẩm nổi bật, bài viết mới và thông tin cửa hàng.
 export default async function HomePage() {
   const [[settingsRes, productsRes, postsRes], shop] = await Promise.all([
-    Promise.allSettled([getSettings([...LEGACY_HERO_KEYS, HERO_SLIDES_KEY, ...PROMO_KEYS, SETTING_KEYS.categoryImages, CATEGORY_CIRCLES_KEY]), getNewestProducts(FEATURED_COUNT), getLatestPosts(3)]),
-    getShopInfo(), // never throws (falls back to no contact details)
+    Promise.allSettled([
+      getSettings([
+        ...LEGACY_HERO_KEYS,
+        HERO_SLIDES_KEY,
+        ...PROMO_KEYS,
+        SETTING_KEYS.categoryImages,
+        CATEGORY_CIRCLES_KEY,
+      ]),
+      getNewestProducts(FEATURED_COUNT),
+      getLatestPosts(3),
+    ]),
+    getShopInfo(), // không ném lỗi (trả về đối tượng rỗng khi thất bại)
   ]);
+
   const settings = settled(settingsRes, 'settings') ?? {};
   const heroSlides = parseHeroSlides(settings);
   const base = siteUrl();
 
-  // Schema describes only what the page shows: sameAs only from configured social links, no
-  // SearchAction because there is no public search yet.
+  // Schema chỉ mô tả đúng thông tin hiển thị trên trang: sameAs lấy từ mạng xã hội đã cấu hình,
+  // chưa thêm SearchAction vì chưa có trang tìm kiếm công khai.
   const organization = organizationJsonLd(base, shop);
   const website = {
     '@context': 'https://schema.org',
@@ -60,9 +82,18 @@ export default async function HomePage() {
     <main id="main">
       <JsonLd data={organization} />
       <JsonLd data={website} />
-      {heroSlides.length > 1 ? <HeroSlider slides={heroSlides} /> : <Hero content={heroSlides[0]} />}
+      {heroSlides.length > 1 ? (
+        <HeroSlider slides={heroSlides} />
+      ) : (
+        <Hero content={heroSlides[0]} />
+      )}
       <FeatureStrip />
-      <CategoryRow circles={parseCategoryCircles(settings[CATEGORY_CIRCLES_KEY], parseCategoryImages(settings[SETTING_KEYS.categoryImages]))} />
+      <CategoryRow
+        circles={parseCategoryCircles(
+          settings[CATEGORY_CIRCLES_KEY],
+          parseCategoryImages(settings[SETTING_KEYS.categoryImages]),
+        )}
+      />
       <PromoCards promos={PROMO_KEYS.map((k) => parsePromo(settings[k]))} />
       <FeaturedProducts products={settled(productsRes, 'products')} />
       <TrustStrip />

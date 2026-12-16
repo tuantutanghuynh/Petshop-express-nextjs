@@ -1,62 +1,79 @@
+/**
+ * Thiết lập toàn cục (Global Setup) cho toàn bộ bộ test cơ sở dữ liệu của Vitest.
+ * Khởi chạy MỘT container PostgreSQL dùng một lần trước khi suite bắt đầu và tự động
+ * tắt/dọn dẹp sau khi toàn bộ bài test chạy xong.
+ *
+ * Vì sao phải dùng container thay vì dùng lại DB dev ở cổng :5434?
+ * - Bộ test chạy `TRUNCATE` xoá trắng mọi bảng trước mỗi bài test; nếu trỏ vào DB có
+ *   dữ liệu thật sẽ làm mất toàn bộ dữ liệu, nên chỉ DB tạm mới thực sự an toàn.
+ * - Các bài test race condition chỉ có ý nghĩa khi chạy trên PostgreSQL thật (có khoá dòng
+ *   row lock và mức cô lập READ COMMITTED thật) — dùng mock hoặc SQLite sẽ khiến mọi
+ *   bài test race đều pass giả tạo.
+ *
+ * Image `postgres:15-alpine` trùng khớp với môi trường production (xem docker-compose.yml)
+ * để hành vi khoá hoàn toàn giống nhau. `max_connections` được nâng cao cho các test mở
+ * nhiều kết nối đồng thời, và `pg_stat_statements` được nạp sẵn để các bài test hiệu năng
+ * có thể đếm chính xác mọi câu SQL mà một request gửi đi.
+ */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import {
+  PostgreSqlContainer,
+  type StartedPostgreSqlContainer,
+} from '@testcontainers/postgresql';
 import type { TestProject } from 'vitest/node';
 
-// Starts ONE throwaway PostgreSQL for the whole DB suite and tears it down afterwards.
-//
-// Why a container instead of the dev database on :5434:
-//   - the suite TRUNCATEs every table before each test; pointing that at a database with real
-//     data would wipe it, so the only safe target is one that did not exist a minute ago;
-//   - race-condition tests are only meaningful against a real PostgreSQL (real row locks,
-//     real READ COMMITTED semantics) — a mock or SQLite would make every race test pass.
-//
-// The image matches production (PostgreSQL 15, see docker-compose.yml) so lock behaviour is
-// identical. `max_connections` is raised because concurrency tests open many connections at
-// once, and `pg_stat_statements` is preloaded so the query-count tests can see every SQL
-// statement a request sends.
-
+// Khai báo kiểu cho context chia sẻ từ global-setup sang các file test của Vitest
 declare module 'vitest' {
   export interface ProvidedContext {
     databaseUrl: string;
   }
 }
 
+// Giữ tham chiếu tới container đang chạy để đóng lại trong bước teardown
 let container: StartedPostgreSqlContainer | undefined;
 
-export default async function setup(project: TestProject): Promise<() => Promise<void>> {
+export default async function setup(
+  project: TestProject,
+): Promise<() => Promise<void>> {
+  // Khởi tạo container PostgreSQL 15 tạm thời kèm các cờ tối ưu cho kiểm thử đồng thời & đếm query
   container = await new PostgreSqlContainer('postgres:15-alpine')
     .withDatabase('petshop_test')
     .withUsername('test')
     .withPassword('test')
     .withCommand([
       'postgres',
-      '-c', 'max_connections=300',
-      '-c', 'shared_preload_libraries=pg_stat_statements',
-      // fsync off is safe for a disposable database and makes TRUNCATE + inserts much faster
-      '-c', 'fsync=off',
+      '-c',
+      'max_connections=300',
+      '-c',
+      'shared_preload_libraries=pg_stat_statements',
+      // Tắt fsync hoàn toàn an toàn với DB dùng một lần, giúp TRUNCATE và insert nhanh hơn nhiều
+      '-c',
+      'fsync=off',
     ])
     .start();
 
-  // Testcontainers reports the mapped host; force 127.0.0.1 so the loopback safety gate in
-  // test/db/setup.ts can verify we are not talking to a remote server.
+  // Testcontainers trả về host đã ánh xạ; ép hostname về 127.0.0.1 để chốt an toàn loopback
+  // trong `test/db/setup.ts` xác nhận chắc chắn ta không kết nối nhầm tới server từ xa.
   const url = new URL(container.getConnectionUri());
   url.hostname = '127.0.0.1';
   const databaseUrl = url.toString();
 
-  // The schema is built by replaying prisma/migrations exactly as production would
-  // (`migrate deploy`), not with `db push`. That way the suite also proves the migrations are
-  // complete — until 2026-10-12 they were missing seven tables — and the CHECK constraints that
-  // only exist in migration SQL are really present in the test database.
-  // DIRECT_URL is set explicitly so prisma.config.ts never falls back to backend/.env.
+  // Dựng schema bằng cách chạy lại toàn bộ `prisma/migrations` giống hệt production
+  // (`migrate deploy`), không dùng `db push`. Cách này đồng thời kiểm chứng bộ migration
+  // đầy đủ (trước 2026-10-12 từng bị thiếu 7 bảng) và đảm bảo các ràng buộc CHECK chỉ nằm
+  // trong file SQL migration thực sự tồn tại trong DB test.
+  // Gán rõ `DIRECT_URL` để `prisma.config.ts` không bao giờ rơi về đọc `backend/.env`.
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
     cwd: path.resolve(__dirname, '..', '..'),
     env: { ...process.env, DATABASE_URL: databaseUrl, DIRECT_URL: databaseUrl },
     stdio: 'pipe',
   });
 
+  // Truyền chuỗi kết nối DB cho các worker chạy test sử dụng qua `inject('databaseUrl')`
   project.provide('databaseUrl', databaseUrl);
 
+  // Hàm dọn dẹp: Vitest tự gọi sau khi tất cả các file test đã hoàn tất
   return async () => {
     await container?.stop();
   };

@@ -1,7 +1,19 @@
-import { proxy } from '../../../../lib/bff/session';
-import { requestContext, sessionJar, toResponse } from '../../../../lib/server/bff';
+// Route handler BFF lấy danh sách các đánh giá của khách hàng đang đăng nhập.
 
-// The signed-in customer's reviews, with their status (shown next to the order lines).
+import { proxy } from '../../../../lib/bff/session';
+import {
+  requestContext,
+  sessionJar,
+  toResponse,
+} from '../../../../lib/server/bff';
+
+// Lấy toàn bộ đánh giá của khách hàng hiện tại kèm trạng thái duyệt (hiển thị cạnh từng dòng đơn hàng).
 export async function GET() {
-  return toResponse(await proxy(await sessionJar(), { path: '/reviews/mine', method: 'GET' }, await requestContext()));
+  return toResponse(
+    await proxy(
+      await sessionJar(),
+      { path: '/reviews/mine', method: 'GET' },
+      await requestContext(),
+    ),
+  );
 }

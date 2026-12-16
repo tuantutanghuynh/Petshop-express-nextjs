@@ -1,3 +1,4 @@
+// Định tuyến API form liên hệ: khách gửi tin nhắn có chống spam và admin quản lý danh sách.
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { ipBucket } from '../middlewares/rateLimitKeys';
@@ -10,18 +11,25 @@ import requireRole from '../middlewares/requireRole';
 
 const router = Router();
 
-// Rate limiter chống spam (Tối đa 5 request / 15 phút từ 1 IP)
-// Keyed by the visitor's IP, also when the form is relayed by the Next.js BFF (X-Client-IP + secret);
-// req.ip alone would make every visitor share the Next.js server's bucket.
+// Giới hạn tần suất chống spam (tối đa 5 request / 15 phút cho mỗi IP khách).
+// Dùng ipBucket để lấy đúng IP thật ngay cả khi đi qua Next.js BFF (X-Client-IP + secret);
+// nếu chỉ dùng req.ip thì mọi khách sẽ dùng chung hạn mức của server Next.js.
 const contactLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   keyGenerator: ipBucket,
   max: 5,
-  // Through ApiError: the form shows error.message, which a plain limiter answer does not have.
-  handler: (_req, _res, next) => next(new ApiError(429, 'RATE_LIMIT_EXCEEDED', 'Bạn đã gửi quá nhiều tin nhắn. Vui lòng thử lại sau 15 phút.')),
+  // Trả lỗi qua ApiError để form hiển thị được error.message (phản hồi mặc định không có).
+  handler: (_req, _res, next) =>
+    next(
+      new ApiError(
+        429,
+        'RATE_LIMIT_EXCEEDED',
+        'Bạn đã gửi quá nhiều tin nhắn. Vui lòng thử lại sau 15 phút.'
+      )
+    ),
 });
 
-// Khách truy cập gửi form (Public)
+// Khách truy cập gửi form liên hệ (công khai).
 router.post(
   '/',
   contactLimiter,
@@ -36,6 +44,7 @@ router.post(
   contactController.submitContact,
 );
 
+// Các route quản trị liên hệ (yêu cầu quyền admin).
 router.use('/admin', authenticate, requireRole('admin'));
 router.get('/admin/list', contactController.adminList);
 router.patch('/admin/:id/read', contactController.markAsRead);

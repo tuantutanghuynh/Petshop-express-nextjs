@@ -1,18 +1,22 @@
+// Các hàm thuần chuyển đổi dữ liệu API thành thông tin hiển thị trên trang cửa hàng (test tại test/storefront.test.ts).
+// Tách khỏi React và fetch để dễ unit test và đảm bảo nguyên tắc hiển thị đúng sự thật: giảm giá thật, tồn kho thật.
+
 import { isSameSitePath } from './safePath';
 import { isWithinDates } from './settings';
 import type { ProductVariant } from './types';
 
-// Pure helpers that turn raw API values into what storefront pages show. Kept free of React and
-// fetch so they are unit tested (test/storefront.test.ts), because this is where "only show what
-// is true" is enforced: no discount unless the price really dropped, availability from real stock.
+const VND = new Intl.NumberFormat('vi-VN', {
+  style: 'currency',
+  currency: 'VND',
+  maximumFractionDigits: 0,
+});
 
-const VND = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
-
-// Money is an Int of VND everywhere in the backend; never a float.
+// Định dạng số tiền VND (backend luôn lưu số nguyên VND, không dùng số thập phân).
 export function formatVnd(amount: number): string {
   return VND.format(amount);
 }
 
+// Tóm tắt giá và tình trạng tồn kho dùng cho thẻ sản phẩm.
 export type PriceSummary = {
   price: number;
   compareAtPrice: number | null;
@@ -21,14 +25,16 @@ export type PriceSummary = {
   isOutOfStock: boolean;
 };
 
-// Card price for a product: its cheapest variant (the API sorts variants by price ascending, but
-// we do not rely on it). Out of stock only when no variant has anything left after reservations —
-// the same rule the checkout uses (stockQuantity - reservedQuantity).
+// Tính giá đại diện của sản phẩm theo biến thể rẻ nhất và xác định hết hàng theo tồn kho khả dụng (stockQuantity - reservedQuantity, giống lúc checkout).
 export function priceSummary(variants: ProductVariant[]): PriceSummary | null {
-  if (variants.length === 0) return null;
+  if (variants.length === 0) {
+    return null;
+  }
+
   const cheapest = variants.reduce((min, v) => (v.price < min.price ? v : min));
   const compareAt = cheapest.compareAtPrice;
   const isDiscounted = compareAt !== null && compareAt > cheapest.price;
+
   return {
     price: cheapest.price,
     compareAtPrice: isDiscounted ? compareAt : null,
@@ -38,23 +44,31 @@ export function priceSummary(variants: ProductVariant[]): PriceSummary | null {
   };
 }
 
-// Whole percent saved against a higher compare-at price; null when there is no real discount, and
-// also when it rounds to 0 (a "-0%" tag would be a fake promotion).
+// Tính phần trăm giảm giá làm tròn nguyên so với giá gốc; trả về null nếu không giảm thật sự hoặc làm tròn ra 0%.
 export function discountPercent(price: number, compareAtPrice: number | null): number | null {
-  if (compareAtPrice === null || compareAtPrice <= price) return null;
+  if (compareAtPrice === null || compareAtPrice <= price) {
+    return null;
+  }
+
   const percent = Math.round((1 - price / compareAtPrice) * 100);
   return percent > 0 ? percent : null;
 }
 
-// "Chỉ còn N" appears at this many or fewer: real stock, shown only when it helps decide.
+// Ngưỡng tồn kho tối đa để hiện nhãn cảnh báo "Chỉ còn N".
 export const LOW_STOCK_THRESHOLD = 5;
 
-export type VariantOffer = { available: number; inStock: boolean; discountPercent: number | null; lowStock: number | null };
+// Thông tin tồn kho và ưu đãi của một biến thể cụ thể.
+export type VariantOffer = {
+  available: number;
+  inStock: boolean;
+  discountPercent: number | null;
+  lowStock: number | null;
+};
 
-// What the product page says about one variant. Available = stock minus reservations, the rule
-// the checkout uses.
+// Tính thông tin hiển thị cho một biến thể trên trang sản phẩm (tồn kho khả dụng = tồn kho trừ phần đang giữ chỗ).
 export function variantOffer(v: ProductVariant): VariantOffer {
   const available = Math.max(0, v.stockQuantity - v.reservedQuantity);
+
   return {
     available,
     inStock: available > 0,
@@ -63,6 +77,7 @@ export function variantOffer(v: ProductVariant): VariantOffer {
   };
 }
 
+// Dữ liệu đã hợp lệ của một banner khuyến mãi trên trang chủ.
 export type Promo = {
   title: string;
   href: string;
@@ -72,52 +87,79 @@ export type Promo = {
   image?: string;
 };
 
-// A link an admin typed into a setting: same-site paths ("/blog") or https URLs only. Rejects
-// "javascript:" (runs script on click) and anything that silently leaves the site (lib/safePath.ts).
+// Kiểm tra đường dẫn do quản trị viên nhập: chỉ cho phép path nội bộ hoặc URL HTTPS để chặn javascript: và chuyển hướng ngoài ý muốn (lib/safePath.ts).
 export function isSafeHref(href: string): boolean {
   return isSameSitePath(href) || href.startsWith('https://');
 }
 
-const optionalString = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+// Lấy chuỗi đã trim nếu không rỗng, ngược lại trả về undefined.
+const optionalString = (v: unknown): string | undefined =>
+  (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
-// homepage_promo_N holds a JSON string {title, href, subtitle?, cta?, big?, image?, enabled?,
-// startsAt?, endsAt?}. Anything missing or malformed hides the banner — an empty slot is better than
-// an invented promotion — and so does enabled: false or a date window that does not include `now`.
+// Phân tích JSON cấu hình banner homepage_promo_N.
+// Trả về null để ẩn banner khi JSON lỗi, thiếu trường bắt buộc, đang tắt (enabled: false) hoặc ngoài khung ngày hiệu lực.
 export function parsePromo(raw: string | undefined, now: Date = new Date()): Promo | null {
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
+
   let value: unknown;
   try {
     value = JSON.parse(raw);
   } catch {
-    return null; // broken JSON saved by hand in the admin: treated as "no banner"
+    // JSON nhập tay bị lỗi trong trang quản trị -> coi như không có banner.
+    return null;
   }
-  if (typeof value !== 'object' || value === null) return null;
+
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+
   const v = value as Record<string, unknown>;
-  if (v.enabled === false || !isWithinDates(v, now)) return null;
+  if (v.enabled === false || !isWithinDates(v, now)) {
+    return null;
+  }
+
   const title = optionalString(v.title);
   const href = optionalString(v.href);
-  if (!title || !href || !isSafeHref(href)) return null;
+  if (!title || !href || !isSafeHref(href)) {
+    return null;
+  }
+
   const image = optionalString(v.image);
   const promo: Promo = { title, href };
+
   for (const key of ['subtitle', 'cta', 'big'] as const) {
     const s = optionalString(v[key]);
-    if (s) promo[key] = s;
+    if (s) {
+      promo[key] = s;
+    }
   }
-  if (image && image.startsWith('https://')) promo.image = image;
+
+  if (image && image.startsWith('https://')) {
+    promo.image = image;
+  }
+
   return promo;
 }
 
-// The big text and the banner title may be typed on two lines ("MUA 1" / "TẶNG 1", "Đồ chơi" /
-// "cho cún!"), as in the wireframe. More lines would not fit the card, so they join the second one.
+// Tách tiêu đề hoặc chữ lớn của banner thành tối đa 2 dòng cho vừa khung thẻ; các dòng thừa sẽ gộp vào dòng thứ hai.
 export function promoLines(text: string): string[] {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
   return lines.length <= 2 ? lines : [lines[0], lines.slice(1).join(' ')];
 }
 
-// shop_social_links: a JSON array or one URL per line. Only https URLs survive; they feed the
-// footer links and Organization.sameAs, so a typo must not become a broken or unsafe link.
+// Parse danh sách liên kết mạng xã hội từ shop_social_links (mảng JSON hoặc mỗi dòng một URL).
+// Chỉ giữ URL HTTPS hợp lệ cho footer và dữ liệu Organization.sameAs.
 export function parseSocialLinks(raw: string | undefined): string[] {
-  if (!raw) return [];
+  if (!raw) {
+    return [];
+  }
+
   let items: unknown[];
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -125,19 +167,27 @@ export function parseSocialLinks(raw: string | undefined): string[] {
   } catch {
     items = raw.split('\n');
   }
+
   return items
     .filter((s): s is string => typeof s === 'string')
     .map((s) => s.trim())
     .filter((s) => s.startsWith('https://'));
 }
 
-// Image URL for next/image. New uploads are full Cloudinary URLs; old ones are /uploads/... paths
-// on the Express server. Any other host returns null (the caller shows a placeholder): next/image
-// throws on hosts missing from images.remotePatterns in next.config.ts, and a URL typed into a
-// setting must not be able to break the whole homepage.
+// Chuẩn hóa URL ảnh cho next/image: chấp nhận ảnh Cloudinary và đường dẫn /uploads/... từ Express.
+// Host lạ trả về null (hiển thị placeholder) vì next/image sẽ ném lỗi với host không khai báo trong images.remotePatterns của next.config.ts.
 export function imageSrc(url: string | null | undefined): string | null {
-  if (!url) return null;
-  if (url.startsWith('/uploads/')) return `${process.env.NEXT_PUBLIC_BACKEND_ORIGIN ?? ''}${url}`;
-  if (url.startsWith('https://res.cloudinary.com/')) return url;
+  if (!url) {
+    return null;
+  }
+
+  if (url.startsWith('/uploads/')) {
+    return `${process.env.NEXT_PUBLIC_BACKEND_ORIGIN ?? ''}${url}`;
+  }
+
+  if (url.startsWith('https://res.cloudinary.com/')) {
+    return url;
+  }
+
   return null;
 }

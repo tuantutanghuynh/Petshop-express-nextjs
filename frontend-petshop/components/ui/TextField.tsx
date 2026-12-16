@@ -1,3 +1,5 @@
+// Component ô nhập văn bản chuẩn kèm nhãn (label), ghi chú gợi ý (hint) và thông báo lỗi.
+
 import type { InputHTMLAttributes } from 'react';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'name'> & {
@@ -7,14 +9,27 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'name'> & {
   hint?: string;
 };
 
-// Label above the input, error under it and announced with the field (aria-describedby).
-// text-base (16px) keeps iOS Safari from zooming into the page when the field is focused.
-export function TextField({ name, label, error, hint, className = '', ...input }: Props) {
+// Nhãn đặt phía trên ô nhập, lỗi đặt bên dưới và liên kết qua aria-describedby cho trình đọc màn hình.
+// Dùng text-base (16px) để ngăn iOS Safari tự động phóng to trang khi người dùng focus vào ô nhập.
+export function TextField({
+  name,
+  label,
+  error,
+  hint,
+  className = '',
+  ...input
+}: Props) {
   const id = `f-${name}`;
-  const describedBy = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined;
+
+  // Gom các ID mô tả (lỗi, gợi ý) để gắn vào aria-describedby của thẻ input.
+  const describedBy =
+    [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined;
+
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <label htmlFor={id} className="text-sm font-bold text-ink">{label}</label>
+      <label htmlFor={id} className="text-sm font-bold text-ink">
+        {label}
+      </label>
       <input
         id={id}
         name={name}
@@ -23,8 +38,16 @@ export function TextField({ name, label, error, hint, className = '', ...input }
         className={`min-h-12 w-full min-w-0 rounded-[var(--radius-sm)] border bg-surface px-3 text-base text-ink read-only:bg-surface-alt read-only:text-muted ${error ? 'border-pink-ink' : 'border-line'}`}
         {...input}
       />
-      {hint && <p id={`${id}-hint`} className="text-xs text-muted">{hint}</p>}
-      {error && <p id={`${id}-error`} className="text-sm text-pink-ink">{error}</p>}
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs text-muted">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="text-sm text-pink-ink">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

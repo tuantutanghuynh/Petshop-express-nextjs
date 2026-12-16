@@ -1,9 +1,11 @@
+// Các hàm tiện ích chuẩn hoá từ khoá tìm kiếm tiếng Việt không dấu, escape ký tự LIKE
+// và tạo mệnh đề sắp xếp an toàn cho danh sách sản phẩm công khai.
+
 import type { Prisma } from '@prisma/client';
 
-// Accent-free, lower-case form of a product name or a search term. Customers type "pate meo" far
-// more often than "pate mèo"; both sides are reduced to the same text so either spelling matches.
-// "đ" is not a combining mark in Unicode, so it is mapped by hand. Stored in Product.searchName.
-// The SQL backfill in migration 20261019120000 must give exactly the same output (tested).
+// Chuyển tên sản phẩm hoặc từ khoá tìm kiếm sang dạng chữ thường không dấu (VD: "pate mèo" -> "pate meo").
+// Ký tự "đ"/"Đ" không tách dấu bằng chuẩn NFD nên được thay thủ công. Kết quả lưu ở Product.searchName
+// và phải khớp hoàn toàn với câu SQL backfill trong migration 20261019120000 (đã có test kiểm chứng).
 export function toSearchText(input: string): string {
   return input
     .normalize('NFD')
@@ -14,11 +16,12 @@ export function toSearchText(input: string): string {
     .trim();
 }
 
-// Public sort options for GET /products. Only these reach the database; anything else is a 422 at
-// the route. id is always the tie-breaker so a row never jumps between pages.
+// Danh sách kiểu sắp xếp hợp lệ cho GET /products; giá trị ngoài danh sách sẽ bị route trả 422.
 export const PRODUCT_SORTS = ['-createdAt', 'price', '-price'] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];
 
+// Chuyển tuỳ chọn sort công khai sang mảng orderBy của Prisma.
+// Luôn dùng `id` làm tiêu chí phụ để thứ tự ổn định, tránh bản ghi bị nhảy giữa các trang.
 export function productOrderBy(sort: ProductSort): Prisma.ProductOrderByWithRelationInput[] {
   switch (sort) {
     case 'price':
@@ -30,8 +33,8 @@ export function productOrderBy(sort: ProductSort): Prisma.ProductOrderByWithRela
   }
 }
 
-// Prisma turns `contains` into LIKE '%value%' without escaping, so "%" in a search term matched
-// every product and "_" any character. PostgreSQL's default LIKE escape character is the backslash.
+// Escape các ký tự đặc biệt (`\`, `%`, `_`) trước khi đưa vào `contains` của Prisma.
+// Prisma biên dịch `contains` thành `LIKE '%value%'` không tự escape, nên dùng `\` (ký tự escape mặc định của PostgreSQL).
 export function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);
 }

@@ -1,8 +1,14 @@
-// Admin sidebar, in the wireframe's order (design/wireframes/layout.js). `ready: false` marks a page
-// still to be built (spec 2026-10-21 admin shell, waves B–D): it shows as "Sắp có" and is not a
-// link, so the admin never lands on a 404. Flip it when the page ships.
-export type AdminNavItem = { href: string; label: string; icon: string; ready: boolean };
+// Cấu hình thanh điều hướng bên trái của trang quản trị theo thứ tự wireframe (design/wireframes/layout.js).
+// Cờ `ready: false` đánh dấu trang chưa hoàn thiện (hiện nhãn "Sắp có", không tạo link để tránh vào 404).
 
+export type AdminNavItem = {
+  href: string;
+  label: string;
+  icon: string;
+  ready: boolean;
+};
+
+// Danh sách các mục menu chính trong khu vực quản trị.
 export const ADMIN_NAV: AdminNavItem[] = [
   { href: '/admin', label: 'Tổng quan', icon: '◧', ready: true },
   { href: '/admin/don-hang', label: 'Đơn hàng', icon: '🧾', ready: true },
@@ -18,13 +24,20 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: '/admin/cau-hinh', label: 'Cấu hình trang chủ', icon: '⚙', ready: true },
 ];
 
-// /admin matches only itself; a section also owns its sub-pages (/admin/posts/new → Bài viết).
+// Tìm mục menu đang hoạt động theo pathname hiện tại.
+// Riêng /admin chỉ khớp chính xác chính nó; các mục khác khớp cả trang con (vd: /admin/posts/new → Bài viết).
 export function activeNavItem(pathname: string): AdminNavItem | undefined {
-  return ADMIN_NAV.find((i) => (i.href === '/admin' ? pathname === '/admin' : pathname === i.href || pathname.startsWith(`${i.href}/`)));
+  return ADMIN_NAV.find((i) => (
+    i.href === '/admin'
+      ? pathname === '/admin'
+      : pathname === i.href || pathname.startsWith(`${i.href}/`)
+  ));
 }
 
-export const isNavReady = (href: string) => ADMIN_NAV.some((i) => i.href === href && i.ready);
+// Kiểm tra một đường dẫn điều hướng trong admin đã sẵn sàng sử dụng hay chưa.
+export const isNavReady = (href: string) =>
+  ADMIN_NAV.some((i) => i.href === href && i.ready);
 
-// Fired by a page whose action changes a menu count (approving a review): the shell re-reads the
-// badges at once instead of on the next page change.
+// Tên sự kiện trình duyệt được phát khi một thao tác làm thay đổi số đếm badge trên menu (vd: duyệt đánh giá),
+// giúp khung giao diện admin tải lại số lượng badge ngay lập tức thay vì chờ chuyển trang.
 export const ADMIN_BADGES_CHANGED = 'admin:badges-changed';

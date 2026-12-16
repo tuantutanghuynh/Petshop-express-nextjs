@@ -1,3 +1,7 @@
+// Controller quản lý bài viết blog cho cả trang công khai và trang quản trị.
+// Hai nguyên tắc chính: bài hẹn giờ (scheduled) được suy ra từ publishedAt trong tương lai thay
+// vì lưu thành trạng thái riêng, và danh sách luôn hỗ trợ lọc theo cây danh mục của từng brand.
+
 import type { Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import prisma from '../services/prisma';
@@ -7,25 +11,17 @@ import { sendSuccess } from '../utils/ApiResponse';
 import { categoryScopeIds } from '../services/categoryScope.service';
 import { parsePagination } from '../utils/pagination';
 
-// Every read and write path for blog posts, serving both the public site and the admin
-// dashboard. Two ideas shape this file: scheduled publishing is derived from `publishedAt`
-// rather than stored as its own status, and every listing can be scoped to one brand's
-// category tree because a single backend serves several storefronts.
-
-// Returns the paginated list of posts a visitor is allowed to see, honouring optional
-// `page`, `pageSize` and `categorySlug` query params and putting the pagination counters in
-// `meta`. A post is only public when its status is `published` **and** its `publishedAt` has
-// already passed — that second condition is what keeps scheduled posts hidden until their
-// time comes. `pageSize` is capped at 50 so a crafted request cannot ask for the entire
-// table in one query. The category filter expands to every descendant category, otherwise a
-// post filed under "Hạt cho chó" would vanish from the "Chó" and brand listings.
+// Lấy danh sách bài viết công khai có phân trang (giới hạn tối đa 50 bài/trang).
+// Chỉ trả về bài có status là published và đã qua thời điểm publishedAt; lọc danh mục sẽ tự
+// mở rộng sang toàn bộ danh mục con để bài ở nhánh con không bị thiếu khi xem mục cha/brand.
 export const list = asyncHandler(async (req: Request, res: Response) => {
   const { categorySlug } = req.query;
   const { page, take, skip } = parsePagination(req.query, 10, 50);
 
   const where: Prisma.BlogPostWhereInput = {
     status: 'published',
-    publishedAt: { lte: new Date() } // Lọc đi các bài được lên lịch trong tương lai
+    // Ẩn các bài viết đã hẹn giờ xuất bản trong tương lai.
+    publishedAt: { lte: new Date() },
   };
 
   if (categorySlug && typeof categorySlug === 'string') {
@@ -36,7 +32,10 @@ export const list = asyncHandler(async (req: Request, res: Response) => {
     prisma.blogPost.findMany({
       where,
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
-      include: { category: true, author: { select: { id: true, fullName: true } } },
+      include: {
+        category: true,
+        author: { select: { id: true, fullName: true } },
+      },
       skip,
       take,
     }),
@@ -46,34 +45,33 @@ export const list = asyncHandler(async (req: Request, res: Response) => {
   sendSuccess(res, items, { page, pageSize: take, total });
 });
 
-// Fetches one post by its slug for the public detail page, including its category and
-// author. It repeats the same visibility rules as `list` — a draft or a post whose
-// `publishedAt` is still in the future is reported as 404 rather than 403, so an outsider
-// cannot probe the site to learn that an unpublished article exists at a given URL. The
-// author is selected down to id and name only, keeping the email and password hash off the
-// public response.
+// Lấy chi tiết một bài viết công khai theo slug.
+// Bài nháp hoặc bài hẹn giờ trong tương lai đều trả về 404 (thay vì 403) để tránh lộ đường dẫn
+// bài chưa công khai; thông tin tác giả chỉ chọn id và fullName để không lộ dữ liệu nhạy cảm.
 export const getBySlug = asyncHandler(async (req: Request, res: Response) => {
   const slug = req.params.slug as string;
+
   const post = await prisma.blogPost.findUnique({
     where: { slug },
-    include: { category: true, author: { select: { id: true, fullName: true } } },
+    include: {
+      category: true,
+      author: { select: { id: true, fullName: true } },
+    },
   });
 
-  const isFutureScheduled = post && post.publishedAt && new Date(post.publishedAt) > new Date();
+  const isFutureScheduled =
+    post && post.publishedAt && new Date(post.publishedAt) > new Date();
 
   if (!post || post.status !== 'published' || isFutureScheduled) {
     throw new ApiError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết');
   }
+
   sendSuccess(res, post);
 });
 
-// Admin-only listing that, unlike `list`, also returns drafts and scheduled posts, ordered
-// by creation date so the newest work sits on top. It supports a case-insensitive `search`
-// on the title and a `status` filter with three values. `scheduled` is not a value stored in
-// the database: it is expressed here as "published with a future `publishedAt`", which is
-// how the feature avoids a schema change and a migration of existing rows. The
-// `categorySlug` filter is just as mandatory as on the public side — leaving it out is what
-// once let one brand's dashboard display the other brand's articles.
+// Lấy danh sách bài viết cho admin (gồm cả bản nháp và bài hẹn giờ), sắp xếp mới tạo nhất trước.
+// Hỗ trợ tìm kiếm theo tiêu đề, lọc trạng thái và lọc categorySlug theo brand (bắt buộc giữ bộ
+// lọc danh mục này để dashboard của brand này không hiển thị nhầm bài của brand khác).
 export const adminList = asyncHandler(async (req: Request, res: Response) => {
   const { status, categorySlug, search } = req.query;
   const { page, take, skip } = parsePagination(req.query, 20, 100);
@@ -84,6 +82,7 @@ export const adminList = asyncHandler(async (req: Request, res: Response) => {
     where.title = { contains: search, mode: 'insensitive' };
   }
 
+  // Trạng thái 'scheduled' không lưu riêng trong DB mà hiểu là published với publishedAt > hiện tại.
   if (status === 'draft') {
     where.status = 'draft';
   } else if (status === 'published') {
@@ -102,7 +101,10 @@ export const adminList = asyncHandler(async (req: Request, res: Response) => {
     prisma.blogPost.findMany({
       where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      include: { category: true, author: { select: { id: true, fullName: true } } },
+      include: {
+        category: true,
+        author: { select: { id: true, fullName: true } },
+      },
       skip,
       take,
     }),
@@ -112,18 +114,27 @@ export const adminList = asyncHandler(async (req: Request, res: Response) => {
   sendSuccess(res, items, { page, pageSize: take, total });
 });
 
-// Creates a post and answers 201 with the stored row. The slug is checked for collisions up
-// front so a duplicate returns a clear 409 instead of a raw Prisma unique-constraint error.
-// `publishedAt` is only set when the post is actually being published: an explicit date from
-// the client schedules it for later, no date means publish now, and a draft gets `null` so
-// it can never leak through the public visibility check. The author is taken from the
-// verified access token rather than the request body, which prevents attributing an article
-// to somebody else.
+// Tạo bài viết mới và trả về 201. Tác giả luôn lấy từ token đã xác thực (req.user.id) để tránh
+// giả mạo, còn publishedAt chỉ được gán khi bài ở trạng thái published.
 export const create = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.user) throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa đăng nhập');
-  const { title, slug, excerpt, content, coverImageUrl, categoryId, seoTitle, seoDescription, status, publishedAt } = req.body;
+  if (!req.user) {
+    throw new ApiError(401, 'UNAUTHENTICATED', 'Chưa đăng nhập');
+  }
 
-  // Kiểm tra trùng lặp Slug
+  const {
+    title,
+    slug,
+    excerpt,
+    content,
+    coverImageUrl,
+    categoryId,
+    seoTitle,
+    seoDescription,
+    status,
+    publishedAt,
+  } = req.body;
+
+  // Kiểm tra trùng slug trước khi tạo để trả về lỗi 409 rõ ràng thay vì lỗi unique của Prisma.
   if (slug) {
     const existingSlug = await prisma.blogPost.findUnique({ where: { slug } });
     if (existingSlug) {
@@ -131,7 +142,7 @@ export const create = asyncHandler(async (req: Request, res: Response) => {
     }
   }
 
-  // Xác định ngày xuất bản
+  // Xác định thời điểm xuất bản: có ngày cụ thể thì hẹn giờ, không có thì đăng ngay, nháp thì null.
   let finalPublishedAt: Date | null = null;
   if (status === 'published') {
     finalPublishedAt = publishedAt ? new Date(publishedAt) : new Date();
@@ -152,41 +163,58 @@ export const create = asyncHandler(async (req: Request, res: Response) => {
       publishedAt: finalPublishedAt,
     },
   });
+
   sendSuccess(res, post, null, 201);
 });
 
-// Updates an existing post, accepting a partial body so the admin form can send only what
-// changed. Fields left `undefined` are stripped before the write, because passing them to
-// Prisma would overwrite good data with null. A changed slug is checked against other rows
-// first — note the `slug !== existing.slug` guard, without which saving a post without
-// touching its slug would collide with itself and always fail. The `publishedAt` rules
-// mirror `create`: an explicit date wins, a first-time publish stamps now, and moving back
-// to draft clears the date so the post leaves the public listing.
-// One post of any status (draft, scheduled, published) for the admin edit form — the public
-// getBySlug hides drafts. Admin-only at the route.
+// Lấy chi tiết một bài viết theo ID cho màn hình sửa của admin (xem được cả nháp và hẹn giờ).
 export const adminGetById = asyncHandler(async (req: Request, res: Response) => {
   const post = await prisma.blogPost.findUnique({
     where: { id: req.params.id as string },
-    include: { category: true, author: { select: { id: true, fullName: true } } },
+    include: {
+      category: true,
+      author: { select: { id: true, fullName: true } },
+    },
   });
-  if (!post) throw new ApiError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết');
+
+  if (!post) {
+    throw new ApiError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết');
+  }
+
   sendSuccess(res, post);
 });
 
+// Cập nhật bài viết theo ID (hỗ trợ gửi từng phần dữ liệu thay đổi).
+// Giữ nguyên quy tắc publishedAt như lúc tạo: ngày truyền lên được ưu tiên, chuyển sang đăng lần
+// đầu sẽ lấy thời điểm hiện tại, chuyển về nháp sẽ xóa publishedAt.
 export const update = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string;
+
   const existing = await prisma.blogPost.findUnique({ where: { id } });
-  if (!existing) throw new ApiError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết');
+  if (!existing) {
+    throw new ApiError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết');
+  }
 
-  const { title, slug, excerpt, content, coverImageUrl, categoryId, seoTitle, seoDescription, status, publishedAt } = req.body;
+  const {
+    title,
+    slug,
+    excerpt,
+    content,
+    coverImageUrl,
+    categoryId,
+    seoTitle,
+    seoDescription,
+    status,
+    publishedAt,
+  } = req.body;
 
-  // A published post's slug is its public URL, already shared and indexed; there is no redirect
-  // table for posts, so it cannot change (spec 2026-11-10). A draft's slug is still free.
+  // Bài đã xuất bản có đường dẫn công khai đã chia sẻ/index và chưa có bảng redirect nên không
+  // cho phép đổi slug (spec 2026-11-10); bài nháp vẫn được đổi bình thường.
   if (slug && slug !== existing.slug && existing.status === 'published') {
     throw new ApiError(409, 'SLUG_LOCKED', 'Bài đã đăng không đổi được đường dẫn');
   }
 
-  // Kiểm tra trùng lặp Slug (nếu slug bị thay đổi)
+  // Kiểm tra trùng slug với bài khác (chỉ khi slug thực sự thay đổi để không tự đụng chính mình).
   if (slug && slug !== existing.slug) {
     const existingSlug = await prisma.blogPost.findUnique({ where: { slug } });
     if (existingSlug) {
@@ -200,10 +228,13 @@ export const update = asyncHandler(async (req: Request, res: Response) => {
     excerpt,
     content,
     coverImageUrl,
-    category: categoryId !== undefined ? (categoryId ? { connect: { id: categoryId } } : { disconnect: true }) : undefined,
+    category:
+      categoryId !== undefined
+        ? (categoryId ? { connect: { id: categoryId } } : { disconnect: true })
+        : undefined,
     seoTitle,
     seoDescription,
-    status
+    status,
   };
 
   if (publishedAt) {
@@ -218,19 +249,26 @@ export const update = asyncHandler(async (req: Request, res: Response) => {
   sendSuccess(res, post);
 });
 
-// Deletes a post permanently. The row is read first purely so a missing id answers with a
-// clean 404 instead of the 500 Prisma raises when `delete` finds nothing to remove. There is
-// no soft delete here: the post is gone, and any search engine holding its URL will start
-// getting 404s, which is the intended behaviour for content pulled on purpose.
+// Xóa vĩnh viễn một bài viết theo ID (không soft delete để đường dẫn cũ trả về 404).
 export const remove = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string;
 
-  // Phải check tồn tại trước khi xoá để tránh lỗi 500 từ Prisma
+  // Kiểm tra bài viết tồn tại trước khi xóa để trả về 404 thay vì lỗi 500 từ Prisma.
   const existing = await prisma.blogPost.findUnique({ where: { id } });
-  if (!existing) throw new ApiError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết');
+  if (!existing) {
+    throw new ApiError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết');
+  }
 
   await prisma.blogPost.delete({ where: { id } });
   sendSuccess(res, { message: 'Đã xoá bài viết' });
 });
 
-export default { list, getBySlug, adminList, adminGetById, create, update, remove };
+export default {
+  list,
+  getBySlug,
+  adminList,
+  adminGetById,
+  create,
+  update,
+  remove,
+};

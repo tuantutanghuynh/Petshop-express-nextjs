@@ -1,3 +1,7 @@
+// Controller xử lý form liên hệ công khai và hộp thư liên hệ trong trang quản trị.
+// Đây là điểm duy nhất khách ẩn danh ghi trực tiếp vào DB nên có lớp chống spam (honeypot)
+// bổ sung bên cạnh rate limiter gắn ở file route.
+
 import type { Request, Response } from 'express';
 import prisma from '../services/prisma';
 import ApiError from '../utils/ApiError';
@@ -5,22 +9,15 @@ import asyncHandler from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/ApiResponse';
 import { parsePagination } from '../utils/pagination';
 
-// Handles the public contact form and the admin inbox that reads it. This is the only place
-// in the API where an anonymous visitor writes to the database, so the submit path carries
-// its own anti-spam measures on top of the rate limiter mounted in the route file.
-
-// Accepts a message from the public contact form. `website_url` is a honeypot: the field is
-// hidden from real users by CSS, so anything filling it is an automated bot — the request is
-// answered with a normal success response and quietly discarded, because a visible rejection
-// would just teach the bot to skip the field next time. Required fields are checked
-// here; types, lengths and the email format are checked by the route (utils/publicForm.ts).
-// Nothing is emailed anywhere; messages wait in the database for the admin inbox below.
+// Tiếp nhận tin nhắn từ form liên hệ công khai và lưu vào DB cho hộp thư admin (không gửi email).
+// Định dạng email, kiểu dữ liệu và độ dài đã được kiểm tra ở route (utils/publicForm.ts);
+// controller kiểm tra trường honeypot và các trường bắt buộc.
 export const submitContact = asyncHandler(async (req: Request, res: Response) => {
   const { name, email, phone, subject, message, website_url } = req.body;
 
-  // Honeypot check (Nếu website_url được điền => Là Bot spam)
+  // Kiểm tra honeypot: `website_url` bị ẩn bằng CSS với người thật, nên nếu có dữ liệu thì là bot.
+  // Trả về 200 OK giả và lặng lẽ bỏ qua để bot không biết bị chặn mà tìm cách vượt qua.
   if (website_url) {
-    // Trả về 200 OK giả để đánh lừa bot
     return sendSuccess(res, { message: 'Tin nhắn đã được gửi.' }, null, 200);
   }
 
@@ -29,22 +26,19 @@ export const submitContact = asyncHandler(async (req: Request, res: Response) =>
   }
 
   await prisma.contactMessage.create({
-    data: { name, email, phone, subject, message }
+    data: { name, email, phone, subject, message },
   });
 
   sendSuccess(res, { message: 'Tin nhắn đã được gửi.' }, null, 201);
 });
 
-// Admin-only listing of received messages, newest first, with pagination counters in `meta`.
-// The optional `isRead` query param arrives as the string `"true"` or `"false"` and is
-// compared as such, since query strings are never real booleans; an empty value means "no
-// filter" so the UI can offer an "all" option. Unlike blog and gallery, there is no brand
-// filter here — the contact table has no category, so both storefronts would share this
-// inbox if the second one ever goes live.
+// Lấy danh sách tin nhắn liên hệ cho admin (mới nhất trước, kèm thông tin phân trang `meta`).
+// Lưu ý: bảng contact không gắn danh mục nên các storefront sẽ dùng chung hộp thư nếu bật nhiều shop.
 export const adminList = asyncHandler(async (req: Request, res: Response) => {
   const { isRead } = req.query;
   const { page, take, skip } = parsePagination(req.query, 20, 100);
 
+  // Query string luôn là chuỗi nên so sánh với `'true'`; để rỗng nghĩa là xem tất cả
   const where: { isRead?: boolean } = {};
   if (isRead !== undefined && isRead !== '') {
     where.isRead = isRead === 'true';
@@ -63,30 +57,31 @@ export const adminList = asyncHandler(async (req: Request, res: Response) => {
   sendSuccess(res, items, { page, pageSize: take, total });
 });
 
-// Flags one message as read, which is what dims it in the admin inbox. The row is fetched
-// first so an unknown id answers 404 instead of the 500 Prisma throws when `update` matches
-// nothing. The flag only ever moves from false to true — there is no "mark as unread" —
-// because the inbox uses it purely to highlight what has not been looked at yet.
+// Đánh dấu một tin nhắn là đã đọc (chỉ chuyển một chiều từ false sang true để làm mờ mục đã xem).
+// Kiểm tra tồn tại trước khi update để trả về 404 gọn gàng thay vì lỗi Prisma khi không tìm thấy ID.
 export const markAsRead = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string;
   const existing = await prisma.contactMessage.findUnique({ where: { id } });
-  if (!existing) throw new ApiError(404, 'MESSAGE_NOT_FOUND', 'Không tìm thấy tin nhắn');
+  if (!existing) {
+    throw new ApiError(404, 'MESSAGE_NOT_FOUND', 'Không tìm thấy tin nhắn');
+  }
 
   const updated = await prisma.contactMessage.update({
     where: { id },
-    data: { isRead: true }
+    data: { isRead: true },
   });
 
   sendSuccess(res, updated);
 });
 
-// Permanently deletes a message, used to clear spam that slipped past the honeypot. The
-// existence check again exists to turn a stale id into a clean 404. There is no soft delete
-// and no undo, so the admin UI asks for confirmation before calling this.
+// Xoá vĩnh viễn một tin nhắn liên hệ (dùng để dọn spam lọt qua honeypot, không có xoá mềm hay hoàn tác).
+// Kiểm tra tồn tại trước để trả 404 nếu ID không còn trong DB.
 export const remove = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string;
   const existing = await prisma.contactMessage.findUnique({ where: { id } });
-  if (!existing) throw new ApiError(404, 'MESSAGE_NOT_FOUND', 'Không tìm thấy tin nhắn');
+  if (!existing) {
+    throw new ApiError(404, 'MESSAGE_NOT_FOUND', 'Không tìm thấy tin nhắn');
+  }
 
   await prisma.contactMessage.delete({ where: { id } });
   sendSuccess(res, { message: 'Đã xoá tin nhắn' });
