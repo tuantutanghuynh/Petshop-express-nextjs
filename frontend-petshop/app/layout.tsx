@@ -12,6 +12,7 @@ import { getShopCategories } from '../services/catalog';
 import { getContentPages, getMegaMenus, getShopInfo } from '../services/content';
 import './globals.css';
 
+// ---- [Giai đoạn 7 — Nền móng Frontend] Font chữ, Metadata & Viewport ----
 // Font sans-serif bo tròn theo thiết kế; bắt buộc có subset "vietnamese" để tránh fallback
 // sang font khác ở các ký tự có dấu tiếng Việt (ư, ơ, ế…) ngay giữa từ.
 const beVietnam = Be_Vietnam_Pro({
@@ -56,6 +57,7 @@ export const viewport: Viewport = {
   themeColor: '#087878',
 };
 
+// ---- [Giai đoạn 7 (khung HTML) + mở rộng ở Giai đoạn 9 (Header, Mega Menu, Footer, BottomNav)] ----
 // Layout gốc tải dữ liệu dùng chung cho header/footer và bọc toàn bộ nội dung trang.
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Dữ liệu header/footer cho mọi trang; mỗi nguồn đều có cache (ISR) và xử lý lỗi mềm.

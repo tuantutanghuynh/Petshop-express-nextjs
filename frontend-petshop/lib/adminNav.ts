@@ -9,20 +9,20 @@ export type AdminNavItem = {
   ready: boolean;
 };
 
-// Danh sách các mục menu chính trong khu vực quản trị.
+// Danh sách các mục menu chính trong khu vực quản trị (bật `ready: true` dần theo từng nhánh 12B → 12D).
 export const ADMIN_NAV: AdminNavItem[] = [
-  { href: '/admin', label: 'Tổng quan', icon: '◧', ready: true },
-  { href: '/admin/don-hang', label: 'Đơn hàng', icon: '🧾', ready: true },
-  { href: '/admin/bao-gia', label: 'Yêu cầu báo giá', icon: '☎', ready: true },
-  { href: '/admin/san-pham', label: 'Sản phẩm', icon: '📦', ready: true },
-  { href: '/admin/danh-muc', label: 'Danh mục & thông số', icon: '🗂', ready: true },
-  { href: '/admin/posts', label: 'Bài viết', icon: '📝', ready: true },
-  { href: '/admin/gallery', label: 'Thư viện ảnh', icon: '🖼', ready: true },
-  { href: '/admin/lien-he', label: 'Tin nhắn liên hệ', icon: '✉', ready: true },
-  { href: '/admin/dang-ky-nhan-tin', label: 'Đăng ký nhận tin', icon: '📮', ready: true },
-  { href: '/admin/ban-tin', label: 'Bản tin', icon: '📣', ready: true },
-  { href: '/admin/danh-gia', label: 'Đánh giá', icon: '★', ready: true },
-  { href: '/admin/cau-hinh', label: 'Cấu hình trang chủ', icon: '⚙', ready: true },
+  { href: '/admin', label: 'Tổng quan', icon: '◧', ready: true }, // Giai đoạn 12B
+  { href: '/admin/don-hang', label: 'Đơn hàng', icon: '🧾', ready: true }, // Giai đoạn 12B
+  { href: '/admin/bao-gia', label: 'Yêu cầu báo giá', icon: '☎', ready: true }, // Giai đoạn 12B
+  { href: '/admin/san-pham', label: 'Sản phẩm', icon: '📦', ready: true }, // Giai đoạn 12C
+  { href: '/admin/danh-muc', label: 'Danh mục & thông số', icon: '🗂', ready: true }, // Giai đoạn 12C
+  { href: '/admin/posts', label: 'Bài viết', icon: '📝', ready: true }, // Giai đoạn 12D
+  { href: '/admin/gallery', label: 'Thư viện ảnh', icon: '🖼', ready: true }, // Giai đoạn 12D
+  { href: '/admin/lien-he', label: 'Tin nhắn liên hệ', icon: '✉', ready: true }, // Giai đoạn 12B
+  { href: '/admin/dang-ky-nhan-tin', label: 'Đăng ký nhận tin', icon: '📮', ready: true }, // Giai đoạn 12D
+  { href: '/admin/ban-tin', label: 'Bản tin', icon: '📣', ready: true }, // Giai đoạn 12D
+  { href: '/admin/danh-gia', label: 'Đánh giá', icon: '★', ready: true }, // Giai đoạn 12B
+  { href: '/admin/cau-hinh', label: 'Cấu hình trang chủ', icon: '⚙', ready: true }, // Giai đoạn 12D
 ];
 
 // Tìm mục menu đang hoạt động theo pathname hiện tại.

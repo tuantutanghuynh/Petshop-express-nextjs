@@ -18,7 +18,7 @@ export type SitemapCatalog = {
   pages?: string[];
 };
 
-// Danh sách các trang tĩnh công khai đang hoạt động (sitemap tuyệt đối không trỏ tới URL trả 404).
+// Khởi tạo từ Giai đoạn 7 với các trang tĩnh, sau đó mở rộng thêm URL động ở Giai đoạn 10 (danh mục/sản phẩm) và 11 (blog/chính sách).
 const STATIC_PATHS = ['', '/san-pham', '/blog', '/gallery', '/lien-he'];
 
 // Xây dựng các mục cho sitemap.xml.
@@ -31,12 +31,15 @@ export function buildSitemap(
   catalog: SitemapCatalog = { products: [], categories: [] },
 ): MetadataRoute.Sitemap {
   return [
+    // [Giai đoạn 7] Các trang tĩnh cốt lõi
     ...STATIC_PATHS.map((path) => ({
       url: `${base}${path}`,
     })),
+    // [Giai đoạn 11] Các trang Giới thiệu & Chính sách đã có nội dung
     ...(catalog.pages ?? []).map((path) => ({
       url: `${base}${path}`,
     })),
+    // [Giai đoạn 10] Danh mục & sản phẩm đang bán
     ...catalog.categories.map((c) => ({
       url: `${base}${categoryPath(c.slug)}`,
     })),
@@ -44,6 +47,7 @@ export function buildSitemap(
       url: `${base}${productPath(p.slug)}`,
       lastModified: p.updatedAt,
     })),
+    // [Giai đoạn 11] Bài viết blog đã xuất bản
     ...posts.map((p) => ({
       url: `${base}/blog/${encodeURIComponent(p.slug)}`,
       lastModified: p.updatedAt,

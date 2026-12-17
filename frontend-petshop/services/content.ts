@@ -29,6 +29,7 @@ const REVALIDATE_SECONDS = 300;
 // Giới hạn pageSize tối đa phía backend cho GET /blog.
 const MAX_PAGE_SIZE = 50;
 
+// ---- [Giai đoạn 11 — Blog & Gallery Public] ----
 // Lấy danh sách bài viết công khai (tối đa 50 bài).
 // Được cache ISR 5 phút kèm tag để trang admin làm mới ngay khi xuất bản qua POST /api/revalidate.
 export async function getPostList(): Promise<BlogPost[]> {
@@ -112,6 +113,7 @@ export async function getGalleryPage(
   return { items: data, total: meta.total };
 }
 
+// ---- [Giai đoạn 9 — Trang chủ] Lấy bài viết mới nhất ----
 // Lấy danh sách bài viết mới nhất theo số lượng giới hạn (dùng cho trang chủ / widget).
 export async function getLatestPosts(limit: number): Promise<BlogPost[]> {
   const { data } = await apiFetch<BlogPost[], PageMeta>(
@@ -123,6 +125,7 @@ export async function getLatestPosts(limit: number): Promise<BlogPost[]> {
   return data;
 }
 
+// ---- [Giai đoạn 7 / 11 — Sitemap bài viết] ----
 // Duyệt qua toàn bộ các trang bài viết công khai để lấy slug và updatedAt cho sitemap
 // (API giới hạn tối đa 50 bài/trang nên cần phân trang lặp cho tới hết).
 export async function getAllPostEntries(): Promise<
@@ -145,6 +148,7 @@ export async function getAllPostEntries(): Promise<
   }
 }
 
+// ---- [Giai đoạn 9 — Cấu hình động cho Layout, Header, Mega Menu & Footer] ----
 // Đọc tập hợp giá trị cấu hình trang web theo danh sách khóa, có cache ISR theo tag `settings`.
 export async function getSettings(keys: string[]): Promise<SiteSettings> {
   const { data } = await apiFetch<SiteSettings>(
@@ -215,6 +219,7 @@ export async function getShopInfo(): Promise<ShopInfo> {
   }
 }
 
+// ---- [Giai đoạn 10 — Checkout Chuyển khoản] ----
 // Lấy thông tin tài khoản chuyển khoản ngân hàng; trả về null nếu chưa cấu hình (khi đó checkout chỉ hiện COD).
 // Nếu đọc cấu hình lỗi thì ghi log và xem như chưa cấu hình để tránh hiển thị sai thông tin chuyển khoản.
 export async function getBankInfo(): Promise<BankInfo | null> {
@@ -228,6 +233,7 @@ export async function getBankInfo(): Promise<BankInfo | null> {
   }
 }
 
+// ---- [Giai đoạn 11 — Trang Giới thiệu & Chính sách do chủ shop viết] ----
 // Lấy các trang nội dung do chủ shop biên soạn (CONTENT_PAGES) kèm Markdown.
 // Chỉ giữ lại các trang có nội dung để dùng cho trang tĩnh, liên kết footer và sitemap.
 export async function getContentPages(): Promise<

@@ -20,16 +20,20 @@ export interface EnvConfig {
   };
 }
 
+// ---- [Giai đoạn 1 — Khung Express & DB] Biến hạ tầng cơ bản ----
 export const port: string | number = process.env.PORT || 4000;
 export const databaseUrl: string | undefined = process.env.DATABASE_URL;
 
 // Số kết nối tối đa mỗi process backend được mở tới DB (tổng kết nối = số instance × giá trị này).
 export const dbPoolMax: number = Number(process.env.DB_POOL_MAX) || 10;
+
+// ---- [Giai đoạn 2 — Auth] Khóa bí mật ký Access Token JWT ----
 export const jwtAccessSecret: string | undefined = process.env.JWT_ACCESS_SECRET;
 
-// Bí mật dùng chung riêng với server Next.js để request SSR được miễn giới hạn rate limit của API.
+// [Giai đoạn 1 / 8 — BFF & SSR] Bí mật dùng chung riêng với server Next.js để request SSR được miễn giới hạn rate limit của API.
 export const internalApiSecret: string | undefined = process.env.INTERNAL_API_SECRET || undefined;
 
+// ---- [Giai đoạn 3 — Upload Ảnh] Thông số tài khoản Cloudinary ----
 export const cloudinary = {
   cloudName: process.env.CLOUDINARY_CLOUD_NAME,
   apiKey: process.env.CLOUDINARY_API_KEY,
@@ -44,6 +48,7 @@ export const isDevelopment: boolean = nodeEnv === 'development';
 // Mức log thấp nhất được ghi nhận (pino: trace, debug, info, warn, error, fatal).
 export const logLevel: string = process.env.LOG_LEVEL || (isProduction ? 'info' : 'debug');
 
+// ---- [Giai đoạn 2 — Email SMTP cho quên mật khẩu & xác nhận bản tin] ----
 // Domain gốc của storefront dùng để tạo link trong email (như đặt lại mật khẩu).
 // Development mặc định trỏ về Next.js local; production bắt buộc khai báo trong assertProductionConfig.
 export const siteUrl: string = (process.env.PUBLIC_SITE_URL || 'http://localhost:3000').replace(
@@ -61,6 +66,7 @@ export const smtp = {
   from: process.env.MAIL_FROM || undefined,
 };
 
+// ---- [Giai đoạn 6D — Bản tin Email (Brevo SMTP riêng)] ----
 // Chiến dịch newsletter dùng SMTP riêng (Brevo) để mail gửi hàng loạt không ảnh hưởng uy tín
 // của mail đơn hàng và đặt lại mật khẩu (ADR-025). Mặc định theo gói miễn phí của Brevo (300/ngày).
 const DEFAULT_NEWSLETTER_DAILY_LIMIT = 300;
@@ -113,6 +119,7 @@ export function parseNewsletterMail(env: NodeJS.ProcessEnv): NewsletterMailConfi
 
 export const newsletterMail: NewsletterMailConfig = parseNewsletterMail(process.env);
 
+// ---- [Giai đoạn 13 — Hardening Production] Kiểm tra đủ biến và độ dài bí mật trước khi mở cổng ----
 const PRODUCTION_REQUIRED = [
   // Biến cho email (đặt lại mật khẩu, newsletter) và các đường dẫn bên trong email.
   'PUBLIC_SITE_URL',

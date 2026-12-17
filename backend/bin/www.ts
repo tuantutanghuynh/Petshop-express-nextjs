@@ -16,22 +16,23 @@ import { startReviewImageCleanup } from '../workers/cleanupReviewImages';
 // Thời gian chờ tối đa (15 giây) để các request và job đang chạy hoàn tất trước khi buộc thoát.
 const SHUTDOWN_GRACE_MS = 15_000;
 
-// Trên production, từ chối khởi động nếu thiếu biến môi trường bắt buộc (in rõ tên biến thiếu).
+// [Giai đoạn 13 — Hardening] Trên production, từ chối khởi động nếu thiếu biến môi trường bắt buộc (in rõ tên biến thiếu).
 assertProductionConfig();
 
+// [Giai đoạn 1 — Khung Express] Mở cổng HTTP server.
 const server = app.listen(port, () => {
   logger.info({ port }, `Server đang chạy tại http://localhost:${port}`);
 });
 
-// Khởi chạy các background worker ngay trong web process (đủ dùng cho mô hình 1 instance;
+// Khởi chạy các background worker ngay trong web process (thêm dần theo từng giai đoạn;
 // worker xử lý đơn dùng conditional UPDATE nên vẫn an toàn nếu mở rộng nhiều instance).
-const sweeper = startExpiredOrderSweeper();
-const newsletterPurge = startPendingSubscriberPurge();
-const newsletterSender = startNewsletterSender();
-const tokenPruning = startRefreshTokenPruning();
-const reviewImageCleanup = startReviewImageCleanup(); // Chỉ chạy trên production (xem chi tiết trong worker)
+const sweeper = startExpiredOrderSweeper(); // [Giai đoạn 5] Hủy đơn chuyển khoản quá hạn 24h
+const newsletterPurge = startPendingSubscriberPurge(); // [Giai đoạn 6D] Xóa đăng ký bản tin PENDING > 7 ngày
+const newsletterSender = startNewsletterSender(); // [Giai đoạn 6D] Gửi chiến dịch bản tin theo lô
+const tokenPruning = startRefreshTokenPruning(); // [Giai đoạn 2] Dọn refresh token hết hạn > 30 ngày
+const reviewImageCleanup = startReviewImageCleanup(); // [Giai đoạn 6C] Dọn ảnh đánh giá mồ côi (chỉ production)
 
-// Xử lý tắt server an toàn khi nhận SIGTERM (deploy dừng instance) hoặc SIGINT (Ctrl+C):
+// [Giai đoạn 1 — Khung Express] Xử lý tắt server an toàn khi nhận SIGTERM (deploy dừng instance) hoặc SIGINT (Ctrl+C):
 // chuyển /health/ready sang 503, dừng mọi lịch chạy worker, ngừng nhận kết nối mới,
 // đợi các request và job đang chạy hoàn tất rồi mới đóng kết nối DB.
 // Nếu quá thời gian chờ và buộc thoát, Postgres sẽ tự rollback mọi transaction đang dở dang.

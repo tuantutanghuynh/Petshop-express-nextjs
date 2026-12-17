@@ -33,6 +33,7 @@ export function proxy(request: NextRequest) {
 // Lưu ý: chỉ dùng giá trị literal vì Next.js đọc matcher tại thời điểm build và bỏ qua biến.
 export const config = {
   matcher: [
+    // [Giai đoạn 8 / 10] Các trang riêng tư của khách hàng
     {
       source: '/tai-khoan/:path*',
       missing: [
@@ -47,7 +48,7 @@ export const config = {
         { type: 'header', key: 'purpose', value: 'prefetch' },
       ],
     },
-    // Khu vực quản trị (ADR-029). /admin/login cũng khớp matcher nhưng needsSignIn sẽ cho đi qua.
+    // [Giai đoạn 12A] Khu vực quản trị (ADR-029). /admin/login cũng khớp matcher nhưng needsSignIn sẽ cho đi qua.
     {
       source: '/admin/:path*',
       missing: [

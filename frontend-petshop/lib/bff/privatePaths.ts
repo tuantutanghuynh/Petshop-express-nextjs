@@ -3,12 +3,12 @@
 
 import { cookieNames } from './cookies';
 
-// Các trang chỉ có ý nghĩa khi khách đã đăng nhập. Vì đây là shell tĩnh tải dữ liệu trên trình duyệt,
+// [Giai đoạn 8 / 10 — Khu vực khách hàng] Các trang chỉ có ý nghĩa khi khách đã đăng nhập. Vì đây là shell tĩnh tải dữ liệu trên trình duyệt,
 // nếu không chặn sớm người dùng sẽ thấy khung skeleton rồi mới hiện nút "Đăng nhập".
 // So khớp theo trọn vẹn segment nên "/tai-khoan-x" sẽ không bị nhầm là khu vực tài khoản.
 const PRIVATE_PREFIXES = ['/tai-khoan', '/dat-hang'];
 
-// Khu vực quản trị dùng chung cookie phiên (ADR-029) nhưng có trang đăng nhập riêng,
+// [Giai đoạn 12A — Khu vực quản trị] Dùng chung cookie phiên (ADR-029) nhưng có trang đăng nhập riêng,
 // bản thân trang /admin/login phải luôn truy cập được khi chưa có phiên.
 const ADMIN_PREFIX = '/admin';
 const ADMIN_LOGIN = '/admin/login';

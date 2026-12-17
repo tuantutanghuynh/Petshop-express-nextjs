@@ -2,6 +2,7 @@
 // Định nghĩa các kiểu dữ liệu TypeScript cho phản hồi API từ backend.
 // Mọi endpoint đều bọc dữ liệu trong cùng một khung ApiEnvelope<T> (xem backend/utils/ApiResponse.ts).
 
+// ---- [Giai đoạn 7 — Nền móng Frontend] Envelope & lỗi chuẩn từ backend ----
 // Thông tin lỗi chuẩn trả về từ backend.
 export interface ApiError {
   code: string;
@@ -23,6 +24,7 @@ export interface PageMeta {
   total: number;
 }
 
+// ---- [Giai đoạn 11 — Nội dung Public: Blog & Gallery] ----
 // Thông tin tác giả bài viết blog.
 export interface Author {
   id: string;
@@ -60,17 +62,20 @@ export interface GalleryItem {
   altText: string;
 }
 
+// ---- [Giai đoạn 8 — BFF & Auth] Token xác thực ----
 // Cặp token xác thực sau khi đăng nhập hoặc làm mới phiên.
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
 }
 
+// ---- [Giai đoạn 12A — Admin Upload] ----
 // Kết quả trả về sau khi tải tệp ảnh lên server.
 export interface UploadResult {
   url: string;
 }
 
+// ---- [Giai đoạn 9 & 10 — Storefront: Danh mục, Sản phẩm & Biến thể] ----
 // Các kiểu dữ liệu danh mục và sản phẩm từ GET /api/v1/products (biến thể sắp theo giá tăng dần, ảnh theo position) và GET /api/v1/categories.
 export interface ProductImage {
   id: string;
@@ -111,7 +116,7 @@ export interface Category {
   attributes?: CategoryAttribute[];
 }
 
-// Dữ liệu danh mục trong trang quản trị (GET /categories/admin/list) kèm số lượng bản ghi đang tham chiếu.
+// [Giai đoạn 12C — Admin Danh mục] Dữ liệu danh mục trong trang quản trị (GET /categories/admin/list) kèm số lượng bản ghi đang tham chiếu.
 export interface AdminCategory extends Category {
   _count: {
     products: number;
@@ -148,7 +153,7 @@ export type RelatedProduct = Pick<
   'id' | 'name' | 'slug' | 'brand' | 'images' | 'variants'
 >;
 
-// Dữ liệu sản phẩm trong trang quản trị (GET /products/admin/:id), bao gồm mọi trạng thái và kiểu thuộc tính của danh mục.
+// [Giai đoạn 12C — Admin Sản phẩm] Dữ liệu sản phẩm trong trang quản trị (GET /products/admin/:id), bao gồm mọi trạng thái và kiểu thuộc tính của danh mục.
 export interface AdminProduct extends Omit<Product, 'category' | 'related'> {
   categoryId: string;
   category: Category & {
@@ -163,9 +168,11 @@ export interface AdminProduct extends Omit<Product, 'category' | 'related'> {
   }[];
 }
 
+// ---- [Giai đoạn 9 — Cấu hình động CMS] ----
 // Bản đồ cấu hình cửa hàng từ GET /api/v1/settings (giá trị là chuỗi, dữ liệu phức tạp lưu dạng JSON).
 export type SiteSettings = Record<string, string>;
 
+// ---- [Giai đoạn 10 — Luồng mua sắm: Giỏ hàng, Đơn hàng & Tài khoản khách] ----
 // Một dòng trong giỏ hàng (GET /api/v1/cart).
 // available = stockQuantity - reservedQuantity; warnings do backend tính (UNAVAILABLE | OUT_OF_STOCK | INSUFFICIENT_STOCK) và phải xử lý trước khi đặt hàng.
 export interface CartLine {
@@ -246,6 +253,7 @@ export interface Customer {
   role: string;
 }
 
+// ---- [Giai đoạn 12B — Admin Tổng quan, Đơn hàng, Báo giá & Liên hệ] ----
 // Dòng tóm tắt đơn hàng dùng trên dashboard quản trị (GET /orders/admin/list).
 export interface AdminOrderSummary {
   id: string;
@@ -315,6 +323,7 @@ export interface AdminContactMessage {
   createdAt: string;
 }
 
+// ---- [Giai đoạn 12D — Admin Bản tin & Subscribers] ----
 // Người đăng ký nhận bản tin trong trang quản trị (GET /newsletter/subscribers); không bao giờ trả về hash của token.
 export interface NewsletterSubscriber {
   id: string;
@@ -326,6 +335,7 @@ export interface NewsletterSubscriber {
   createdAt: string;
 }
 
+// ---- [Giai đoạn 12C — Admin Sổ kho Inventory Ledger] ----
 // Lịch sử biến động tồn kho của một biến thể (GET /products/variants/:id/stock-movements).
 // Trường order có giá trị với SALE / CANCEL_RESTOCK; trường user có giá trị khi quản trị viên điều chỉnh thủ công.
 export interface StockMovement {
@@ -344,6 +354,7 @@ export interface StockMovement {
   } | null;
 }
 
+// ---- [Giai đoạn 12D — Admin Chiến dịch Bản tin] ----
 // Chiến dịch gửi email newsletter (spec 2026-11-10).
 // GET /newsletter/campaigns trả về CampaignSummary; GET /newsletter/campaigns/:id bổ sung preheader, content, featured và featuredItems.
 export type CampaignStatus = 'DRAFT' | 'SCHEDULED' | 'SENDING' | 'SENT' | 'CANCELLED';
@@ -381,6 +392,7 @@ export interface Campaign extends CampaignSummary {
   })[];
 }
 
+// ---- [Giai đoạn 10 — Đánh giá Public & Giai đoạn 12B — Admin Kiểm duyệt Đánh giá] ----
 // Đánh giá sản phẩm (ADR-027); dữ liệu công khai không bao giờ kèm email tác giả.
 export type ReviewStatus = 'PENDING' | 'APPROVED' | 'HIDDEN';
 

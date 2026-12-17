@@ -50,6 +50,7 @@ const addressRule = (field: string, missing: string, max: number) =>
     .isLength({ max })
     .withMessage(`Tối đa ${max} ký tự`);
 
+// ---- [Giai đoạn 5 — Bước 5.1] Khách đặt hàng (Checkout COD / Chuyển khoản + Idempotency-Key) ----
 // Validate từng trường địa chỉ giao hàng thay vì nhận object tự do, vì địa chỉ sẽ được lưu cố định
 // vào đơn hàng và không thể tự sửa lại; thiếu số điện thoại sẽ không thể giao hàng.
 router.post(
@@ -84,9 +85,11 @@ router.post(
   ctrl.createOrder
 );
 
+// ---- [Giai đoạn 5 — Bước 5.2] Khách xem danh sách đơn hàng của chính mình ----
 // Lấy danh sách đơn hàng của tài khoản hiện tại.
 router.get('/', ctrl.listMyOrders);
 
+// ---- [Giai đoạn 5 — Bước 5.3] Quản trị viên xử lý đơn hàng (phải đứng trước /:code) ----
 // Danh sách đơn của admin: hỗ trợ tìm theo ?q= (mã đơn, SĐT, tên/email tài khoản), dài 2–50 ký tự.
 router.get(
   '/admin/list',
@@ -119,6 +122,7 @@ router.patch(
   ctrl.updateFulfilmentStatus
 );
 
+// ---- [Giai đoạn 5 — Bước 5.2] Khách xem chi tiết 1 đơn theo mã (chống IDOR) ----
 // Xem chi tiết một đơn hàng của tài khoản hiện tại theo mã đơn.
 router.get('/:code', ctrl.getMyOrder);
 

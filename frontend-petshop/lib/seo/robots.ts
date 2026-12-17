@@ -7,8 +7,9 @@ import type { MetadataRoute } from 'next';
 // Lưu ý: disallow chỉ chặn bot thu thập dữ liệu; mỗi trang trong danh sách này vẫn phải gắn
 // `robots: { index: false }` vì URL bị chặn vẫn có thể bị lập chỉ mục không nội dung nếu có link trỏ tới.
 export const PRIVATE_PATHS = [
-  '/admin',
-  '/api',
+  '/admin', // [Giai đoạn 12] Khu vực quản trị
+  '/api', // [Giai đoạn 8] Các route BFF nội bộ
+  // [Giai đoạn 10] Luồng mua sắm, tài khoản & tìm kiếm nội bộ
   '/gio-hang',
   '/dat-hang',
   '/tai-khoan',
@@ -16,6 +17,7 @@ export const PRIVATE_PATHS = [
   '/dang-ky',
   '/quen-mat-khau',
   '/dat-lai-mat-khau',
+  // [Giai đoạn 11] Xác nhận / hủy nhận bản tin qua email
   '/xac-nhan-dang-ky',
   '/huy-dang-ky',
   '/tim-kiem',

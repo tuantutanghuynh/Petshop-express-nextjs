@@ -8,6 +8,7 @@ datasource db {
   provider = "postgresql"
 }
 
+// ---- [Giai đoạn 2 — Cụm Auth] Viết khi làm đăng nhập, phân quyền & quên mật khẩu ----
 model User {
   id                  String               @id @default(uuid())
   email               String               @unique
@@ -25,6 +26,7 @@ model User {
   refreshTokens       RefreshToken[]
 }
 
+// ---- [Giai đoạn 3 — Cụm Catalog: Danh mục 3 tầng & Redirect 308] ----
 model Category {
   id            String                 @id @default(uuid())
   parentId      String?
@@ -80,6 +82,7 @@ model CategoryAttribute {
   @@index([categoryId])
 }
 
+// ---- [Giai đoạn 4 — Cụm Catalog: Sản phẩm, Biến thể, Ảnh & Thường mua kèm] ----
 model Product {
   id            String                @id @default(uuid())
   categoryId    String
@@ -162,6 +165,7 @@ model ProductImage {
   @@index([productId])
 }
 
+// ---- [Giai đoạn 2 — Cụm Auth: Lưu hash Refresh Token (Rotation & Reuse Detection)] ----
 model RefreshToken {
   id        String    @id @default(uuid())
   userId    String
@@ -174,6 +178,7 @@ model RefreshToken {
   @@index([userId])
 }
 
+// ---- [Giai đoạn 6A — Cụm Nội dung CMS: Blog & Gallery] ----
 model BlogPost {
   id             String    @id @default(uuid())
   title          String
@@ -211,6 +216,7 @@ model GalleryItem {
   @@index([categoryId])
 }
 
+// ---- [Giai đoạn 6B — Cụm CRM: Liên hệ & Yêu cầu tư vấn báo giá] ----
 model ContactMessage {
   id        String   @id @default(uuid())
   name      String
@@ -222,6 +228,7 @@ model ContactMessage {
   createdAt DateTime @default(now())
 }
 
+// ---- [Giai đoạn 5 — Cụm Thương mại lõi: Giỏ hàng & Đơn hàng] ----
 model Cart {
   id        String     @id @default(uuid())
   userId    String
@@ -348,6 +355,7 @@ model QuoteRequest {
   @@index([userId, createdAt])
 }
 
+// ---- [Giai đoạn 6A — Cụm CMS: Cấu hình giao diện động SiteSetting] ----
 // Bảng cấu hình lưu trữ các thiết lập động cho giao diện trang web (CMS)
 // key: homepage_hero_image, homepage_artist_image, v.v.
 model SiteSetting {
@@ -357,6 +365,7 @@ model SiteSetting {
   createdAt DateTime @default(now())
 }
 
+// ---- [Giai đoạn 2 — Cụm Auth: Token đặt lại mật khẩu qua email] ----
 // Lưu token để reset password. Token này được hash trước khi lưu (để không lưu cleartext).
 // Flow: admin/khách gửi email → backend generate token + send link (log) → khách bấm link
 // → khách POST token + password mới → backend verify token + update password
@@ -371,6 +380,7 @@ model PasswordResetToken {
   @@index([userId])
 }
 
+// ---- [Giai đoạn 4 — Cụm Sổ kho: Inventory Ledger bất biến (ADR-007)] ----
 // Ledger of every change to a variant's PHYSICAL stock (ADR-007). stockQuantity is changed only by
 // adding a delta, and each change writes one row here in the same transaction, so
 // sum(delta) per variant always equals its stockQuantity and every unit can be traced.
@@ -403,6 +413,7 @@ model InventoryMovement {
   @@index([userId])
 }
 
+// ---- [Giai đoạn 6D — Cụm Bản tin Email: Double Opt-in & Chiến dịch Brevo] ----
 // Newsletter signups (spec 2026-11-07). Double opt-in: a row is PENDING until the emailed link is
 // opened. Only SHA-256 hashes of the confirm / unsubscribe tokens are stored. consentText and
 // consentAt are the proof of consent (Decree 13/2023); PENDING rows are purged after 7 days.
@@ -499,6 +510,7 @@ model NewsletterDelivery {
   @@index([subscriberId])
 }
 
+// ---- [Giai đoạn 6C — Cụm Đánh giá từ người đã mua (Verified Reviews, ADR-027)] ----
 // Reviews from verified buyers (spec 2026-11-10, ADR-027). Shown only when APPROVED; every status
 // change is a conditional UPDATE plus the product counters in the same transaction.
 enum ReviewStatus {

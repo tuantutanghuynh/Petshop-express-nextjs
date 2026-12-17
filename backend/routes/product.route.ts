@@ -74,7 +74,7 @@ function rowOf({ req, path }: Meta): { id?: unknown } | undefined {
   return index === undefined ? undefined : req.body?.variants?.[Number(index)];
 }
 
-// ---- Nhóm route đọc công khai và quản trị -----------------------------------------------------
+// ---- [Giai đoạn 4 — Bước 4.1] Nhóm route đọc công khai và quản trị ----------------------------
 // Bắt buộc khai báo `/admin/...` và `/resolve/...` trước `/:slug`. Express khớp route theo
 // thứ tự khai báo nên nếu đảo ngược, từ "admin" sẽ bị hiểu nhầm là slug sản phẩm và trả 404.
 
@@ -101,10 +101,10 @@ router.get(
 router.get('/admin/list', ...admin, resolveBrand, ctrl.adminList);
 router.get('/admin/:id', ...admin, resolveBrand, ctrl.adminGet);
 
-// Ánh xạ slug cũ sang slug hiện tại của sản phẩm đang bán để storefront redirect 308 (ADR-018).
+// [Giai đoạn 4 — Bước 4.3] Ánh xạ slug cũ sang slug hiện tại của sản phẩm đang bán để storefront redirect 308 (ADR-018).
 router.get('/resolve/:slug', ctrl.resolve);
 
-// Lấy danh sách đánh giá đã duyệt của sản phẩm đang bán kèm thống kê số sao (ADR-027).
+// [Giai đoạn 6C — Mở rộng sau khi làm Đánh giá] Lấy danh sách đánh giá đã duyệt của sản phẩm đang bán kèm thống kê số sao (ADR-027).
 router.get(
   '/:slug/reviews',
   [
@@ -127,7 +127,7 @@ router.get(
 
 router.get('/:slug', ctrl.getBySlug);
 
-// ---- Nhóm route ghi dữ liệu (chỉ dành cho admin) ----------------------------------------------
+// ---- [Giai đoạn 4 — Bước 4.1] Nhóm route ghi dữ liệu sản phẩm & biến thể (admin) --------------
 
 // Tạo mới sản phẩm cùng biến thể và ảnh ban đầu. Giá bắt buộc là số nguyên không âm trong
 // giới hạn Int của DB để tránh chuỗi bị biến thành NaN hoặc giá âm làm sai tổng tiền đơn hàng.
@@ -201,7 +201,7 @@ router.patch(
   ctrl.update,
 );
 
-// Lưu toàn bộ form admin (thông tin sản phẩm + danh sách biến thể) trong 1 request.
+// [Giai đoạn 4 — Bước 4.3] Lưu toàn bộ form admin (thông tin sản phẩm + danh sách biến thể) trong 1 request.
 // Dòng có `id` sẽ cập nhật biến thể đã lưu (trường bỏ trống được giữ nguyên); dòng chưa có `id`
 // sẽ tạo biến thể mới và giữ đúng vị trí chỉ số để trả lỗi theo từng dòng (ví dụ variants[2].sku).
 const isNewRow = (value: unknown, meta: Meta) => !rowOf(meta)?.id;
@@ -280,6 +280,7 @@ router.patch(
   ctrl.updateVariant,
 );
 
+// ---- [Giai đoạn 4 — Bước 4.2] Sổ kho Inventory Ledger (ADJUST / STOCKTAKE / lịch sử) ----------
 // Ghi nhận biến động tồn kho vào sổ kho: ADJUST (nhập/hỏng/trả hàng theo delta) hoặc
 // STOCKTAKE (kiểm kê theo số đếm thực tế). SALE, CANCEL_RESTOCK và OPENING chỉ do hệ thống ghi.
 const IN_REASONS: unknown[] = [MOVEMENT_REASON.PURCHASE, MOVEMENT_REASON.RETURN];
@@ -324,6 +325,7 @@ router.get(
   ctrl.listStockMovements,
 );
 
+// ---- [Giai đoạn 4 — Bước 4.1] Quản lý ảnh sản phẩm --------------------------------------------
 // Quản lý từng ảnh riêng lẻ thay vì gửi đè toàn bộ mảng ảnh, tránh trường hợp một request lỗi
 // vô tình xóa sạch toàn bộ ảnh của sản phẩm.
 router.post(
@@ -372,6 +374,7 @@ router.put(
 
 router.delete('/images/:imageId', ...admin, resolveBrand, ctrl.removeImage);
 
+// ---- [Giai đoạn 4 — Bước 4.3] "Thường mua kèm" (ProductRelated) & Xóa sản phẩm ----------------
 // Cập nhật danh sách "Thường mua kèm" (ADR-026): tối đa MAX_RELATED sản phẩm, không trùng, không tự chọn mình.
 router.put(
   '/:id/related',

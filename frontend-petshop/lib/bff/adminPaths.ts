@@ -8,18 +8,19 @@
 // các endpoint auth chạm tới refresh token (login, refresh, logout) có BFF route riêng và tuyệt đối
 // không được gọi qua đây; mọi path chứa ".." nhằm thoát khỏi /api/v1 đều bị chặn trước khi gửi.
 
+// Mở rộng dần các prefix theo từng nhóm màn hình quản trị trong Giai đoạn 12:
 const ADMIN_PREFIXES = [
-  'products',
-  'orders',
-  'categories',
-  'blog',
-  'gallery',
-  'uploads',
-  'settings',
-  'quote-requests',
-  'contact',
-  'newsletter',
-  'reviews',
+  'products', // Giai đoạn 12C: Sản phẩm & tồn kho
+  'orders', // Giai đoạn 12B: Đơn hàng
+  'categories', // Giai đoạn 12C: Cây danh mục
+  'blog', // Giai đoạn 12D: Bài viết
+  'gallery', // Giai đoạn 12D: Thư viện ảnh
+  'uploads', // Giai đoạn 12A: Upload ảnh qua relay
+  'settings', // Giai đoạn 12D: Cấu hình shop
+  'quote-requests', // Giai đoạn 12B: Yêu cầu báo giá
+  'contact', // Giai đoạn 12B: Tin nhắn liên hệ
+  'newsletter', // Giai đoạn 12D: Bản tin & người đăng ký
+  'reviews', // Giai đoạn 12B: Kiểm duyệt đánh giá
 ] as const;
 
 // Endpoint auth duy nhất được cho phép qua relay để layout admin đọc email và role hiện tại

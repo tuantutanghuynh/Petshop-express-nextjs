@@ -77,11 +77,13 @@ async function listProducts(
   }
 }
 
+// ---- [Giai đoạn 9 — Trang chủ] Lấy sản phẩm mới nhất ----
 // Lấy danh sách sản phẩm mới nhất của shop (dùng cho trang chủ).
 export async function getNewestProducts(limit: number): Promise<Product[]> {
   return (await listProducts(BRAND_SLUG, 1, limit)).products;
 }
 
+// ---- [Giai đoạn 10 — Danh mục, Tất cả sản phẩm & Tìm kiếm] ----
 // Lấy một trang sản phẩm thuộc một danh mục cụ thể, hỗ trợ sắp xếp và lọc theo thương hiệu.
 export function getCategoryProducts(
   categorySlug: string,
@@ -114,6 +116,7 @@ export function searchProducts(
   });
 }
 
+// ---- [Giai đoạn 9 — Cây danh mục dùng cho Header, Mega Menu & Trang chủ] ----
 // Lấy toàn bộ danh mục phẳng từ API (gồm cả danh mục thuộc storefront khác trong cùng DB).
 async function getAllCategories(): Promise<Category[]> {
   const { data } = await apiFetch<Category[]>(
@@ -151,6 +154,7 @@ export async function getCategoryTrail(slug: string): Promise<CategoryNode[]> {
   return categoryTrail(await getShopCategoryTree(), slug);
 }
 
+// ---- [Giai đoạn 10 — Chi tiết sản phẩm & Redirect 308 slug cũ] ----
 // Tra cứu slug hiện tại của một danh mục đã bị đổi tên (ADR-017); trả về null nếu slug chưa từng tồn tại.
 export async function resolveCategorySlug(
   slug: string,
@@ -208,6 +212,7 @@ export async function getShopProduct(slug: string): Promise<Product | null> {
   return isOurs ? product : null;
 }
 
+// ---- [Giai đoạn 7 / 10 — Sitemap sản phẩm] ----
 // Duyệt toàn bộ các trang sản phẩm đang bán (do API giới hạn 50 bản ghi/trang) để lấy slug và updatedAt cho sitemap.
 export async function getAllProductEntries(): Promise<
   { slug: string; updatedAt: string }[]
@@ -228,6 +233,7 @@ export async function getAllProductEntries(): Promise<
   }
 }
 
+// ---- [Giai đoạn 10 — Đánh giá sản phẩm công khai (ADR-027)] ----
 // Dữ liệu đánh giá công khai kèm thống kê tổng hợp cho trang chi tiết sản phẩm.
 export type ProductReviewsPage = {
   items: PublicReview[];

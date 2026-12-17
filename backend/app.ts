@@ -28,6 +28,7 @@ import { isShuttingDown } from './utils/lifecycle';
 
 const app = express();
 
+// ---- [Giai đoạn 1 — Khung Express] Lớp bảo mật, logging, CORS & rate limit nền tảng ----
 // Tin tưởng 1 lớp reverse proxy phía trước (Render, Vercel) để `req.ip` lấy đúng IP thật của client
 // từ `X-Forwarded-For`. Nếu không bật, mọi request trên production đều mang cùng IP của proxy và
 // sẽ bị gộp vào chung một bucket rate limit.
@@ -110,8 +111,9 @@ app.use('/api', (_req: Request, res: Response, next) => {
   next();
 });
 
-// Parse body request. Bài viết blog và chiến dịch newsletter có thể chứa ảnh base64 từ rich text
-// editor nên cho phép tối đa 10MB và phải đăng ký trước parser chung 256KB.
+// ---- [Giai đoạn 1 + mở rộng 6A/6D] Parse body request ----
+// [Giai đoạn 6A/6D] Bài viết blog và chiến dịch newsletter có thể chứa ảnh base64 từ rich text
+// editor nên cho phép tối đa 10MB và phải đăng ký trước parser chung 256KB (viết từ Giai đoạn 1).
 app.use(['/api/v1/blog', '/api/v1/newsletter/campaigns'], express.json({ limit: '10mb' }));
 app.use(express.json({ limit: '256kb' }));
 app.use(express.urlencoded({ extended: false, limit: '256kb' }));
@@ -125,6 +127,7 @@ app.use((req: Request, _res: Response, next) => {
 
 app.use(cookieParser());
 
+// ---- [Giai đoạn 1 — Khung Express] Health probes (Liveness & Readiness) ----
 // Liveness probe cho nền tảng hosting, đặt trước lớp xác thực để kiểm tra uptime không cần token.
 app.get('/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok' });
@@ -149,6 +152,7 @@ app.get(
   }),
 );
 
+// ---- [Giai đoạn 3 — Upload cũ (Legacy Static)] ----
 // Phục vụ các ảnh upload cũ (trước khi chuyển sang Cloudinary).
 // BẮT BUỘC đặt trước `notFound`, nếu không toàn bộ ảnh cũ sẽ bị trả 404.
 // Gắn CSP sandbox để file tĩnh (như SVG/HTML) không thể thực thi script khi mở trực tiếp.
@@ -161,6 +165,7 @@ app.use(
   express.static(path.join(__dirname, 'public', 'uploads'), { index: false }),
 );
 
+// ---- [Giai đoạn 1 — Khung Express] Gắn API router & chuỗi bắt lỗi cuối cùng ----
 // Đăng ký API chính và 2 middleware kết thúc chuỗi xử lý:
 // `notFound` chuyển mọi URL không khớp thành lỗi 404, `errorHandler` chuẩn hoá response lỗi.
 // Cả hai phải luôn nằm cuối cùng và giữ đúng thứ tự này.

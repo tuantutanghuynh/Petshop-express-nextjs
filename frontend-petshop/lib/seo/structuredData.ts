@@ -14,6 +14,7 @@ import type { BlogPost, Product, PublicReview } from '../types';
 const IN_STOCK = 'https://schema.org/InStock';
 const OUT_OF_STOCK = 'https://schema.org/OutOfStock';
 
+// ---- [Giai đoạn 7 — Nền móng SEO] Các hàm tạo URL chuẩn ----
 // Tạo đường dẫn tương đối cho trang chi tiết sản phẩm.
 export function productPath(slug: string): string {
   return `/san-pham/${encodeURIComponent(slug)}`;
@@ -29,6 +30,7 @@ export function categoryPath(slug: string): string {
   return `/danh-muc/${encodeURIComponent(slug)}`;
 }
 
+// ---- [Giai đoạn 10 — Trang Sản phẩm & Đánh giá] Schema Product + Offer + AggregateRating ----
 // Tạo schema Product JSON-LD cho trang sản phẩm.
 // Tham số `reviews` chỉ gồm các đánh giá đã duyệt đang hiển thị (trang đầu tiên),
 // và phần điểm đánh giá chỉ xuất hiện khi sản phẩm thực sự có đánh giá đã duyệt (ADR-027, .claude/rules/seo.md).
@@ -111,6 +113,7 @@ function ratingJsonLd(product: Product, reviews: PublicReview[]): Record<string,
   };
 }
 
+// ---- [Giai đoạn 7 — Nền móng SEO] Schema BreadcrumbList ----
 // Một mục trong đường dẫn breadcrumb.
 export type Crumb = {
   name: string;
@@ -131,6 +134,7 @@ export function breadcrumbJsonLd(base: string, crumbs: Crumb[]): Record<string, 
   };
 }
 
+// ---- [Giai đoạn 9 — Trang chủ] Schema Organization ----
 // Tạo schema Organization cho trang chủ.
 // Dùng file logo thương hiệu định dạng PNG theo khuyến nghị của công cụ tìm kiếm;
 // chỉ thêm sameAs khi có liên kết mạng xã hội và chỉ thêm contactPoint khi có số điện thoại.
@@ -159,6 +163,7 @@ export function organizationJsonLd(
   };
 }
 
+// ---- [Giai đoạn 11 — Blog] Schema BlogPosting ----
 // Tạo schema BlogPosting cho trang bài viết.
 // Tác giả là người thật nếu bài có thông tin tác giả, ngược lại khai báo là cửa hàng (Organization)
 // vì với nội dung sức khỏe (YMYL), bịa tên tác giả gây hại hơn là dùng tên tổ chức.
